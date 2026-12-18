@@ -34,7 +34,7 @@ wheels = [
 ]
 
 [[package]]
-name = "cappuccino-voice"
+name = "vocodr-voice"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

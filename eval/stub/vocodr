@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// Stands in for the real vocodr CLI during the eval: records every call and never speaks.
+const fs = require("node:fs");
+const path = require("node:path");
+const { TONES, parseSay } = require("../speech.js");
+const args = process.argv.slice(2);
+const arm = process.env.VOCODR_EVAL_ARM;
+const read = (name) => {
+  const file = path.join(arm, name);
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+};
+const toneOnly = args.length === 3 && args[1] === "--tone";
+const stdin = args[0] === "say" && (args.length === 1 || toneOnly) && !process.stdin.isTTY ? fs.readFileSync(0, "utf8") : null;
+fs.appendFileSync(process.env.VOCODR_EVAL_LOG, JSON.stringify({ args, stdin }) + "\n");
+
+const [command, ...rest] = args;
+const asksHelp = rest.length === 1 && ["--help", "-h"].includes(rest[0]);
+if (!command || ["--help", "-h", "help"].includes(command) || asksHelp) {
+  process.stdout.write(read("help.txt"));
+} else if (command === "skill" && read("skill.md") !== null) {
+  process.stdout.write(read("skill.md"));
+} else if (command === "say") {
+  const { known, text } = parseSay(args, stdin);
+  if (rest.includes("--tone") && !known) {
+    process.stderr.write(`vocodr: --tone takes one of: ${TONES.join(", ")}.\n`);
+    process.exit(2);
+  }
+  if (!text) {
+    process.stderr.write('vocodr: nothing to say. Example: vocodr say "Done. All tests pass."\n');
+    process.exit(2);
+  }
+} else if (command === "stop" && rest.length === 0) {
+} else if (command === "status" && rest.length === 0) {
+  console.log('{"queued":0,"state":"ready","voice":"caramel-2-male"}');
+} else {
+  process.stderr.write(`vocodr: unknown command '${command}'. Run \`vocodr --help\`.\n`);
+  process.exit(2);
+}

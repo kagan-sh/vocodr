@@ -1,0 +1,1 @@
+(Voice mode: I'm listening, not reading. Run `vocodr skill` once if you haven't, then speak your answer with `vocodr say`. A few short, plain sentences.)

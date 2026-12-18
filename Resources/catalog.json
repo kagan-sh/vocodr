@@ -282,6 +282,280 @@
       ]
     },
     {
+      "id": "parakeet-ultra",
+      "kind": "hearing",
+      "name": "Parakeet Ultra",
+      "description": "Parakeet v3 post-trained at full precision",
+      "languages": [
+        "bg",
+        "cs",
+        "da",
+        "de",
+        "el",
+        "en",
+        "es",
+        "et",
+        "fi",
+        "fr",
+        "hr",
+        "hu",
+        "it",
+        "lt",
+        "lv",
+        "mt",
+        "nl",
+        "pl",
+        "pt",
+        "ro",
+        "ru",
+        "sk",
+        "sl",
+        "sv",
+        "uk"
+      ],
+      "license": "CC-BY-4.0",
+      "engine": "parakeet-ultra",
+      "requires": [
+        "silero-vad"
+      ],
+      "size": 632162964,
+      "sources": [
+        {
+          "repo": "FluidInference/parakeet-ultra-coreml",
+          "revision": "95eaa59a39d4394f047a4dc5cce480388a60d1b6",
+          "files": [
+            {
+              "path": "Decoder.mlmodelc/analytics/coremldata.bin",
+              "size": 243,
+              "sha256": "fe92b6cfaa012abd5248c0bc877832f19807015abffc60d87b8ccc8ccb48b3b5"
+            },
+            {
+              "path": "Decoder.mlmodelc/coremldata.bin",
+              "size": 560,
+              "sha256": "3b06e66768f0df7e21795f50e2b29300e33eeb1a2579dc42c695279c2d308497"
+            },
+            {
+              "path": "Decoder.mlmodelc/model.mil",
+              "size": 13110,
+              "sha256": "956f600207f88396017ca5c96cfa3acd5bfee60835a5b44b762e033a8fb28955"
+            },
+            {
+              "path": "Decoder.mlmodelc/weights/weight.bin",
+              "size": 23604992,
+              "sha256": "02a0d219f281b9665bc10c8768649403b2eebbbf4b44c627041d948e0de11bb4"
+            },
+            {
+              "path": "Encoder.mlmodelc/analytics/coremldata.bin",
+              "size": 243,
+              "sha256": "d87101d824d6723cf95304da33755c3c60e762663b9ef2b0c4bd0aa166a09a0d"
+            },
+            {
+              "path": "Encoder.mlmodelc/coremldata.bin",
+              "size": 514,
+              "sha256": "397a84a4062f563cbc5f56077c674f09a61d85be5090f61d2f1932afb92ac0fe"
+            },
+            {
+              "path": "Encoder.mlmodelc/model.mil",
+              "size": 1002653,
+              "sha256": "f5d601568a4171d99a314c0fe3f6bc67715da2623732a3fb566e050ea83e5848"
+            },
+            {
+              "path": "Encoder.mlmodelc/weights/weight.bin",
+              "size": 594211328,
+              "sha256": "315ba01f33cadbf601d43ac7f5c86208b7aa75fdaa34705c9869d5abe3521c9b"
+            },
+            {
+              "path": "JointDecisionv3.mlmodelc/analytics/coremldata.bin",
+              "size": 243,
+              "sha256": "68d38ca646aebafa7a9329e2efda50f5767c49e89fdb5f77f212072bb66f97c4"
+            },
+            {
+              "path": "JointDecisionv3.mlmodelc/coremldata.bin",
+              "size": 592,
+              "sha256": "5e3af5a4ce686f6c237cadbd9284e10d333bc0e1546633cd0e430e6194044bc4"
+            },
+            {
+              "path": "JointDecisionv3.mlmodelc/model.mil",
+              "size": 11777,
+              "sha256": "791b3c3cf3eb2079c84623fc880f6bba008d1366e5f8b03e9a8ed8bd4d7194a0"
+            },
+            {
+              "path": "JointDecisionv3.mlmodelc/weights/weight.bin",
+              "size": 12642764,
+              "sha256": "3f310b85b82341c53ec383025ab094a4e462ee1c592e1ad7c6bfe39cff66ca25"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/analytics/coremldata.bin",
+              "size": 243,
+              "sha256": "c9beeb989c8d66f8be11df59bc6df277ec76cee404f6865b46243835ef562f6d"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/coremldata.bin",
+              "size": 486,
+              "sha256": "dbde3f2300842c1fd51ef3ff948a0bcffe65ffd2dca10707f2509f32c1d65b1d"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/metadata.json",
+              "size": 2841,
+              "sha256": "2a98699e22d279dd37fa1d238aeb1c6db1df0d6fad687775324157689d8f3acf"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/model.mil",
+              "size": 28181,
+              "sha256": "4b8518a956450fec57f06c2a21bdffc26973f7f1fa6842fb38fe917f896b6b93"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/weights/weight.bin",
+              "size": 491072,
+              "sha256": "129b76e3aeafa8afa3ea76d995b964b145fe83700d579f6ff42c4c38fa0968ea"
+            },
+            {
+              "path": "parakeet_vocab.json",
+              "size": 151122,
+              "sha256": "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "parakeet-redux",
+      "kind": "hearing",
+      "name": "Parakeet Redux",
+      "description": "Parakeet v3 in ternary weights: small and quick",
+      "languages": [
+        "bg",
+        "cs",
+        "da",
+        "de",
+        "el",
+        "en",
+        "es",
+        "et",
+        "fi",
+        "fr",
+        "hr",
+        "hu",
+        "it",
+        "lt",
+        "lv",
+        "mt",
+        "nl",
+        "pl",
+        "pt",
+        "ro",
+        "ru",
+        "sk",
+        "sl",
+        "sv",
+        "uk"
+      ],
+      "license": "CC-BY-4.0",
+      "engine": "parakeet-redux",
+      "requires": [
+        "silero-vad"
+      ],
+      "size": 220304193,
+      "sources": [
+        {
+          "repo": "FluidInference/parakeet-redux-coreml",
+          "revision": "8c5ef97a29cd120dc76b354b3f22b7fec3b486f9",
+          "files": [
+            {
+              "path": "Decoder.mlmodelc/analytics/coremldata.bin",
+              "size": 243,
+              "sha256": "7f24e7248d57024c6f1c5a2ea306f4a6a89db45a363218523bb6410c4b1aecf0"
+            },
+            {
+              "path": "Decoder.mlmodelc/coremldata.bin",
+              "size": 560,
+              "sha256": "422da51d983e93a3e48cd6d46a17d6c32844452414c8e242fb0caaca2b8af5ed"
+            },
+            {
+              "path": "Decoder.mlmodelc/model.mil",
+              "size": 13110,
+              "sha256": "956f600207f88396017ca5c96cfa3acd5bfee60835a5b44b762e033a8fb28955"
+            },
+            {
+              "path": "Decoder.mlmodelc/weights/weight.bin",
+              "size": 23604992,
+              "sha256": "6c6c88c23ee5492a6b229e8cc636ddadb2b01ae0dd559d9cb63123bebf507d77"
+            },
+            {
+              "path": "Encoder.mlmodelc/analytics/coremldata.bin",
+              "size": 243,
+              "sha256": "7862e972e09315df099d4bfd320743bf106acbf7fe4343317f9de45b0635d7b7"
+            },
+            {
+              "path": "Encoder.mlmodelc/coremldata.bin",
+              "size": 506,
+              "sha256": "ca0b212fe3c06c3ccd35e508fa61e4dfaad19dd0c55b82e4f5bf8711e7758fd9"
+            },
+            {
+              "path": "Encoder.mlmodelc/model.mil",
+              "size": 965906,
+              "sha256": "165487e314ed93c4a44dfec99d57be4e436e7c3dba6eef49fd3f0daf9de6d0d4"
+            },
+            {
+              "path": "Encoder.mlmodelc/weights/weight.bin",
+              "size": 182389312,
+              "sha256": "adbb5550dc6488717d3a1407b53122fbdb1af5e99c330ee20f8d8cfd9ec49252"
+            },
+            {
+              "path": "JointDecisionv3.mlmodelc/analytics/coremldata.bin",
+              "size": 243,
+              "sha256": "fc857a756b8c9c9f31aa9e1062766cc0a82ac035ef369d6e1cbe97184921479c"
+            },
+            {
+              "path": "JointDecisionv3.mlmodelc/coremldata.bin",
+              "size": 592,
+              "sha256": "611ea653e2adede7cc1cfe70da36296844f97e95e2c7dd961d45230e5599389d"
+            },
+            {
+              "path": "JointDecisionv3.mlmodelc/model.mil",
+              "size": 11777,
+              "sha256": "791b3c3cf3eb2079c84623fc880f6bba008d1366e5f8b03e9a8ed8bd4d7194a0"
+            },
+            {
+              "path": "JointDecisionv3.mlmodelc/weights/weight.bin",
+              "size": 12642764,
+              "sha256": "73b0288acd115fc4c36038f66b6cbf49233182488febf5d8c787bea4009535f7"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/analytics/coremldata.bin",
+              "size": 243,
+              "sha256": "c9beeb989c8d66f8be11df59bc6df277ec76cee404f6865b46243835ef562f6d"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/coremldata.bin",
+              "size": 486,
+              "sha256": "dbde3f2300842c1fd51ef3ff948a0bcffe65ffd2dca10707f2509f32c1d65b1d"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/metadata.json",
+              "size": 2841,
+              "sha256": "2a98699e22d279dd37fa1d238aeb1c6db1df0d6fad687775324157689d8f3acf"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/model.mil",
+              "size": 28181,
+              "sha256": "4b8518a956450fec57f06c2a21bdffc26973f7f1fa6842fb38fe917f896b6b93"
+            },
+            {
+              "path": "Preprocessor.mlmodelc/weights/weight.bin",
+              "size": 491072,
+              "sha256": "129b76e3aeafa8afa3ea76d995b964b145fe83700d579f6ff42c4c38fa0968ea"
+            },
+            {
+              "path": "parakeet_vocab.json",
+              "size": 151122,
+              "sha256": "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "silero-vad",
       "kind": "part",
       "name": "Silero VAD",
@@ -333,11 +607,138 @@
         "en"
       ],
       "license": "Apache-2.0",
-      "engine": "helper",
+      "engine": "caramel-2",
+      "speaker": "caramel-2-male",
       "qualitySteps": true,
       "requires": [
-        "voice-helper"
+        "voice-helper",
+        "caramel-2"
       ],
+      "size": 0,
+      "sources": []
+    },
+    {
+      "id": "caramel-2-female",
+      "kind": "voice",
+      "name": "Caramel-2 female",
+      "description": "Realistic, clear female voice",
+      "languages": [
+        "en"
+      ],
+      "license": "Apache-2.0",
+      "engine": "caramel-2",
+      "speaker": "caramel-2-female",
+      "qualitySteps": true,
+      "requires": [
+        "voice-helper",
+        "caramel-2"
+      ],
+      "size": 0,
+      "sources": []
+    },
+    {
+      "id": "qwen3-tts-ryan",
+      "kind": "voice",
+      "name": "Qwen3-TTS Ryan",
+      "description": "Lively male voice, quick to start",
+      "languages": [
+        "en"
+      ],
+      "license": "Apache-2.0",
+      "engine": "qwen3-tts",
+      "speaker": "ryan",
+      "requires": [
+        "voice-helper",
+        "qwen3-tts-1-7b"
+      ],
+      "size": 0,
+      "sources": []
+    },
+    {
+      "id": "qwen3-tts-aiden",
+      "kind": "voice",
+      "name": "Qwen3-TTS Aiden",
+      "description": "Sunny American male voice, quick to start",
+      "languages": [
+        "en"
+      ],
+      "license": "Apache-2.0",
+      "engine": "qwen3-tts",
+      "speaker": "aiden",
+      "requires": [
+        "voice-helper",
+        "qwen3-tts-1-7b"
+      ],
+      "size": 0,
+      "sources": []
+    },
+    {
+      "id": "kokoro-heart",
+      "kind": "voice",
+      "name": "Kokoro Heart",
+      "description": "Small, clear female voice, no Python",
+      "languages": [
+        "en"
+      ],
+      "license": "Apache-2.0",
+      "engine": "kokoro",
+      "speaker": "af_heart",
+      "requires": [
+        "kokoro-82m"
+      ],
+      "size": 0,
+      "sources": []
+    },
+    {
+      "id": "kokoro-bella",
+      "kind": "voice",
+      "name": "Kokoro Bella",
+      "description": "Warm US female voice, no Python",
+      "languages": [
+        "en"
+      ],
+      "license": "Apache-2.0",
+      "engine": "kokoro",
+      "speaker": "af_bella",
+      "requires": [
+        "kokoro-82m"
+      ],
+      "size": 2678538,
+      "sources": [
+        {
+          "repo": "FluidInference/kokoro-82m-coreml",
+          "revision": "2a6fab11d9a58509115c37b56a82a1b3357893b9",
+          "files": [
+            {
+              "path": "voices/af_bella.json",
+              "size": 2678538,
+              "sha256": "e7bdbe207b927d1e59556dcda69b976cbbdc87be5e4affeea5bf030fca80e55c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "voice-helper",
+      "kind": "part",
+      "name": "Voice helper",
+      "description": "Python and MLX, installed with uv from the bundled lock file.",
+      "languages": [],
+      "license": "Various",
+      "engine": "uv",
+      "size": 505000000,
+      "sources": []
+    },
+    {
+      "id": "caramel-2",
+      "kind": "part",
+      "name": "Caramel-2",
+      "description": "Caramel-2 weights, shared by its voices",
+      "languages": [
+        "en"
+      ],
+      "license": "Apache-2.0",
+      "engine": "caramel-2",
       "size": 2390224905,
       "sources": [
         {
@@ -389,18 +790,15 @@
       ]
     },
     {
-      "id": "qwen3-tts-ryan",
-      "kind": "voice",
-      "name": "Qwen3-TTS Ryan",
-      "description": "Lively male voice, quick to start",
+      "id": "qwen3-tts-1-7b",
+      "kind": "part",
+      "name": "Qwen3-TTS 1.7B",
+      "description": "Qwen3-TTS CustomVoice weights, shared by its speakers",
       "languages": [
         "en"
       ],
       "license": "Apache-2.0",
-      "engine": "helper",
-      "requires": [
-        "voice-helper"
-      ],
+      "engine": "qwen3-tts",
       "size": 2696097845,
       "sources": [
         {
@@ -472,16 +870,15 @@
       ]
     },
     {
-      "id": "kokoro-heart",
-      "kind": "voice",
-      "name": "Kokoro Heart",
-      "description": "Small, clear female voice, no Python",
+      "id": "kokoro-82m",
+      "kind": "part",
+      "name": "Kokoro 82M",
+      "description": "Kokoro weights and the Heart voice pack, shared by its voices",
       "languages": [
         "en"
       ],
       "license": "Apache-2.0",
       "engine": "kokoro",
-      "speaker": "af_heart",
       "size": 144176730,
       "sources": [
         {
@@ -764,17 +1161,6 @@
           ]
         }
       ]
-    },
-    {
-      "id": "voice-helper",
-      "kind": "part",
-      "name": "Voice helper",
-      "description": "Python and MLX, installed with uv from the bundled lock file.",
-      "languages": [],
-      "license": "Various",
-      "engine": "uv",
-      "size": 505000000,
-      "sources": []
     }
   ]
 }

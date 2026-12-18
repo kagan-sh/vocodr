@@ -1,8 +1,10 @@
-"""Cappuccino's voice helper: the MLX voices, loaded by catalog id.
+"""Vocodr's voice helper: the MLX voices, loaded by family and speaker.
 
-Usage: python voice.py <catalog id> <model dir>
-stdin: one JSON object per line, {"id": 3, "text": "...", "steps": 12} to make a line, {"cancel": 3} to drop lines up to 3.
-stdout: frames of 48 kHz audio, as HelperFrameDecoder in CappuccinoCore reads them. Logs go to stderr.
+Usage: python voice.py <family> <speaker> <model dir>
+The family is the catalog engine (caramel-2, qwen3-tts); the model dir holds its shared weights.
+stdin: one JSON object per line, {"id": 3, "text": "...", "steps": 12, "tone": "serious"} to make a line, {"cancel": 3} to drop lines up to 3.
+The tone is one of Caramel's styles (normal, serious, thinking, happy); other voices ignore it.
+stdout: frames of 48 kHz audio, as HelperFrameDecoder in VocodrCore reads them. Logs go to stderr.
 Exits when stdin closes.
 """
 
@@ -37,17 +39,20 @@ def write_frame(line: int, samples=None) -> None:
         view = view[os.write(FRAMES, view):]
 
 
-def load_caramel(folder: Path):
-    """Caramel-2 male at 48 kHz. CaramelEngine.stream, with the flow steps it fixes at 7 made a choice."""
+def load_caramel(folder: Path, speaker: str):
+    """A Caramel-2 voice at 48 kHz. CaramelEngine.stream, with the flow steps it fixes at 7 made a choice."""
     sys.path.insert(0, str(folder))
     import caramel
 
     engine = caramel.CaramelEngine(folder)
+    # Stronger guidance than Caramel's presets: fewer word slips on every seed and judged the most
+    # natural in a blind listening test (research/caramel.md).
+    caramel.SCHEDULES["cosine180_260"] = ("cosine", 1.80, 2.60)
 
-    def stream(text: str, steps: int):
+    def stream(text: str, steps: int, tone: str):
         state = {}
         pending = []
-        for patch in engine._patches(text, "caramel-2-male", 697, steps, "normal", "cosine125_180"):
+        for patch in engine._patches(text, speaker, 697, steps, tone, "cosine180_260"):
             pending.append(patch)
             if len(pending) == 2:
                 yield np.asarray(engine.vocoder.decode(mx.concatenate(pending, axis=1), state))
@@ -79,7 +84,7 @@ def load_qwen3(folder: Path, speaker: str):
     model = load_model(str(folder))
     assert model.sample_rate * 2 == RATE
 
-    def stream(text: str, steps: int):
+    def stream(text: str, steps: int, tone: str):
         upsample = Upsample()
         for result in model.generate(text=text, voice=speaker, lang_code="english", stream=True, streaming_interval=0.3):
             yield upsample(np.asarray(result.audio, dtype=np.float32))
@@ -87,9 +92,9 @@ def load_qwen3(folder: Path, speaker: str):
     return stream
 
 
-VOICES = {
-    "caramel-2-male": load_caramel,
-    "qwen3-tts-ryan": lambda folder: load_qwen3(folder, "ryan"),
+FAMILIES = {
+    "caramel-2": load_caramel,
+    "qwen3-tts": load_qwen3,
 }
 
 
@@ -105,16 +110,16 @@ class Requests:
                 self.cancelled_through = max(self.cancelled_through, int(message["cancel"]))
             else:
                 steps = min(max(int(message.get("steps", DEFAULT_STEPS)), 1), 32)
-                self.lines.put((int(message["id"]), str(message["text"]), steps))
+                self.lines.put((int(message["id"]), str(message["text"]), steps, str(message.get("tone", "normal"))))
         self.cancelled_through = sys.maxsize
         self.lines.put(None)
 
 
 def main() -> None:
-    voice, folder = sys.argv[1], Path(sys.argv[2])
+    family, voice, folder = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     started = time.monotonic()
-    stream = VOICES[voice](folder)
-    for _ in stream(WARM_UP, DEFAULT_STEPS):
+    stream = FAMILIES[family](folder, voice)
+    for _ in stream(WARM_UP, DEFAULT_STEPS, "normal"):
         pass
     print(f"{voice} loaded and warm in {time.monotonic() - started:.1f}s", file=sys.stderr, flush=True)
 
@@ -122,12 +127,12 @@ def main() -> None:
     threading.Thread(target=requests.read, daemon=True).start()
     write_frame(0)
     while (request := requests.lines.get()) is not None:
-        line, text, steps = request
+        line, text, steps, tone = request
         if line > requests.cancelled_through:
             started = time.monotonic()
             made = 0
             try:
-                for chunk in stream(text, steps):
+                for chunk in stream(text, steps, tone):
                     if line <= requests.cancelled_through:
                         break
                     write_frame(line, chunk)
@@ -136,7 +141,7 @@ def main() -> None:
                 print(f"line {line} failed: {error!r}", file=sys.stderr, flush=True)
             took = time.monotonic() - started
             seconds = made / RATE
-            print(f"line {line}: {seconds:.2f}s of audio in {took:.2f}s at {steps} steps", file=sys.stderr, flush=True)
+            print(f"line {line}: {seconds:.2f}s of audio in {took:.2f}s at {steps} steps, {tone}", file=sys.stderr, flush=True)
         write_frame(line)
 
 

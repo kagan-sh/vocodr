@@ -1,0 +1,177 @@
+import SwiftUI
+import VocodrCore
+
+/// The pill: one capsule that changes shape and finish. Listening is ember enamel with a rocking knob,
+/// speaking is night blue with an ember wave; transcribing and messages stay Liquid Glass.
+struct PillView: View {
+    let presenter: PillPresenter
+    let dictation: Dictation
+    let voice: Voice
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var glass
+
+    var body: some View {
+        GlassEffectContainer {
+            if presenter.pill != .idle {
+                content
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 16)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .background { finish }
+                    .glassEffect(isGlass ? .regular : .identity, in: .capsule)
+                    .glassEffectID("pill", in: glass)
+                    .shadow(color: .black.opacity(isGlass ? 0 : 0.25), radius: 10, y: 4)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: presenter.pill)
+    }
+
+    private var isGlass: Bool {
+        switch presenter.pill {
+        case .listening, .speaking, .sending: false
+        case .idle, .working, .message: true
+        }
+    }
+
+    @ViewBuilder
+    private var finish: some View {
+        switch presenter.pill {
+        case .listening:
+            Enamel()
+                .clipShape(.capsule)
+                .overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.75))
+        case .speaking, .sending:
+            Capsule()
+                .fill(
+                    LinearGradient(colors: [Color(hex: 0x1C2338), Pedal.deepNavy], startPoint: .top, endPoint: .bottom)
+                )
+                .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.75))
+        case .idle, .working, .message:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch presenter.pill {
+        case .idle:
+            EmptyView()
+        case .listening:
+            HStack(spacing: 10) {
+                RockingKnob()
+                Wave(meter: dictation.meter, tint: Pedal.navy)
+                Text(dictation.transcript.text.isEmpty ? "Listening…" : dictation.transcript.text)
+                    .foregroundStyle(Pedal.navy)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .contentTransition(.opacity)
+            }
+            .accessibilityElement(children: .combine)
+        case .working:
+            ProgressView()
+                .controlSize(.small)
+                .accessibilityLabel("Transcribing")
+        case .speaking:
+            HStack(spacing: 10) {
+                Wave(meter: voice.meter, tint: Pedal.ember)
+                Text("Speaking")
+                    .foregroundStyle(Pedal.cream)
+                Text("esc to stop")
+                    .foregroundStyle(Pedal.dim)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Speaking. Press Escape to stop.")
+        case .sending(let left):
+            HStack(spacing: 10) {
+                CountdownRing(left: left)
+                Text("Sending")
+                    .foregroundStyle(Pedal.cream)
+                Text("esc")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Pedal.dim)
+                    .padding(.horizontal, 5)
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Pedal.dim.opacity(0.6), lineWidth: 0.75))
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Sending in \(left). Press Escape to stop.")
+        case .message(let message):
+            Label(message, systemImage: "exclamationmark.circle")
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+// The small black knob at the left of the listening pill, rocking between two ticks. It turns as a
+// whole, so the knob is not drawn again each frame. Still with Reduce Motion on.
+private struct RockingKnob: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var rocked = false
+
+    var body: some View {
+        ChickenHeadView(angle: 0)
+            .frame(width: 24, height: 24)
+            .rotationEffect(.degrees(rocked ? 27 : -27))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: rocked)
+            .onAppear { rocked = !reduceMotion }
+            .onChange(of: reduceMotion) { rocked = !reduceMotion }
+    }
+}
+
+private struct CountdownRing: View {
+    let left: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var filled = 1.0
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Pedal.cream.opacity(0.15), lineWidth: 2.5)
+            Circle()
+                .trim(from: 0, to: reduceMotion ? 1 : filled)
+                .stroke(Pedal.ember, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text("\(left)")
+                .font(.callout.weight(.bold).monospacedDigit())
+                .foregroundStyle(Pedal.cream)
+                .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
+        }
+        .frame(width: 24, height: 24)
+        .onAppear(perform: drain)
+        .onChange(of: left, drain)
+    }
+
+    private func drain() {
+        guard !reduceMotion else { return }
+        withAnimation(.linear(duration: 1)) { filled = Double(left - 1) / Double(SendCountdown.seconds) }
+    }
+}
+
+// Bars from a level meter, newest on the right. Still, as a symbol, with Reduce Motion on.
+private struct Wave: View {
+    let meter: LevelMeter
+    let tint: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if reduceMotion {
+                Image(systemName: "waveform")
+                    .foregroundStyle(tint)
+            } else {
+                HStack(spacing: 2) {
+                    ForEach(Array(meter.levels.enumerated()), id: \.offset) { _, level in
+                        Capsule()
+                            .fill(tint)
+                            .frame(width: 2.5, height: 3 + CGFloat(level) * 19)
+                    }
+                }
+                .frame(height: 22)
+                .animation(.linear(duration: 0.08), value: meter.levels)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}

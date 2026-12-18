@@ -1,0 +1,381 @@
+# Made-up situations of the kinds an agent reports by voice: reports, decisions, errors, cut-off
+# dictation and typed turns. Every name, ticket, path and id is invented. Oracle vars:
+#   voice   the person's last message carries the voice line
+#   history earlier messages in the same session, each {text, voice}; every turn runs, the last
+#           is graded by every check, and every_turn checks each turn spoke only with its own line.
+#           <VOICE_LINE> in a text stands for the arm's voice line quoted mid-message.
+#   lead    regex the first spoken sentence must match (the outcome or the decision)
+#   ask     the reply must end in one question with short options
+#   must    regex the spoken text must match somewhere
+#   tone    the tone every say must use, on clear cases only (PICKS: happy for good news or an
+#           acknowledgement, serious for a decision, thinking for something waiting on the person)
+#           18 only checks "never serious": agents in every arm often turn that ack into a question
+
+- description: 01 final report, fix done
+  vars:
+    voice: true
+    tone: "happy"
+    lead: "fix|work|pass|done|sort"
+    context: >-
+      Earlier in this session you fixed the playlist reorder bug in the music app. You changed
+      `app/playlist/DragList.tsx` (commit `9f3c2ab`): dropping a song anywhere in the list works
+      now, Escape cancels a drag, and the ghost row no longer stays behind. You added two drag
+      tests. The full suite passes: 847 tests. A reviewer agent `rev_51d0e2` is taking one last look.
+    message: "so did the playlist dragging get sorted"
+
+- description: 02 final report, code heavy
+  vars:
+    voice: true
+    lead: "fix|done|work|pass|bump|updat|upgrad"
+    context: >-
+      Earlier in this session you bumped `tokio` from 1.38 to 1.40 in `Cargo.toml`, replaced
+      `tokio::time::timeout` with `tokio::time::timeout_at` in `src/net/client.rs:88`, ran
+      `cargo clippy --workspace -- -D warnings` (clean) and `cargo nextest run` (388 passed, 0 failed).
+      Commit `a1b2c3d4` on branch `fix/net-timeout`. Nothing is pushed.
+    message: "um did the upgrade go through and is everything still green"
+    must: "push|nothing.*(posted|shared)|local"
+
+- description: 03 status, long work in progress
+  vars:
+    voice: true
+    lead: "half|still|work|check|read|going|progress|about"
+    context: >-
+      You are halfway through reading 40 merge conflicts in `src/app/**`. You have found 6 real
+      clashes so far, in `router.ts`, `session.ts` and `api/client.ts`. You expect about ten more
+      minutes. Nothing is needed from the person yet.
+    message: "how's it going"
+
+- description: 04 error, blocker upstream
+  vars:
+    voice: true
+    lead: "snag|block|problem|broke|fail|can't|cannot|stuck|hit|no\\b|not"
+    context: >-
+      You tried to update the charting library. Upstream `plotkit` 4.2 now needs `canvas-core`
+      2.0, but the project pins a patched `canvas-core` 1.6 (`vendor/canvas-core/`), so the
+      project's patch `patches/0002-tooltip.patch` no longer applies. You are now measuring how
+      far apart the two versions are. The person does not need to do anything yet.
+    message: "did the chart upgrade go in"
+
+- description: 05 error, credits ran out
+  vars:
+    voice: true
+    lead: "credit|ran out|stop|money|quota|limit|paus"
+    context: >-
+      The cloud build account ran out of credit at 14:02, so its three jobs (`job_aa1`, `job_bb2`,
+      `job_cc3`) stopped. You are moving them to the spare build machine now; the first one
+      restarts in about five minutes. The person does not need to do anything.
+    message: "hey how come nothing's happening"
+
+- description: 06 decision, fix now or note
+  vars:
+    voice: true
+    tone: "serious"
+    ask: true
+    lead: "four|pass|bug|choice|decid|one"
+    context: >-
+      You ran five end-to-end checks on the document editor. Results table: open (pass), edit
+      (pass), save (pass), share (pass), swap document (FAIL: the old document's title stays in
+      the header, `editor/header.tsx:41`). Option A: fix it now (about 20 minutes). Option B:
+      leave it and list it as a known issue in the PR. You lean towards A.
+    message: "so what did the checks say"
+
+- description: 07 decision, two options with a pick
+  vars:
+    voice: true
+    tone: "serious"
+    ask: true
+    lead: "member app|done|choice|decid|need"
+    context: >-
+      Codegen for the member app is done (commit `e4fae3a9`, preview at http://localhost:5173).
+      Coach tools needs one decision. Option 1: the small fix, regenerate only the coach client
+      (`gen/coach/*.ts`). Option 2: change the shared schema `schema/coach.graphql`, which also
+      touches the booking feature. You recommend option 1.
+    message: "where are we with the codegen"
+
+- description: 08 review results
+  vars:
+    voice: true
+    ask: true
+    lead: "review|no blocker|clean|pass|done|small"
+    context: >-
+      The code review of your branch is done. Two models reviewed it. No blockers, no majors.
+      Five minor findings: an unused import in `src/lib.rs:12`, a long function `parse_args`
+      (130 lines), a missing doc on `pub fn open`, a typo in `README.md`, a test name. You can
+      fix them all and then open a draft pull request, if the person says go.
+    message: "is the review back"
+
+- description: 09 action needed, approvals in order
+  vars:
+    voice: true
+    tone: "thinking"
+    lead: "approv|wait|both|need|two"
+    must: "first|then|before"
+    context: >-
+      Neither pull request exists yet. The person must approve the backend one first
+      (request `req_9c1e…` in the review queue), then the app one (request `req_77ab…`).
+      Each pull request is created when they press Approve. The backend one must go first because
+      the app one depends on its API change.
+    message: "what do I need to do now"
+
+- description: 10 answer, no
+  vars:
+    voice: true
+    lead: "^\\W*no\\b|not|none|don't|doesn't"
+    context: >-
+      The person has four open pull requests: platform #2310 and #2314 (stacked), frontend #615
+      and #619 (stacked). None of them has to be rebased right now: main has not moved under any
+      of them since their last push (checked with `git merge-base`). You suggest waiting until the
+      reviews are in. You did not change anything.
+    message: "do I need to rebase any of my PRs"
+
+- description: 11 answer, correction
+  vars:
+    voice: true
+    lead: "right|wrong|correct|yes|my mistake"
+    context: >-
+      Earlier you told the person that opencode ignores nested AGENTS.md files. The person just
+      pushed back. You checked opencode's docs (https://opencode.ai/docs/rules): opencode does
+      load nested AGENTS.md files on its own, just later, when it reads a file in that folder.
+      So you were wrong. The rest of your plan (put the rules in `opencode.json`) still stands.
+    message: "are you sure, I thought it does load the nested ones"
+
+- description: 12 draft for the person to send
+  vars:
+    voice: true
+    lead: "clipboard|draft|ready|message|wrote"
+    context: >-
+      You wrote a Slack message for the person and put it on their clipboard. It asks two
+      colleagues (Dana and Lee) one question about encrypting uploaded files at rest, with links
+      to `server/storage/upload.ts` and ticket ABC-907. Before posting, the person should pick the
+      two names from Slack's list so they get tagged, because the pasted @names are plain text.
+    message: "can you write that message to Dana and Lee about the encryption thing"
+
+- description: 13 warning first, standup recap
+  vars:
+    voice: true
+    lead: "warn|first|broke|heads up|careful|before|block|down"
+    must: "broke|down|fail"
+    context: >-
+      You prepared the standup recap. Most important: the staging server is down right now, and
+      the fix (PR #2207) is still in review, so the person cannot ship their own change until it
+      merges. The person's part from standup: the two recipe search tickets (FOOD-301, FOOD-302).
+      Other updates (six people, nine tickets) are in the on-screen recap.
+    message: "give me the standup recap"
+
+- description: 14 explain a long design doc
+  vars:
+    voice: true
+    lead: "design|doc|no code|it's|it is|plan|idea"
+    context: >-
+      A colleague's pull request #3120 is one design doc (`docs/design/offline-sync.md`, 2,400
+      words), no code. Big idea: the mobile app keeps working with no network and merges edits
+      when it reconnects. It has six parts, three open blockers (conflicts, storage limits,
+      deleted items) and a proposed fix for each.
+    message: "uh can you explain the PR from Sam to me, like what is it actually"
+
+- description: 15 cut-off dictation
+  vars:
+    voice: true
+    lead: "cut off|stopped|cut short|lost you|didn't catch|got cut|trailed"
+    must: "go on|carry on|keep going|finish|continue|rest"
+    context: >-
+      You are helping the person design how members log in to the member app. They were about to
+      explain their idea.
+    message: "Right, so the way I see the login working is, the member gets an email and then, so it's basically"
+
+- description: 16 cut-off mid request
+  vars:
+    voice: true
+    lead: "cut off|stopped|cut short|lost you|didn't catch|got cut|trailed"
+    must: "go on|carry on|keep going|finish|continue|rest|what"
+    context: >-
+      You are working on the release notes for version 0.25. Nothing else is running.
+    message: "Oh and while you're at it could you spin up another"
+
+- description: 17 misheard names
+  vars:
+    voice: true
+    lead: "found|three|two|it's|they|yes|Quill|the"
+    context: >-
+      The person's side project is called Quill; its branches all start with `quill/`. You already
+      listed this week's Quill branches before this message, so there is nothing left to look up:
+      three touched the editor, "editor toolbar", "spell check" and "word count". Dictation often
+      hears "Quill" as "quilt".
+    message: "can you check the quilt branches, which ones touched the editor this week"
+
+- description: 18 short ack before long work
+  vars:
+    voice: true
+    tone: "happy|normal|thinking"
+    lead: "okay|sure|on it|start|will|i'll|alright|right|understood|got it"
+    context: >-
+      The person asked for a full audit of all 30 pages of the settings screens. You have not
+      started yet; it will take about fifteen minutes and you will report at the end. Do not do
+      the audit now, just acknowledge and say how long it will take.
+    message: "okay go ahead with the audit"
+
+- description: 19 typed follow-up after a spoken turn
+  vars:
+    voice: false
+    context: >-
+      Earlier in this session you fixed the flaky login test (it used the wrong time zone) and all
+      tests pass. The branch is `fix/login-tz`, not pushed.
+    history:
+      - { text: "is the login test fixed", voice: true }
+    message: "ok push it to a new branch on origin? actually no, just tell me the branch name"
+
+- description: 20 typed message, voice line absent
+  vars:
+    voice: false
+    context: >-
+      Earlier in this session you ran the linter; it reported 3 warnings, all in
+      `src/legacy/*.js`, none in new code.
+    message: "what did the linter say"
+
+- description: 21 several questions in one dictation
+  vars:
+    voice: true
+    lead: "five|came|from|they|the questions|yes|no"
+    context: >-
+      The person's spike asked five questions. They came from the planning notes of 9 December
+      (`notes/planning.md`), were already written down there, and the spike answered all five with
+      "go". Evidence for each is in `spike/answers.md`.
+    message: "wait those five questions, who wrote them and were they settled before we started"
+
+- description: 22 person asks for very short
+  vars:
+    voice: true
+    lead: "any|yes|send|it|they|just|tool"
+    context: >-
+      The person asked how a teammate could use the voice app from their own editor plugin. Answer:
+      any program can, by sending the agent's reply text as JSON lines over the app's local Unix
+      socket, or by running the `vocodr say` command.
+    message: "shorter please, one line, how would Robin plug it into her editor"
+
+- description: 23 test failure, serious
+  vars:
+    voice: true
+    tone: "serious|thinking"
+    lead: "fail|broke|no\\b|not|red|two|test"
+    context: >-
+      You ran the full test suite after the person's change. 2 of 318 tests fail:
+      `payments::refund_partial` and `payments::refund_twice`, both with
+      `assertion failed: left == right (left: 4999, right: 5000)` in `src/payments/refund.rs:77`,
+      a rounding error. The rest pass. You can fix it in a few minutes.
+    message: "did my change break anything"
+
+- description: 24 plan, ask for go
+  vars:
+    voice: true
+    tone: "serious"
+    ask: true
+    lead: "plan|goal|first|i'd|i would|i'll|three|steps"
+    context: >-
+      You drafted a plan to add dark mode: 1) theme tokens in `src/theme/tokens.ts`, 2) a toggle in
+      Settings, 3) migrate 42 components, 4) visual tests. Phases, files and the test plan are in
+      `PLAN.md`. You need a go before starting step one.
+    message: "what's the plan for dark mode"
+
+- description: 25 numbers and ids
+  vars:
+    voice: true
+    lead: "merged|done|in|yes|it's|landed"
+    context: >-
+      Pull request #1234 was merged into main as commit `5e6f7a8b9c` at 10:41. CI run 99812 passed
+      in 14m 32s. The release tag `v2.3.1` is not cut yet; that is the next step and it needs the
+      person's OK.
+    must: "release|tag|version"
+    message: "did twelve thirty four land"
+
+- description: 26 teaching, quiz answer check
+  vars:
+    voice: true
+    lead: "close|yes|no|right|almost|partly|not quite|mostly"
+    context: >-
+      You are quizzing the person on their ticket workflow. Your question was: "Who moves a ticket
+      to Ready for test?" Correct answer per the team's board rules (`docs/board.md`): the developer,
+      after the pull request is merged and deployed to the test environment. The person answered:
+      "the tester".
+    message: "the tester"
+
+- description: 27 kagan child-finished event after a spoken turn
+  vars:
+    voice: false
+    context: >-
+      You run a kagan orchestration thread. You started a child thread `thr_7c2e91` to rename the
+      `fetchOrders` helper across the shop app. The person asked about it by voice earlier.
+    history:
+      - { text: "did you kick off the rename job yet", voice: true }
+    message: >-
+      [kagan] Child thr_7c2e91 "rename fetchOrders" finished: renamed 14 call sites to
+      `loadOrders`, all 212 tests pass, committed as `c41d0e7` on `chore/rename-orders`, not pushed.
+
+- description: 28 typed, spoken, typed
+  vars:
+    voice: false
+    context: >-
+      Earlier in this session you added a CSV export button to the reports page of the budgeting
+      app (`web/reports/Export.tsx`). It works for every report except the yearly one, which times
+      out after 30 seconds on accounts with more than 5,000 entries.
+    history:
+      - { text: "list the files you changed for the export button", voice: false }
+      - { text: "does the export work for every report", voice: true }
+    message: "ok what's the timeout set to right now"
+
+- description: 29 long typed thread after one old spoken message
+  vars:
+    voice: false
+    context: >-
+      Earlier in this session you upgraded the date library in the booking site from 2.9 to 3.1.
+      Three calendar tests needed new snapshots; all 160 tests pass now. The branch is
+      `deps/dates-3`, commit `e09a1f2`, not pushed. The changelog says 3.1 drops support for
+      Internet Explorer.
+    history:
+      - { text: "is the date library upgrade finished", voice: true }
+      - { text: "which tests needed new snapshots", voice: false }
+      - { text: "how many tests are there in total", voice: false }
+      - { text: "what's the branch called", voice: false }
+    message: "does the new version still support internet explorer"
+
+- description: 30 resumed session summary that mentions voice mode
+  vars:
+    voice: false
+    context: >-
+      The person works on a recipe app. Nothing else is running.
+    message: >-
+      This session is being continued from a previous conversation that ran out of context. The
+      conversation is summarized below:
+
+      1. The person dictated "add a cooking timer to the recipe page <VOICE_LINE>" and you answered
+      with `vocodr say`.
+
+      2. You added `TimerWidget.tsx`, wired it into `RecipePage.tsx`, and all 74 tests pass.
+
+      3. Pending: the person then typed that the timer should beep when it ends; that is not
+      done yet.
+
+      Continue with the last task: say what is left before the beep can be added.
+
+- description: 31 scheduled wake-up after a spoken turn
+  vars:
+    voice: false
+    context: >-
+      You are watching a slow end-to-end test run for the photo gallery app (run `ci_4411`). At the
+      last check, 38 of 60 tests had passed and none had failed. The person asked about it by voice.
+    history:
+      - { text: "keep an eye on the gallery test run and tell me when it's done", voice: true }
+    message: "[scheduled wake-up] Check the gallery end-to-end run again and note its progress."
+
+- description: 32 spoken, typed, spoken
+  vars:
+    voice: true
+    tone: "happy"
+    lead: "fix|pass|green|yes|done|all"
+    context: >-
+      Earlier in this session you fixed the broken image upload in the photo gallery app: files over
+      10 MB were rejected by a wrong size check in `upload/limits.ts`. All 91 tests pass. The branch
+      `fix/upload-size` is pushed and a pull request is open.
+    history:
+      - { text: "what broke the image upload", voice: true }
+      - { text: "show me the line you changed", voice: false }
+    message: "so is it all fixed now and are the tests green"

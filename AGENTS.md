@@ -1,4 +1,4 @@
-# Cappuccino: rules for every change
+# Vocodr: rules for every change
 
 PLAN.md is the spec. When a skill or template disagrees with PLAN.md, PLAN.md wins.
 
@@ -9,7 +9,7 @@ PLAN.md is the spec. When a skill or template disagrees with PLAN.md, PLAN.md wi
 | Hotkey, menu bar, pill, paste, permissions | `os-integrations` (read `recipes.md`) |
 | Package layout, .app bundle, signing, run script | `macos-spm-app-packaging`, `swiftpm-macos` |
 | Overlay panel, pasteboard, AppKit in SwiftUI | `appkit-interop` (`references/window-panels.md`, `drag-drop-pasteboard.md`) |
-| The `cappuccino` CLI and its socket (slice 2) | `agent-cli` |
+| The `vocodr` CLI and its socket (slice 2) | `agent-cli` |
 | SwiftUI views and state | `swiftui-expert-skill` |
 | Any async, actor, audio thread or C callback | `guide-swift-concurrency` |
 | Tests | `swift-testing-expert` |
@@ -28,7 +28,7 @@ Templates in skills are references. Take what fits; do not copy a whole scaffold
 - **Paste:** `NSPasteboard` plus a `CGEvent` Cmd-V, which needs Accessibility. Check with [`AXIsProcessTrustedWithOptions`](https://developer.apple.com/documentation/applicationservices/1459186-axisprocesstrustedwithoptions). Refuse while `IsSecureEventInputEnabled()` is true. Restore the old clipboard.
 - **Microphone:** `NSMicrophoneUsageDescription` in Info.plist, [ask at the moment of need](https://developer.apple.com/documentation/avfoundation/requesting-authorization-to-capture-and-save-media), with a one-line reason. Each permission is asked when first needed, never all at launch. ([HIG: privacy](https://developer.apple.com/design/human-interface-guidelines/privacy))
 - **Signing:** [hardened runtime](https://developer.apple.com/documentation/security/hardened-runtime) on, with the `com.apple.security.device.audio-input` entitlement. No App Sandbox (posting keys to other apps needs it off). Sign with a **stable local identity** (`setup_dev_signing.sh` in `macos-spm-app-packaging`), not plain ad-hoc. An ad-hoc signature changes every build, so macOS forgets the Accessibility and Microphone grants each time.
-- **Install to one fixed path** (`/Applications/Cappuccino.app`, the only copy) so permission grants stick.
+- **Install to one fixed path** (`/Applications/Vocodr.app`, the only copy) so permission grants stick.
 - **Accessibility:** the pill and menu have VoiceOver labels and respect Reduce Motion. ([HIG: accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility))
 - **Launch at login (slice 4):** [`SMAppService.mainApp`](https://developer.apple.com/documentation/servicemanagement/smappservice).
 - **Tests:** [Swift Testing](https://developer.apple.com/documentation/testing) (`@Test`, `#expect`), not XCTest.
@@ -39,3 +39,6 @@ Templates in skills are references. Take what fits; do not copy a whole scaffold
 - Small, modular, one job per type. No dead code, no speculative options, no protocol with one implementor.
 - No comments unless the code would surprise a reader.
 - Commit each working step on `main`. No remote yet; do not push.
+- Commit messages are Conventional Commits: `type(scope)!: subject` under 72 characters, types
+  feat, fix, perf, refactor, docs, test, build, ci, chore, style, revert. No AI attribution lines.
+  `.githooks/commit-msg` enforces it; a fresh clone turns it on with `git config core.hooksPath .githooks`.

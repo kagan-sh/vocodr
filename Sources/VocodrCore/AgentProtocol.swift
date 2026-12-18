@@ -1,0 +1,56 @@
+import Foundation
+
+/// One request per connection from the `vocodr` CLI to the app, as one JSON line.
+public enum Request: Codable, Equatable, Sendable {
+    case say(text: String, tone: Tone)
+    case stop
+    case status
+
+    /// A `say` of the text without its outer blank space; nil when nothing is left to say.
+    public static func say(_ text: String, tone: Tone) -> Request? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : .say(text: trimmed, tone: tone)
+    }
+}
+
+public enum Tone: String, Codable, CaseIterable, Sendable {
+    case normal
+    case serious
+    case thinking
+    case happy
+}
+
+public enum Response: Codable, Equatable, Sendable {
+    case done
+    case status(VoiceStatus)
+    case refused(String)
+}
+
+public struct VoiceStatus: Codable, Equatable, Sendable {
+    public var state: VoiceState
+    public var voice: String
+    public var queued: Int
+
+    public init(state: VoiceState, voice: String, queued: Int) {
+        self.state = state
+        self.voice = voice
+        self.queued = queued
+    }
+}
+
+public enum VoiceState: String, Codable, Sendable {
+    case loading
+    case ready
+    case speaking
+    case listening
+    case failed
+}
+
+public enum AppPaths {
+    /// `VOCODR_DATA_DIR` moves the socket and the models, so a test app can run beside the installed one.
+    public static let support =
+        ProcessInfo.processInfo.environment["VOCODR_DATA_DIR"].map { URL(filePath: $0, directoryHint: .isDirectory) }
+        ?? URL.applicationSupportDirectory.appending(path: "Vocodr", directoryHint: .isDirectory)
+    public static let socket = support.appending(path: "vocodr.sock").path(percentEncoded: false)
+    public static let models = support.appending(path: "models", directoryHint: .isDirectory)
+}

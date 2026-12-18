@@ -1,0 +1,79 @@
+import AppKit
+import SwiftUI
+import VocodrCore
+
+struct MenuContent: View {
+    let dictation: Dictation
+    let voice: Voice
+    let preferences: Preferences
+    let library: ModelLibrary
+    @Bindable var devices: AudioDevices
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        let status = StatusLine(
+            dictation: dictation.status, voice: voice.phase, notice: voice.notice, isSpeaking: voice.isSpeaking)
+        Label {
+            Text(verbatim: "")
+        } icon: {
+            Image(nsImage: Logo.header(status))
+        }
+        .accessibilityLabel("Vocodr, \(status.text)")
+        Text("Hold \(preferences.talkShortcut.label) to talk")
+            .font(.caption)
+        if voice.isSpeaking {
+            // The pill's own Escape hotkey stops speech; the badge only names it, so the menu shows
+            // "esc" and not the ⎋ glyph a key equivalent draws.
+            Button("Stop Speaking") { voice.stop() }
+                .badge(Text("esc"))
+        }
+        if dictation.canPasteLast {
+            Button("Paste Last Dictation") { dictation.pasteLast() }
+        }
+        Divider()
+        voicePicker
+        DevicePicker(
+            title: "Microphone", route: devices.microphones, selection: $devices.microphoneSelection,
+            showsCurrent: true)
+        DevicePicker(
+            title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection, showsCurrent: true)
+        Divider()
+        Button("Settings…") {
+            // A menu bar app may not take focus from the front app; a regular app may.
+            // SettingsView turns the Dock icon off again when the window closes.
+            NSApp.setActivationPolicy(.regular)
+            openWindow(id: SettingsView.windowID)
+            Task { NSApp.activate() }
+        }
+        .keyboardShortcut(",")
+        Button("Quit Vocodr") { NSApp.terminate(nil) }
+            .keyboardShortcut("q")
+    }
+
+    // The downloaded voices, with the pick under the title even while another voice stands in.
+    private var voicePicker: some View {
+        let voices = library.catalog.entries(of: .voice)
+        return Picker(selection: Binding(get: { preferences.voiceModel }, set: { voice.use($0) })) {
+            ForEach(voices.filter(library.isReady)) { entry in
+                Text(entry.name).tag(entry.id)
+            }
+        } label: {
+            Text("Voice")
+            if let pick = voices.first(where: { $0.id == preferences.voiceModel }) {
+                Text(pick.name)
+            }
+        }
+    }
+}
+
+/// The knob in the menu bar, at the frame `MenuBarKnob` picks.
+struct MenuBarLabel: View {
+    let knob: MenuBarKnob
+    let isListening: Bool
+    let isSpeaking: Bool
+
+    var body: some View {
+        Image(nsImage: knob.frame.map { Logo.menuBarSweep[$0] } ?? Logo.menuBar)
+            .accessibilityLabel(isListening ? "Vocodr, listening" : isSpeaking ? "Vocodr, speaking" : "Vocodr")
+    }
+}

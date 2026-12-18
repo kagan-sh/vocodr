@@ -2,21 +2,22 @@
 import PackageDescription
 
 let package = Package(
-    name: "Cappuccino",
+    name: "Vocodr",
     platforms: [.macOS(.v26)],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.7", traits: ["TTS"]),
     ],
     targets: [
-        .target(name: "CappuccinoCore"),
+        .target(name: "VocodrCore"),
         .executableTarget(
-            name: "Cappuccino",
+            name: "Vocodr",
             dependencies: [
-                "CappuccinoCore",
+                "VocodrCore",
                 .product(name: "FluidAudio", package: "FluidAudio"),
             ]
         ),
-        .executableTarget(name: "CappuccinoCLI", dependencies: ["CappuccinoCore"]),
-        .testTarget(name: "CappuccinoCoreTests", dependencies: ["CappuccinoCore"]),
+        .executableTarget(name: "VocodrCLI", dependencies: ["VocodrCore"]),
+        .testTarget(name: "VocodrCoreTests", dependencies: ["VocodrCore"]),
+        .testTarget(name: "VocodrCLITests", dependencies: ["VocodrCLI", "VocodrCore"]),
     ]
 )

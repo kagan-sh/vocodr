@@ -1,7 +1,7 @@
 [project]
-name = "cappuccino-voice"
+name = "vocodr-voice"
 version = "0.1.0"
-description = "Caramel-2 voice helper for Cappuccino: text on stdin, 48 kHz audio frames on stdout."
+description = "Caramel-2 voice helper for Vocodr: text on stdin, 48 kHz audio frames on stdout."
 requires-python = "==3.12.*"
 dependencies = [
     "mlx==0.32.5",

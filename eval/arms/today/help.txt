@@ -1,0 +1,9 @@
+vocodr: speak out loud on this Mac, in a local voice (Caramel-2 male).
+
+  vocodr say "<text>"   speak the text; returns at once
+  vocodr stop           stop speaking now and drop what is waiting
+  vocodr status         print the voice state as JSON
+
+`vocodr <command> --help` explains one command.
+Starts the Vocodr app in the background if it is not running.
+Exit codes: 0 ok, 1 refused (the message says why), 2 bad usage, 4 the app did not start.
