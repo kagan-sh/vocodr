@@ -1,8 +1,16 @@
 import AVFoundation
+import CappuccinoCore
 
-/// Feeds a file through the microphone's path, buffer by buffer, then transcribes it.
+/// Feeds a file through the microphone's path, buffer by buffer, then transcribes it with the given
+/// hearing model, or the picked one.
 enum FileTranscription {
-    static func run(_ url: URL) async throws -> String {
+    @MainActor
+    static func run(_ url: URL, hearing id: String?) async throws -> String {
+        let catalog = try ModelLibrary.bundledCatalog()
+        let pick = id ?? Preferences().hearingModel
+        guard let hearing = catalog.entry(pick), hearing.kind == .hearing,
+            let vad = hearing.requires.compactMap(catalog.entry).first
+        else { throw FileModeError.unknown(pick) }
         let file = try AVAudioFile(forReading: url)
         let sink = SampleSink()
         while file.framePosition < file.length,
@@ -11,6 +19,11 @@ enum FileTranscription {
             try file.read(into: buffer)
             sink.append(buffer)
         }
-        return try await Transcriber.load().transcribe(sink.drain())
+        return try await Transcriber.load(hearing, vad: vad).transcribe(sink.drain())
     }
+}
+
+enum FileModeError: Error {
+    case unknown(String)
+    case stopped(String)
 }

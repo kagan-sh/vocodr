@@ -6,7 +6,7 @@ PLAN.md is the spec. When a skill or template disagrees with PLAN.md, PLAN.md wi
 
 | When | Skill |
 |---|---|
-| Hotkey, menu bar, overlay, paste, permissions | `os-integrations` (read `recipes.md`) |
+| Hotkey, menu bar, pill, paste, permissions | `os-integrations` (read `recipes.md`) |
 | Package layout, .app bundle, signing, run script | `macos-spm-app-packaging`, `swiftpm-macos` |
 | Overlay panel, pasteboard, AppKit in SwiftUI | `appkit-interop` (`references/window-panels.md`, `drag-drop-pasteboard.md`) |
 | The `cappuccino` CLI and its socket (slice 2) | `agent-cli` |
@@ -18,16 +18,18 @@ Templates in skills are references. Take what fits; do not copy a whole scaffold
 
 ## Apple rules this app follows
 
+- **macOS 26 or newer only.** Use the macOS 26 APIs (Liquid Glass) directly; no `#available` checks or code for older systems.
 - **Swift 6 language mode, complete strict concurrency.** UI and app state on `@MainActor`. Audio and model work off the main actor. No `DispatchQueue` except to bridge a C or AppKit callback. ([migration guide](https://www.swift.org/migration/documentation/migrationguide/))
 - **Names follow the [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/).**
 - **Menu bar only:** `LSUIElement = YES`, `MenuBarExtra`, a template (monochrome) icon. Short menu, no Dock icon. ([HIG: the menu bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar), [Designing for macOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos))
-- **The overlay never takes focus.** `NSPanel` with `.nonactivatingPanel`, so the target app stays in front and Cmd-V lands there.
+- **No Shortcuts support:** no App Intents, App Shortcuts or Spotlight actions (the person decided this, 2026-12-17).
+- **The pill never takes focus.** `NSPanel` with `.nonactivatingPanel`, so the target app stays in front and Cmd-V lands there.
 - **Hotkey:** Carbon `RegisterEventHotKey` (press and release events, no permission). Use an event tap only if that cannot do the job, because a tap needs Accessibility or Input Monitoring.
 - **Paste:** `NSPasteboard` plus a `CGEvent` Cmd-V, which needs Accessibility. Check with [`AXIsProcessTrustedWithOptions`](https://developer.apple.com/documentation/applicationservices/1459186-axisprocesstrustedwithoptions). Refuse while `IsSecureEventInputEnabled()` is true. Restore the old clipboard.
 - **Microphone:** `NSMicrophoneUsageDescription` in Info.plist, [ask at the moment of need](https://developer.apple.com/documentation/avfoundation/requesting-authorization-to-capture-and-save-media), with a one-line reason. Each permission is asked when first needed, never all at launch. ([HIG: privacy](https://developer.apple.com/design/human-interface-guidelines/privacy))
 - **Signing:** [hardened runtime](https://developer.apple.com/documentation/security/hardened-runtime) on, with the `com.apple.security.device.audio-input` entitlement. No App Sandbox (posting keys to other apps needs it off). Sign with a **stable local identity** (`setup_dev_signing.sh` in `macos-spm-app-packaging`), not plain ad-hoc. An ad-hoc signature changes every build, so macOS forgets the Accessibility and Microphone grants each time.
 - **Install to one fixed path** (`~/Applications/Cappuccino.app`) so permission grants stick.
-- **Accessibility:** the overlay and menu have VoiceOver labels and respect Reduce Motion. ([HIG: accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility))
+- **Accessibility:** the pill and menu have VoiceOver labels and respect Reduce Motion. ([HIG: accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility))
 - **Launch at login (slice 4):** [`SMAppService.mainApp`](https://developer.apple.com/documentation/servicemanagement/smappservice).
 - **Tests:** [Swift Testing](https://developer.apple.com/documentation/testing) (`@Test`, `#expect`), not XCTest.
 - **App icon (slice 4):** [HIG: app icons](https://developer.apple.com/design/human-interface-guidelines/app-icons).

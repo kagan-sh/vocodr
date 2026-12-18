@@ -1,0 +1,58 @@
+import Foundation
+import Observation
+
+/// The person's settings, saved in `UserDefaults`.
+@MainActor
+@Observable
+public final class Preferences {
+    public static let voiceStepChoices = [7, 12, 16]
+
+    private enum Key {
+        static let talkShortcut = "talkShortcut"
+        static let addsVoiceLine = "addsVoiceLine"
+        static let playsListenClick = "playsListenClick"
+        static let tapsOnListen = "tapsOnListen"
+        static let voiceSteps = "voiceSteps"
+        static let hearingModel = "hearingModel"
+        static let voiceModel = "voiceModel"
+    }
+
+    public var talkShortcut: Shortcut {
+        didSet { store.set(try? JSONEncoder().encode(talkShortcut), forKey: Key.talkShortcut) }
+    }
+    public var addsVoiceLine: Bool {
+        didSet { store.set(addsVoiceLine, forKey: Key.addsVoiceLine) }
+    }
+    public var playsListenClick: Bool {
+        didSet { store.set(playsListenClick, forKey: Key.playsListenClick) }
+    }
+    /// A soft haptic tap on a Force Touch trackpad when listening starts and stops.
+    public var tapsOnListen: Bool {
+        didSet { store.set(tapsOnListen, forKey: Key.tapsOnListen) }
+    }
+    public var voiceSteps: Int {
+        didSet { store.set(voiceSteps, forKey: Key.voiceSteps) }
+    }
+
+    /// Catalog ids of the picked hearing model and voice.
+    public var hearingModel: String {
+        didSet { store.set(hearingModel, forKey: Key.hearingModel) }
+    }
+    public var voiceModel: String {
+        didSet { store.set(voiceModel, forKey: Key.voiceModel) }
+    }
+
+    @ObservationIgnored private let store: UserDefaults
+
+    public init(store: UserDefaults = .standard) {
+        self.store = store
+        talkShortcut = store.data(forKey: Key.talkShortcut)
+            .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } ?? .talk
+        addsVoiceLine = store.object(forKey: Key.addsVoiceLine) as? Bool ?? true
+        playsListenClick = store.object(forKey: Key.playsListenClick) as? Bool ?? true
+        tapsOnListen = store.object(forKey: Key.tapsOnListen) as? Bool ?? true
+        voiceSteps = store.object(forKey: Key.voiceSteps) as? Int ?? 12
+        hearingModel = store.string(forKey: Key.hearingModel) ?? "parakeet-tdt-v3"
+        voiceModel = store.string(forKey: Key.voiceModel) ?? "caramel-2-male"
+    }
+}

@@ -45,3 +45,14 @@ struct InvocationTests {
         #expect(throws: UsageError.self) { try parse(arguments) }
     }
 }
+
+struct SayRequestTests {
+    @Test func trimsTheText() {
+        #expect(Request.say("  Done.\n") == .say(text: "Done."))
+    }
+
+    @Test(arguments: ["", " ", "\n\t "])
+    func refusesBlankText(_ text: String) {
+        #expect(Request.say(text) == nil)
+    }
+}

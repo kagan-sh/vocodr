@@ -1,6 +1,9 @@
+import CappuccinoCore
+@preconcurrency import CoreML
 import FluidAudio
 
-/// Parakeet TDT v3 behind Silero VAD. Takes 16 kHz mono samples; returns "" when nobody spoke.
+/// Parakeet TDT behind Silero VAD, loaded from the catalog's folders. Takes 16 kHz mono samples;
+/// returns "" when nobody spoke.
 actor Transcriber {
     private let asr: AsrManager
     private let vad: VadManager
@@ -10,11 +13,19 @@ actor Transcriber {
         self.vad = vad
     }
 
-    static func load() async throws -> Transcriber {
-        let models = try await AsrModels.downloadAndLoad(version: .v3)
+    /// `vad` is the Silero part the hearing entry requires.
+    static func load(_ hearing: CatalogEntry, vad: CatalogEntry) async throws -> Transcriber {
+        let version: AsrModelVersion = hearing.engine == .parakeetV2 ? .v2 : .v3
+        let models = try AsrModels.loadLocal(from: ModelLibrary.folder(of: hearing.id), version: version)
         let asr = AsrManager(config: .default)
         try await asr.loadModels(models)
-        return Transcriber(asr: asr, vad: try await VadManager())
+        let configuration = MLModelConfiguration()
+        configuration.computeUnits = VadConfig.default.computeUnits
+        let vadModel = try MLModel(
+            contentsOf: ModelLibrary.folder(of: vad.id).appending(path: ModelNames.VAD.sileroVadFile),
+            configuration: configuration
+        )
+        return Transcriber(asr: asr, vad: VadManager(vadModel: vadModel))
     }
 
     func transcribe(_ samples: [Float]) async throws -> String {

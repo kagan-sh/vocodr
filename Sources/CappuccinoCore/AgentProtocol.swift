@@ -5,6 +5,12 @@ public enum Request: Codable, Equatable, Sendable {
     case say(text: String)
     case stop
     case status
+
+    /// A `say` of the text without its outer blank space; nil when nothing is left to say.
+    public static func say(_ text: String) -> Request? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : .say(text: trimmed)
+    }
 }
 
 public enum Response: Codable, Equatable, Sendable {
@@ -36,4 +42,5 @@ public enum VoiceState: String, Codable, Sendable {
 public enum AppPaths {
     public static let support = URL.applicationSupportDirectory.appending(path: "Cappuccino", directoryHint: .isDirectory)
     public static let socket = support.appending(path: "cappuccino.sock").path(percentEncoded: false)
+    public static let models = support.appending(path: "models", directoryHint: .isDirectory)
 }

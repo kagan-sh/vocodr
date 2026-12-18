@@ -1,0 +1,49 @@
+import CappuccinoCore
+import Foundation
+import Testing
+
+@MainActor
+struct PreferencesTests {
+    let store: UserDefaults
+
+    init() throws {
+        let suite = "PreferencesTests-\(UUID().uuidString)"
+        store = try #require(UserDefaults(suiteName: suite))
+        store.removePersistentDomain(forName: suite)
+    }
+
+    @Test func defaults() {
+        let preferences = Preferences(store: store)
+        #expect(preferences.talkShortcut == .talk)
+        #expect(preferences.addsVoiceLine)
+        #expect(preferences.playsListenClick)
+        #expect(preferences.tapsOnListen)
+        #expect(preferences.voiceSteps == 12)
+        #expect(preferences.hearingModel == "parakeet-tdt-v3")
+        #expect(preferences.voiceModel == "caramel-2-male")
+    }
+
+    @Test func keepsChangesAcrossLaunches() throws {
+        let preferences = Preferences(store: store)
+        preferences.talkShortcut = try Shortcut(keyCode: 40, key: "K", modifiers: .command)
+        preferences.addsVoiceLine = false
+        preferences.playsListenClick = false
+        preferences.tapsOnListen = false
+        preferences.voiceSteps = 16
+        preferences.hearingModel = "parakeet-tdt-v2"
+        preferences.voiceModel = "kokoro-heart"
+        let again = Preferences(store: store)
+        #expect(again.talkShortcut.label == "⌘K")
+        #expect(!again.addsVoiceLine)
+        #expect(!again.playsListenClick)
+        #expect(!again.tapsOnListen)
+        #expect(again.voiceSteps == 16)
+        #expect(again.hearingModel == "parakeet-tdt-v2")
+        #expect(again.voiceModel == "kokoro-heart")
+    }
+
+    @Test func readsTheVoiceStepsSavedBeforeThisVersion() {
+        store.set(7, forKey: "voiceSteps")
+        #expect(Preferences(store: store).voiceSteps == 7)
+    }
+}

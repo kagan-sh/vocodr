@@ -51,4 +51,18 @@ struct HotkeyGestureTests {
         _ = gesture.release(at: t0 + .seconds(1))
         #expect(gesture.press(at: t0 + .seconds(2)) == .start)
     }
+
+    @Test func toggleStartsLatchedSoTheNextPressStops() {
+        var gesture = HotkeyGesture()
+        #expect(gesture.toggle() == .start)
+        #expect(gesture.press(at: t0) == .stop)
+        #expect(gesture.release(at: t0 + .milliseconds(50)) == nil)
+    }
+
+    @Test func toggleStopsAHold() {
+        var gesture = HotkeyGesture()
+        _ = gesture.press(at: t0)
+        #expect(gesture.toggle() == .stop)
+        #expect(gesture.press(at: t0 + .seconds(1)) == .start)
+    }
 }

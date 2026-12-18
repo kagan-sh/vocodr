@@ -17,7 +17,7 @@ struct AgentCommands {
             return .done
         case .status:
             let state = dictation.status == .recording ? .listening : voice.state
-            return .status(VoiceStatus(state: state, voice: Voice.name, queued: voice.queued))
+            return .status(VoiceStatus(state: state, voice: voice.speaking?.id ?? "none", queued: voice.queued))
         }
     }
 }

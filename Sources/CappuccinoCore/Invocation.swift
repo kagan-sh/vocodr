@@ -1,6 +1,5 @@
 import Foundation
 
-
 public enum HelpTopic: Sendable {
     case root
     case say
@@ -22,10 +21,10 @@ public enum Invocation: Equatable, Sendable {
             return .help(.root)
         case "say":
             if asksHelp { return .help(.say) }
-            let text = (rest.isEmpty ? standardInput() ?? "" : rest.joined(separator: " "))
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { throw UsageError("nothing to say. Example: cappuccino say \"Done. All tests pass.\"") }
-            return .request(.say(text: text))
+            guard let say = Request.say(rest.isEmpty ? standardInput() ?? "" : rest.joined(separator: " ")) else {
+                throw UsageError("nothing to say. Example: cappuccino say \"Done. All tests pass.\"")
+            }
+            return .request(say)
         case "stop", "status":
             let topic: HelpTopic = command == "stop" ? .stop : .status
             if asksHelp { return .help(topic) }

@@ -1,0 +1,33 @@
+import Observation
+
+/// The words heard so far while the person talks, for the pill. Every moment it reads the last few
+/// seconds again with the loaded hearing model: the pill shows only the newest words, and the pasted
+/// text still comes from the whole take.
+@MainActor
+@Observable
+final class LiveTranscript {
+    private static let window = 8
+    private static let pause: Duration = .milliseconds(700)
+
+    private(set) var text = ""
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    func follow(_ recorder: Recorder, with transcriber: Transcriber) {
+        stop()
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.pause)
+                guard let heard = try? await transcriber.transcribe(recorder.recent(seconds: Self.window)),
+                    !Task.isCancelled
+                else { continue }
+                self?.text = heard
+            }
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+        text = ""
+    }
+}

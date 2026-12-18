@@ -5,12 +5,23 @@
     <key>CFBundleName</key><string>Cappuccino</string>
     <key>CFBundleDisplayName</key><string>Cappuccino</string>
     <key>CFBundleIdentifier</key><string>sh.kagan.cappuccino</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundleExecutable</key><string>Cappuccino</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.1.0</string>
     <key>CFBundleVersion</key><string>1</string>
-    <key>LSMinimumSystemVersion</key><string>15.0</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Cappuccino turns what you say into text and pastes it. Without the microphone it cannot hear you.</string>
+    <key>NSServices</key>
+    <array>
+        <dict>
+            <key>NSMenuItem</key><dict><key>default</key><string>Read Aloud with Cappuccino</string></dict>
+            <key>NSMessage</key><string>readAloud</string>
+            <key>NSPortName</key><string>Cappuccino</string>
+            <key>NSSendTypes</key><array><string>public.utf8-plain-text</string></array>
+            <key>NSRequiredContext</key><dict/>
+        </dict>
+    </array>
 </dict>
 </plist>

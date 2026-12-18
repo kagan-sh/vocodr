@@ -40,6 +40,18 @@ public struct HotkeyGesture: Sendable {
         return nil
     }
 
+    /// A click on Start or Stop Dictation: starts latched, so the next press stops.
+    public mutating func toggle() -> HotkeyAction {
+        switch phase {
+        case .idle:
+            phase = .latched
+            return .start
+        case .holding, .latched:
+            phase = .idle
+            return .stop
+        }
+    }
+
     public mutating func reset() {
         phase = .idle
     }

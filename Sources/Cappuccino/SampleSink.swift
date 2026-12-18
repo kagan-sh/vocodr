@@ -16,6 +16,10 @@ final class SampleSink: Sendable {
         samples.withLock { $0.removeAll() }
     }
 
+    func suffix(_ count: Int) -> [Float] {
+        samples.withLock { Array($0.suffix(count)) }
+    }
+
     func drain() -> [Float] {
         samples.withLock { samples in
             defer { samples.removeAll() }
