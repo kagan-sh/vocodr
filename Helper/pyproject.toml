@@ -1,0 +1,17 @@
+[project]
+name = "cappuccino-voice"
+version = "0.1.0"
+description = "Caramel-2 voice helper for Cappuccino: text on stdin, 48 kHz audio frames on stdout."
+requires-python = "==3.12.*"
+dependencies = [
+    "mlx==0.32.5",
+    "tokenizers==0.22.2",
+    "numpy==2.2.6",
+    "scipy==1.18.1",
+    "soundfile==0.13.1",
+    "pyloudnorm==0.2.0",
+    "huggingface-hub==0.36.2",
+]
+
+[tool.uv]
+package = false

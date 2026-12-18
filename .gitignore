@@ -1,0 +1,4 @@
+.briefs/
+.build/
+Helper/.venv/
+__pycache__/

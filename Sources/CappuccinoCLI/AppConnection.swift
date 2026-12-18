@@ -1,0 +1,43 @@
+import CappuccinoCore
+import Foundation
+
+/// Sends a request to the running app, starting the app in the background first if it is not running.
+enum AppConnection {
+    private static let launchTimeout = Duration.seconds(10)
+
+    static func send(_ request: Request) -> Response {
+        do {
+            return try SocketClient.send(request, to: AppPaths.socket)
+        } catch .nobodyListening {
+            launchApp()
+            let deadline = ContinuousClock.now + launchTimeout
+            while ContinuousClock.now < deadline {
+                if let response = try? SocketClient.send(request, to: AppPaths.socket) { return response }
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+            fail("the Cappuccino app did not start within 10 seconds. Open \(appPath ?? "Cappuccino.app") and try again.", code: 4)
+        } catch {
+            fail("the Cappuccino app did not answer: \(error)", code: 4)
+        }
+    }
+
+    /// The app that holds this binary at Contents/Helpers/cappuccino.
+    private static var appPath: String? {
+        let app = Bundle.main.executableURL?.resolvingSymlinksInPath()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return app?.pathExtension == "app" ? app?.path(percentEncoded: false) : nil
+    }
+
+    private static func launchApp() {
+        guard let appPath else { fail("the Cappuccino app is not running, and this cappuccino is not inside it.", code: 4) }
+        let open = Process()
+        open.executableURL = URL(filePath: "/usr/bin/open")
+        open.arguments = ["-g", appPath]
+        do {
+            try open.run()
+            open.waitUntilExit()
+        } catch {
+            fail("could not start \(appPath): \(error.localizedDescription)", code: 4)
+        }
+    }
+}
