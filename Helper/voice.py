@@ -46,7 +46,7 @@ def load_caramel(folder: Path, speaker: str):
 
     engine = caramel.CaramelEngine(folder)
     # Stronger guidance than Caramel's presets: fewer word slips on every seed and judged the most
-    # natural in a blind listening test (research/caramel.md).
+    # natural in a blind listening test.
     caramel.SCHEDULES["cosine180_260"] = ("cosine", 1.80, 2.60)
 
     def stream(text: str, steps: int, tone: str):

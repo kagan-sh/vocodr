@@ -1,5 +1,5 @@
-import VocodrCore
 import Testing
+import VocodrCore
 
 struct InvocationTests {
     private func parse(_ arguments: [String], stdin: String? = nil) throws(UsageError) -> Invocation {
@@ -51,7 +51,8 @@ struct InvocationTests {
 
     @Test(arguments: [
         ([], HelpTopic.root), (["--help"], .root), (["-h"], .root), (["help"], .root),
-        (["skill", "--help"], .skill), (["say", "--help"], .say), (["stop", "--help"], .stop), (["status", "-h"], .status),
+        (["skill", "--help"], .skill), (["say", "--help"], .say), (["stop", "--help"], .stop),
+        (["status", "-h"], .status),
     ])
     func help(_ arguments: [String], _ topic: HelpTopic) throws {
         #expect(try parse(arguments) == .help(topic))

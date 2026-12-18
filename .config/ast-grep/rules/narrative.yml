@@ -1,0 +1,10 @@
+id: narrative
+language: swift
+severity: error
+message: "a narrative comment; state the fact the code needs, not the story of the change"
+note: "Each phrase is matched at the start of the comment text. Add `// ast-grep-ignore: narrative -- <reason>` only when the comment states a fact a reader needs."
+rule:
+  any:
+    - kind: comment
+    - kind: multiline_comment
+  regex: '^/[/*][/*!]?\s*(This (function|method|type|struct|class|enum|view|property)|Note that|Here we|We now|Now we|Basically|Simply put)\b'

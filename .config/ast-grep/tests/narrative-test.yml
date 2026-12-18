@@ -1,0 +1,18 @@
+id: narrative
+valid:
+  - |
+    // The row keeps its place: it is a fact, not a story.
+    func open() {}
+invalid:
+  - |
+    // This function reads the file.
+    func open() {}
+  - |
+    /// Note that the list is sorted first.
+    func open() {}
+  - |
+    /* Here we sort the rows. */
+    func open() {}
+  - |
+    // Basically the same as before.
+    func open() {}

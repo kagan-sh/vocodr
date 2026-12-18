@@ -1,11 +1,14 @@
-import VocodrCore
 import Testing
+import VocodrCore
 
 struct SentencesTests {
     @Test(arguments: [
         ("On it.", ["Okay, on it."]),
         ("Found it. The test used the wrong time zone.", ["Found it. The test used the wrong time zone."]),
-        ("I found the bug. The test used the wrong time zone.", ["I found the bug.", "The test used the wrong time zone."]),
+        (
+            "I found the bug. The test used the wrong time zone.",
+            ["I found the bug.", "The test used the wrong time zone."]
+        ),
         ("Yes. Done. All tests pass.", ["Yes. Done. All tests pass."]),
         ("PR 314 changed line 42 in main.rs.", ["PR 314 changed line 42 in main.rs."]),
         ("It is done! Do you want more? Yes.", ["It is done!", "Do you want more?", "Yes."]),

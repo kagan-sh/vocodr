@@ -1,5 +1,5 @@
-import VocodrCore
 import Testing
+import VocodrCore
 
 struct DeviceChoiceTests {
     let mac = DeviceChoice.Candidate(uid: "mac", transport: .builtIn)
@@ -35,7 +35,8 @@ struct DeviceChoiceTests {
     }
 
     @Test func aPickedBluetoothMicrophoneIsUsed() {
-        #expect(DeviceChoice.microphone(pick: "airpods", present: [airPods, mac], systemDefault: "airpods") == "airpods")
+        #expect(
+            DeviceChoice.microphone(pick: "airpods", present: [airPods, mac], systemDefault: "airpods") == "airpods")
     }
 
     @Test func aMissingPickFallsBackPastABluetoothDefault() {

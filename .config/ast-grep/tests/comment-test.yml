@@ -1,0 +1,11 @@
+id: comment
+valid:
+  - |
+    func open() {}
+invalid:
+  - |
+    // A line comment is counted.
+    func open() {}
+  - |
+    /* A block comment is counted. */
+    func open() {}

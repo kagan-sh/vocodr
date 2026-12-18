@@ -1,3 +1,6 @@
 node_modules/
 results/*.log
 results/*.json
+results/
+arms/shipped/
+arms/v*/

@@ -1,6 +1,6 @@
 import CoreGraphics
-import VocodrCore
 import Testing
+import VocodrCore
 
 struct KnobDialTests {
     private let center = CGPoint(x: 50, y: 50)

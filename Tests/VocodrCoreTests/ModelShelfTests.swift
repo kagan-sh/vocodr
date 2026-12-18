@@ -1,5 +1,5 @@
-import VocodrCore
 import Testing
+import VocodrCore
 
 struct ModelShelfTests {
     let catalog: Catalog
@@ -67,15 +67,22 @@ struct ModelShelfTests {
 
     @Test func refusesToDeleteTheActiveModel() throws {
         let shelf = ModelShelf(installed: ["kokoro"])
-        #expect(throws: ModelShelf.Refusal.inUse) { var copy = shelf; _ = try copy.remove("kokoro", active: ["kokoro"], catalog: catalog) }
+        #expect(throws: ModelShelf.Refusal.inUse) {
+            var copy = shelf
+            _ = try copy.remove("kokoro", active: ["kokoro"], catalog: catalog)
+        }
         #expect(shelf.state(of: kokoro, active: ["kokoro"]) == .active)
-        #expect(throws: ModelShelf.Refusal.notDownloaded) { var copy = shelf; _ = try copy.remove("caramel", active: [], catalog: catalog) }
+        #expect(throws: ModelShelf.Refusal.notDownloaded) {
+            var copy = shelf
+            _ = try copy.remove("caramel", active: [], catalog: catalog)
+        }
     }
 
     @Test func deletingTheLastUserOfAPartDeletesThePart() throws {
-        let catalog = try Fixture.catalog(Fixture.standard + [
-            Fixture.entry("qwen", kind: "voice", engine: "helper", requires: ["env"]),
-        ])
+        let catalog = try Fixture.catalog(
+            Fixture.standard + [
+                Fixture.entry("qwen", kind: "voice", engine: "qwen3-tts", requires: ["env"])
+            ])
         var shelf = ModelShelf(installed: ["caramel", "qwen", "env", "kokoro"])
         let removedCaramel = try shelf.remove("caramel", active: ["kokoro"], catalog: catalog)
         #expect(removedCaramel == ["caramel"])
@@ -83,6 +90,18 @@ struct ModelShelfTests {
         let removedQwen = try shelf.remove("qwen", active: ["kokoro"], catalog: catalog)
         #expect(removedQwen == ["qwen", "env"])
         #expect(shelf.installed == ["kokoro"])
+    }
+
+    @Test func sharedWeightsGoWithTheLastSpeakerThatUsesThem() throws {
+        let catalog = try Fixture.catalog(Fixture.shared)
+        var shelf = ModelShelf(installed: ["ryan", "aiden", "weights", "env", "caramel"])
+        #expect(shelf.removal(of: "ryan", catalog: catalog) == ["ryan"])
+        let removedRyan = try shelf.remove("ryan", active: [], catalog: catalog)
+        #expect(removedRyan == ["ryan"])
+        #expect(shelf.isReady(try #require(catalog.entry("aiden"))))
+        let removedAiden = try shelf.remove("aiden", active: [], catalog: catalog)
+        #expect(removedAiden == ["aiden", "weights"], "the helper stays: Caramel still needs it")
+        #expect(shelf.installed == ["env", "caramel"])
     }
 
     @Test func readyNeedsTheParts() {
@@ -119,6 +138,8 @@ struct VoicePickTests {
 
     @Test func anUnknownPickFallsBack() {
         let shelf = ModelShelf(installed: ["kokoro"])
-        #expect(VoicePick.choose(preferred: "gone", catalog: catalog, isReady: shelf.isReady) == .fallback("kokoro", missing: "gone"))
+        #expect(
+            VoicePick.choose(preferred: "gone", catalog: catalog, isReady: shelf.isReady)
+                == .fallback("kokoro", missing: "gone"))
     }
 }

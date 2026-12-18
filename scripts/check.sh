@@ -1,0 +1,37 @@
+#!/bin/sh
+# Everything CI runs, in the order a failure is cheapest to find. Run it before you push.
+set -eu
+cd "$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)"
+
+step() { printf '\n== %s\n' "$1"; }
+
+step "toolchain"
+xcodebuild -version | head -1
+swift --version 2>&1 | head -1
+step "format"
+scripts/format-check.sh
+step "comment rules"
+scripts/tools.sh run ast-grep test -c .config/sgconfig.yml --skip-snapshot-tests
+scripts/comment-check.sh
+step "size budget"
+scripts/size-budget.sh
+step "leftovers"
+scripts/leftover-check.sh
+step "typos"
+"$(scripts/tools.sh)/typos" --config .config/typos.toml
+echo "typos: clean"
+step "duplicates"
+scripts/tools.sh run jscpd --config .config/jscpd.json --silent Sources Tests Helper scripts
+echo "jscpd: no clones"
+step "workflows"
+"$(scripts/tools.sh)/actionlint"
+echo "actionlint: clean"
+step "secrets"
+scripts/secret-scan.sh
+step "build (warnings are errors)"
+swift build
+step "tests"
+swift test --parallel
+step "smoke"
+scripts/smoke.sh
+printf '\ncheck: all passed\n'

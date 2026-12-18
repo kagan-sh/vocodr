@@ -1,0 +1,112 @@
+import Foundation
+import Testing
+import VocodrCore
+
+// Stands in for the app's voice: keeps what it was asked to say instead of speaking it.
+private actor FakeVoice {
+    private(set) var spoken: [String] = []
+    private(set) var stops = 0
+    private let refusal: String?
+
+    init(refusal: String? = nil) {
+        self.refusal = refusal
+    }
+
+    func respond(to request: Request) -> Response {
+        switch request {
+        case .say(let text, _):
+            if let refusal { return .refused(refusal) }
+            spoken.append(text)
+            return .done
+        case .stop:
+            stops += 1
+            spoken.removeAll()
+            return .done
+        case .status:
+            return .status(VoiceStatus(state: spoken.isEmpty ? .ready : .speaking, voice: "fake", queued: spoken.count))
+        }
+    }
+}
+
+/// The real `vocodr` binary against a socket server in this process, found through `VOCODR_DATA_DIR`.
+struct CLIRoundTripTests {
+    private let folder: ScratchFolder
+
+    init() throws {
+        folder = try ScratchFolder()
+    }
+
+    private func listen(_ voice: FakeVoice) throws {
+        try SocketServer.listen(at: folder.url.appending(path: "vocodr.sock").path(percentEncoded: false)) {
+            await voice.respond(to: $0)
+        }
+    }
+
+    private func vocodr(_ arguments: String..., input: String = "") async throws -> Products.Run {
+        try await Products.run(
+            Products.cli, arguments, input: input,
+            environment: ["VOCODR_DATA_DIR": folder.url.path(percentEncoded: false)]
+        )
+    }
+
+    @Test func saysThenReportsThenStops() async throws {
+        let voice = FakeVoice()
+        try listen(voice)
+
+        let say = try await vocodr("say", "Done.", "All tests pass.")
+        #expect(say.status == 0)
+        #expect(say.output.isEmpty)
+        #expect(await voice.spoken == ["Done. All tests pass."])
+
+        let status = try await vocodr("status")
+        #expect(status.status == 0)
+        #expect(status.output == #"{"queued":1,"state":"speaking","voice":"fake"}"# + "\n")
+
+        #expect(try await vocodr("stop").status == 0)
+        #expect(await voice.stops == 1)
+        #expect(await voice.spoken.isEmpty)
+    }
+
+    @Test func sayReadsPipedText() async throws {
+        let voice = FakeVoice()
+        try listen(voice)
+        #expect(try await vocodr("say", input: "  Piped reply.\n").status == 0)
+        #expect(await voice.spoken == ["Piped reply."])
+    }
+
+    @Test func aRefusalExitsOneWithTheReason() async throws {
+        try listen(FakeVoice(refusal: "No voice is downloaded."))
+        let run = try await vocodr("say", "Hi.")
+        #expect(run.status == 1)
+        #expect(run.error == "vocodr: No voice is downloaded.\n")
+    }
+
+    @Test(arguments: [
+        ["speak", "hi"], ["stop", "now"], ["say"], ["status", "--json"], ["say", "--tone", "excited", "Hi."],
+    ])
+    func aUsageErrorExitsTwoAndNeverReachesTheApp(_ arguments: [String]) async throws {
+        let voice = FakeVoice()
+        try listen(voice)
+        let run = try await Products.run(
+            Products.cli, arguments, environment: ["VOCODR_DATA_DIR": folder.url.path(percentEncoded: false)])
+        #expect(run.status == 2)
+        #expect(run.error.hasPrefix("vocodr: "))
+        #expect(await voice.spoken.isEmpty)
+        #expect(await voice.stops == 0)
+    }
+
+    @Test func withNoAppAndNoBundleItSaysWhy() async throws {
+        let run = try await vocodr("status")
+        #expect(run.status == 4)
+        #expect(run.error.contains("not inside it"))
+    }
+
+    @Test func skillAndHelpNeedNoApp() async throws {
+        let skill = try await vocodr("skill")
+        #expect(skill.status == 0)
+        #expect(skill.output == VoiceSkill.text + "\n")
+        let help = try await vocodr("--help")
+        #expect(help.status == 0)
+        #expect(help.output.contains("vocodr say"))
+    }
+}

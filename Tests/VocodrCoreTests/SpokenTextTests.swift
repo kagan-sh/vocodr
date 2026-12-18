@@ -1,9 +1,12 @@
-import VocodrCore
 import Testing
+import VocodrCore
 
 struct SpokenTextTests {
     @Test(arguments: [
-        ("PR 314 changed line 42 in main.rs.", "Pull request three hundred fourteen changed line forty-two in main dot R.S."),
+        (
+            "PR 314 changed line 42 in main.rs.",
+            "Pull request three hundred fourteen changed line forty-two in main dot R.S."
+        ),
         ("Fixed issue #12.", "Fixed issue number twelve."),
         ("It costs 3.5 dollars.", "It costs three point five dollars."),
         ("About 1,000 lines.", "About one thousand lines."),

@@ -1,6 +1,7 @@
-@testable import VocodrCore
 import Foundation
 import Testing
+
+@testable import VocodrCore
 
 struct SocketTests {
     private let path = "/tmp/vocodr-test-\(UUID().uuidString.prefix(8)).sock"

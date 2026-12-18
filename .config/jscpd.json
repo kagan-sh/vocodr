@@ -1,0 +1,10 @@
+{
+  "threshold": 0,
+  "minTokens": 50,
+  "minLines": 8,
+  "format": ["swift", "python"],
+  "absolute": false,
+  "gitignore": true,
+  "reporters": ["console"],
+  "ignore": ["**/.build/**", "**/node_modules/**", "**/.claude/**", "**/eval/**", "**/research/**"]
+}

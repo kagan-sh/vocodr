@@ -1,6 +1,6 @@
-import VocodrCore
 import Foundation
 import Testing
+import VocodrCore
 
 struct HelperFrameDecoderTests {
     private func frame(_ line: UInt32, _ samples: [Float]) -> Data {

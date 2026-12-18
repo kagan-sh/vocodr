@@ -1,0 +1,9 @@
+id: function
+language: swift
+severity: hint
+message: a function body, measured by scripts/size-budget.sh
+rule:
+  any:
+    - kind: function_declaration
+    - kind: init_declaration
+    - kind: computed_property

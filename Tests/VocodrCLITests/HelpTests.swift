@@ -1,6 +1,7 @@
-@testable import VocodrCLI
-import VocodrCore
 import Testing
+import VocodrCore
+
+@testable import VocodrCLI
 
 struct HelpTests {
     @Test func rootListsEveryCommand() {

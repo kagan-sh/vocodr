@@ -4,7 +4,7 @@ This app includes FluidAudio (https://github.com/FluidInference/FluidAudio),
 licensed under the Apache License, Version 2.0:
 https://www.apache.org/licenses/LICENSE-2.0
 
-Scripts/install.sh downloads Caramel-2 (https://huggingface.co/naklecha/caramel-2,
+scripts/install.sh downloads Caramel-2 (https://huggingface.co/naklecha/caramel-2,
 revision c9d3330b16626cbbf49339387c67386326aed792), licensed under the Apache
 License, Version 2.0, into ~/Library/Application Support/Vocodr/caramel-2,
 with its LICENSE and NOTICE. The voice helper (Helper/voice.py) imports its code.

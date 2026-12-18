@@ -1,0 +1,17 @@
+# Product line alarms, read by scripts/size-budget.sh. Unlisted files may be 300 lines and functions 80.
+# A change that needs more raises the line here, with a comment saying why.
+# +3: the voice skill opens with the one-message scope rule and its traps (eval v4).
+# +26: `vocodr say --tone`, carried from the CLI through the queue to the helper, and the skill's tone rule (eval v6).
+# +62: the speech stall watch (queue, voice, pill notice), so the pill never stays up with no sound.
+# +57: the last take kept until the next one, and Paste Last Dictation, so a failed transcription or paste loses nothing.
+# +13: a voice helper that goes quiet mid-line is restarted by the stall watch.
+# +7: a microphone tap that no longer fits is an error, not an Objective-C exception that ends the app.
+# +3: F13 to F20 work alone as the talk key, for a dedicated key on a programmable keyboard.
+# +95: send after pasting: the countdown in Core, its pill and setting, and Return from the paster.
+# +9: a pill that a window manager pinned to one Space is rebuilt, so it shows on the active Space.
+# +70: voices share their family's weights as a part (folders, migration of earlier installs, speaker argument).
+# +10: a Kokoro speaker's pinned JSON pack is converted to the .bin FluidAudio reads, so it never fetches one.
+# +10: Parakeet Ultra and Redux pick their FluidAudio model version; Redux encodes on the GPU.
+total 6768
+# +9: Dictation runs the send countdown after a paste and drops it when a new take starts.
+file Sources/Vocodr/Dictation.swift 309

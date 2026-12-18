@@ -1,5 +1,5 @@
-import VocodrCore
 import Testing
+import VocodrCore
 
 struct HotkeyGestureTests {
     let t0 = Duration.seconds(7200)

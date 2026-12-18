@@ -1,6 +1,6 @@
-import VocodrCore
 import Foundation
 import Testing
+import VocodrCore
 
 @MainActor
 struct PreferencesTests {
@@ -16,6 +16,7 @@ struct PreferencesTests {
         let preferences = Preferences(store: store)
         #expect(preferences.talkShortcut == .talk)
         #expect(preferences.addsVoiceLine)
+        #expect(!preferences.sendsAfterPasting)
         #expect(preferences.playsListenClick)
         #expect(preferences.tapsOnListen)
         #expect(preferences.voiceSteps == 12)
@@ -28,6 +29,7 @@ struct PreferencesTests {
         let preferences = Preferences(store: store)
         preferences.talkShortcut = try Shortcut(keyCode: 40, key: "K", modifiers: .command)
         preferences.addsVoiceLine = false
+        preferences.sendsAfterPasting = true
         preferences.playsListenClick = false
         preferences.tapsOnListen = false
         preferences.voiceSteps = 16
@@ -37,6 +39,7 @@ struct PreferencesTests {
         let again = Preferences(store: store)
         #expect(again.talkShortcut.label == "⌘K")
         #expect(!again.addsVoiceLine)
+        #expect(again.sendsAfterPasting)
         #expect(!again.playsListenClick)
         #expect(!again.tapsOnListen)
         #expect(again.voiceSteps == 16)

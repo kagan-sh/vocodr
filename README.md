@@ -1,205 +1,125 @@
-# Vocodr
+<h3 align="center">
+  <img src="design/icon.svg" width="80" alt="" /><br />
+  Vocodr
+</h3>
 
-Press a hotkey, talk, and your words are pasted into the front app, followed by a
-short voice line for the agent. All speech recognition runs on this Mac. See
-[PLAN.md](PLAN.md) for the full design.
+<p align="center">The voice driver for your agents.</p>
 
-Slice 1 works: menu bar app, hotkey, recording, Parakeet TDT v3 + Silero VAD
-(via [FluidAudio](https://github.com/FluidInference/FluidAudio)), paste, and an overlay.
+<p align="center">
+  <img src="https://img.shields.io/github/v/release/kagan-sh/vocodr-releases?style=flat-square&labelColor=111829&color=e2733f&label=release" alt="Latest release" />
+  <img src="https://img.shields.io/github/downloads/kagan-sh/vocodr-releases/total?style=flat-square&labelColor=111829&color=e2733f" alt="Downloads" />
+  <img src="https://img.shields.io/badge/macOS-26%2B%20%C2%B7%20Apple%20Silicon-efe9de?style=flat-square&labelColor=111829" alt="macOS 26 or later on Apple Silicon" />
+</p>
 
-Slice 2 works: the agent talks back with `vocodr say`, in Caramel-2's male voice.
+<p align="center">
+  <a href="#install">Install</a> · <a href="#the-voice-skill">Voice skill</a> · <a href="docs/guide.md">Guide</a>
+</p>
 
-Slice 4a works: a model catalog and a Models page to download, pick and delete hearing
-models and voices.
+Hold a key, talk, and your words are pasted into the app in front: Claude Code in a terminal, Codex,
+kagan, any agent with a chat box. The agent answers out loud with `vocodr say`, in a natural local
+voice. Speech recognition and the voices run on your Mac.
 
-## Use
+- **Talk**: hold ⌥Space to talk and release to paste, or tap to start and tap to stop. A pill at the
+  bottom of the screen shows the words as they are heard. Esc or ⌥Space stops the voice at once.
+- **Listen**: every paste ends with a short voice line that tells the agent to answer with
+  `vocodr say`, outcome first, in a few plain words.
+- **Read aloud**: select text in any app, then Services › Read Aloud with Vocodr.
+- **Menu bar only**: no Dock icon. Settings holds the talk shortcut, the voice, its quality and pace,
+  the microphone and speaker, and the models.
 
-- **⌥Space**: hold to talk and release to paste, or tap once to start and tap again to stop.
-- The first launch downloads the picked hearing model (Parakeet TDT v3 and Silero VAD, 484 MB)
-  if none is on disk. The menu says "Ready" when it is loaded.
-- The first press asks for Accessibility (to send Cmd-V). The next press asks for the
-  Microphone. Press once more to talk.
-- It refuses to paste while secure input is on (a password field has focus).
-- Pressing ⌥Space while it speaks stops the voice at once, then records as usual.
-- A pill at the bottom of the screen with the front window shows what it does: an ember
-  enamel capsule with a rocking knob, a navy wave from the mic and the words as they are heard
-  while it listens, a Liquid Glass spinner while it transcribes and pastes, and a night-blue
-  capsule with an ember wave and "Speaking  esc to stop" while it speaks.
-  Esc stops the voice; Vocodr takes Esc only while it speaks. With Reduce Motion on, the
-  pill fades without moving and the knob stays still. VoiceOver says each change.
-- The words in the pill come from reading the last 8 seconds again every 0.7 s with the loaded
-  hearing model; the pasted text still comes from the whole take.
-- A soft haptic tap when listening starts and stops (a Force Touch trackpad, with a finger on
-  it; Settings › General turns it off).
-- Select text in any app, then **Services › Read Aloud with Vocodr** speaks it.
-- The menu bar knob swings between ticks while it listens or speaks: a few angles drawn at
-  launch, four a second (still with Reduce Motion on).
-- The menu shows the status light (lit: ready; half lit: loading; dark: not loaded) and what it
-  is doing, **Talk**, **Stop Speaking**, and the **Voice** (the downloaded voices),
-  **Microphone** and **Speaker** submenus.
-- **Settings…** (⌘,), on kagan's night palette: the talk shortcut (it needs ⌘, ⌥ or ⌃), the
-  haptic tap, open at login (off by default), the voice line, a live mic level, the listening
-  click; the Voice page's pedal with three knobs, **Voice**, **Quality** (Caramel-2's 7, 12 or 16
-  steps) and **Pace** (0.85× to 1.2×, the pitch kept; every voice); a voice sample; the models
-  (plug one in to download it, right-click to delete); licenses. Turn a knob by dragging up or
-  down, dragging round from its ring, scrolling, the arrow keys, or a click for the next choice.
-  A Dock icon shows while Settings is open: a menu bar app may not take focus from the app in
-  front, so the window would open behind it.
-- Microphone and speaker default to **System Default** and follow the system. A picked
-  device is saved by its UID; while it is unplugged Vocodr uses System Default, and it
-  goes back to the pick when the device returns. A speaker change (picked, unplugged or
-  plugged in) stops the voice and drops what was queued, as Stop does.
+## Install
+
+For macOS 26 or later on Apple Silicon.
+
+From Homebrew:
+
+```bash
+brew tap kagan-sh/tap
+brew trust --tap kagan-sh/tap
+brew install --cask kagan-sh/tap/vocodr
+```
+
+Homebrew 7 loads a cask from a tap outside `homebrew/cask` only after you trust that tap. The cask
+installs `Vocodr.app` in `/Applications` and adds `vocodr` to your `PATH`.
+
+From the [releases page](https://github.com/kagan-sh/vocodr-releases/releases):
+
+1. Download the signed `.dmg`.
+2. Move `Vocodr.app` to `/Applications`. Keep it there: macOS ties the permissions to that path.
+3. Link the CLI: `ln -sf /Applications/Vocodr.app/Contents/Helpers/vocodr ~/.local/bin/vocodr`.
+
+## First run
+
+1. Open Vocodr. It downloads the default hearing model (Parakeet TDT v3, 484 MB). The menu says
+   "Ready" when it is loaded.
+2. Press ⌥Space. macOS asks for **Accessibility**, so Vocodr can send ⌘V to the app in front.
+3. Press again. macOS asks for the **Microphone**. Press once more to talk.
+4. Open Settings › Models and plug in a voice. Kokoro Heart (144 MB) runs natively. Caramel-2 and
+   Qwen3-TTS run in a Python helper that needs `uv` (`brew install uv`) and about 3 GB each.
+
+Vocodr refuses to paste while a password field has focus.
+
+## The voice skill
+
+The voice line points the agent at `vocodr skill`, which prints the rules for a spoken reply: speak
+only when the message has the voice line, outcome first, at most 40 words, one question last with
+one-word options, no code, paths or ids. Install it as a skill so the agent has it before the first
+reply:
+
+```bash
+mkdir -p ~/.claude/skills/vocodr && vocodr skill > ~/.claude/skills/vocodr/SKILL.md
+```
+
+[`eval/`](eval/README.md) checks that agents follow it, with promptfoo and real agent sessions.
 
 ## Models
 
-`Resources/catalog.json` lists every model: name, description, languages, license, engine,
-size, and per file its Hugging Face repo, pinned commit and sha256. **Settings › Models**
-downloads them into `~/Library/Application Support/Vocodr/models/<id>/`, one at a time in
-the background (closing Settings does not stop them), in 64 MB ranges into `<file>.partial`, so
-a cancel or a quit resumes where it stopped. A file takes its name only when its sha256
-matches; a bad file is deleted and the row says so. FluidAudio's own downloads (from a moving
-`main` branch) are pointed at an address that does not exist, so nothing unpinned is fetched.
+Every model is pinned to a Hugging Face commit and a sha256 in `Resources/catalog.json`. Settings ›
+Models downloads them in the background, resumes a stopped download, and keeps a file only when its
+checksum matches.
 
-| id | kind | engine | on disk |
-|---|---|---|---|
-| `parakeet-tdt-v3` | hearing, 25 languages (default) | FluidAudio | 483 MB + Silero 1 MB |
-| `parakeet-tdt-v2` | hearing, English | FluidAudio | 464 MB + Silero 1 MB |
-| `caramel-2-male` | voice (default) | MLX helper | 2.39 GB + helper 505 MB |
-| `qwen3-tts-ryan` | voice | MLX helper | 2.70 GB + helper 505 MB |
-| `kokoro-heart` | voice | FluidAudio, native | 144 MB |
+| Model | Kind | On disk |
+|---|---|---|
+| Parakeet TDT v3 | hearing, 25 languages (default) | 484 MB |
+| Parakeet TDT v2 | hearing, English | 465 MB |
+| Caramel-2 male | voice (default) | 2.39 GB + helper 505 MB |
+| Qwen3-TTS Ryan | voice | 2.70 GB + helper 505 MB |
+| Kokoro Heart | voice, native | 144 MB |
 
-Silero VAD and the voice helper are parts: they come with the first model that needs them and
-go with the last. The helper is a uv env made from `Helper/uv.lock` (bundled in the app) and
-needs `uv` (`brew install uv`); a voice that needs it says its size before the download.
-Picking another hearing model or voice takes effect at once. If the picked voice can't speak
-(not downloaded, helper missing, or it keeps stopping), a downloaded native voice speaks and
-the menu's status line says why. The active models can't be deleted.
+If the picked voice cannot speak, a downloaded native voice speaks and the menu says why.
 
-`Scripts/pin.py <repo> <commit> [--folder <dir>] <path>...` prints a catalog source with a
-sha256 per file, for adding or updating an entry.
+## CLI
 
-Measured on an M4 Pro, warm, from `vocodr say` to the first audio buffer and with
-`--speak` (below), and Parakeet v3 reading the audio back:
-
-| voice | first sound | speed | "PR 314 changed line 42 in main.rs." heard as |
-|---|---|---|---|
-| Kokoro Heart | 0.12 s | ~33x real time | "P R 314 changed line 42 and main dot r s" |
-| Qwen3-TTS Ryan | 0.14 s | ~3x | "PR three hundred fourteen changed line forty two in main dot RS." |
-| Caramel-2 male | 0.26 s | ~1.6x at 12 steps | "PR three hundred fourteen change line forty two in main dot RS." |
-
-## Speak
-
-```sh
+```bash
 vocodr say "Found it. The test used the wrong time zone."   # queues it, returns at once
 echo "Done." | vocodr say
+vocodr say --tone happy "All the tests pass."   # normal (default), serious, thinking or happy
 vocodr stop      # stop now, drop the queue
 vocodr status    # {"queued":0,"state":"ready","voice":"caramel-2-male"}
-vocodr skill     # the voice mode rules for agents; works without the app
-vocodr --help
+vocodr skill     # the voice rules for agents; works without the app
 ```
 
-Every paste ends with the voice line: "(Voice mode: I'm listening, not reading, so speak a short
-plain answer with `vocodr say`, outcome first. Run `vocodr skill` once for the rules.)"
-`vocodr skill` prints the rules (`Sources/VocodrCore/VoiceSkill.swift`, the one copy):
-speak only for a message with the voice line, outcome first, at most 40 words, one question last
-with one-word options, no code, paths, ids or digits, and say so when dictation was cut off. Its
-output is also a SKILL.md: `mkdir -p ~/.claude/skills/vocodr && vocodr skill > ~/.claude/skills/vocodr/SKILL.md`.
+The CLI talks to the app over a Unix socket that only you can open
+(`~/Library/Application Support/Vocodr/vocodr.sock`, mode 0600). If the app is not running, the CLI
+starts it and waits up to 10 seconds. Exit codes: 1 the app refused, 2 a usage error, 4 no app.
 
-The CLI lives in the app (`Contents/Helpers/vocodr`) and `Scripts/install.sh` links it to
-`~/.local/bin/vocodr`. It talks to the app over
-`~/Library/Application Support/Vocodr/vocodr.sock` (mode 0600). If the app is not
-running, the CLI starts it in the background and waits up to 10 seconds: an agent should not
-have to know how to open a menu bar app, and the socket is up before the voice model is, so
-`say` queues while the voice loads.
+## Build from source
 
-A voice only makes audio (the MLX helper `Helper/voice.py` loads Caramel-2 or Qwen3-TTS by
-catalog id; Kokoro runs natively); the app plays it with AVAudioEngine, so a stop is instant. Text is split into
-sentences (a sentence under three words is joined to the next: alone, Caramel-2 stops at its
-0.64 s minimum and drops the words; joined, it sometimes slips a word instead),
-and the first one plays while the rest are made. The app restarts the helper if it dies and
-gives up after three failed starts in a row, then falls back to a native voice. Its log: `~/Library/Application Support/Vocodr/helper.log`.
+Needs Xcode 27 (Swift 6.4) on macOS 26 or later, Apple Silicon, and an "Apple Development" signing
+identity.
 
-Measured in slice 2 on an M4 Pro, warm Caramel-2: about 170 ms from `vocodr say` to the first audio
-buffer scheduled (output latency comes on top), audio made about 3× faster than real time,
-the helper uses about 2.7 GB (3.4 GB peak). Parakeet heard back: "On it." as nothing
-("I bet." with silence around it), "Found it. The test used the wrong time zone." as
-"Oh found it. Test use the wrong time zone.", "PR 314 changed line 42 in main.rs." as
-"The R44 changed line for two in main Dan Earth."; only "I fixed it and all tests pass." was exact.
-
-## Skill eval
-
-`eval/` checks that agents follow `vocodr skill`, with [promptfoo](https://www.promptfoo.dev/docs/guides/test-agent-skills/)
-and real Claude Haiku 5.5 sessions (`claude-haiku-5-5`, the weakest target):
-
-```sh
-eval/run.sh mine --repeat 3 --filter-providers '^(today|shipped)$'   # about 3 minutes, results/mine.*
+```bash
+git config core.hooksPath .githooks
+scripts/check.sh      # everything CI runs: format, comment rules, size, typos, duplicates, secrets, build, tests, smoke
+scripts/install.sh    # build, sign, install to /Applications/Vocodr.app, start it
 ```
 
-It needs Node and a signed-in Claude Code (no API key). Each case is one session through the
-Claude Agent SDK (`eval/provider.js`) in an empty temp folder, with only Bash, no user settings
-and no MCP servers. A stub `vocodr` (`eval/stub/`) is first on PATH: it records each call and
-never speaks. 26 made-up cases (`eval/cases.yaml`): reports, decisions,
-errors, status, cut-off dictation, a typed follow-up after a spoken turn, code-heavy results.
-`eval/oracles.js` grades the stub's log, not the agent's prose: ran `skill` before `say`, spoke
-exactly when the voice line was there, one or two `say` calls, at most 45 words, nothing
-unspeakable, the outcome first, one question last with short options. `node eval/tone.js
-results/<run>.json` adds an LLM judge for tone only (subjective, kept out of the score).
+`install.sh` signs with a stable identity and always installs to the same path, so the Microphone
+and Accessibility grants survive a rebuild. [AGENTS.md](AGENTS.md) has the rules for every change,
+and [docs/guide.md](docs/guide.md) how each part behaves.
 
-Strict pass (every check on a case passes), mean of 3 runs, min-max in brackets, run `final`:
+## Privacy
 
-| arm | strict pass | words ≤ 45 | nothing unspeakable | outcome first | turns |
-|---|---|---|---|---|---|
-| today (old voice line, no skill) | 0.31 [0.27-0.35] | 0.61 | 0.58 | 0.85 | 4.0 |
-| skill v1 | 0.79 [0.65-0.88] | 0.96 | 0.96 | 0.88 | 3.1 |
-| shipped (v3) | 0.96 [0.92-1.00] | 1.00 | 1.00 | 0.96 | 3.0 |
-
-Each new arm changes the voice line and the skill together, so the gain is theirs together.
-Noise floor: the same v1 text scored 0.82, 0.86 and 0.79 in three runs (`results/iter0`,
-`iter1`, `final`), so a difference under about 0.07 is noise; v3 against v2 (0.95, 0.92) is
-inside it, and only fixed the cut-off case (1 of 3 runs to 3 of 3). Each version's text is in
-`eval/arms/` and its scores in `eval/results/`; `node eval/report.js results/<run>.json --fails`
-re-scores a saved run. One arm costs about $0.05 per 26 cases on Haiku (notional on a
-subscription), so the command above about $0.30; the tone judge adds about $0.90 and gave 1.00
-to every arm, today too, so it tells them apart not at all.
-
-Where this differs from promptfoo's guide: the skill reaches the agent through `vocodr skill`,
-not `.claude/skills`, so `skill-used` does not apply, and `eval/provider.js` calls the SDK itself
-to give each session its own stub log and a second turn. Sessions use the real home folder and
-see the CLI's built-in skills; every arm has the same, so the differences hold. Sources:
-promptfoo [Test agent skills](https://www.promptfoo.dev/docs/guides/test-agent-skills/),
-[Evaluate coding agents](https://www.promptfoo.dev/docs/guides/evaluate-coding-agents/),
-[Claude Agent SDK provider](https://www.promptfoo.dev/docs/providers/claude-agent-sdk/).
-
-## Build
-
-Needs Xcode 26 or later (Swift 6.2) on macOS 26 or later and Apple Silicon. The helper voices
-need `uv` (`brew install uv`) and about 3 GB of disk each.
-
-```sh
-swift test            # unit tests: voice line, skill, hotkey, sentences, CLI, socket, speech queue, catalog, models, pill
-Scripts/install.sh    # build, icon, sign, install to /Applications/Vocodr.app, launch (models: Settings)
-```
-
-The logo is `Resources/Logo.svg` (color) and `Resources/MenuBarIcon.svg` (heavier strokes for
-18 pt, drawn as a template). `swift Scripts/build_icon.swift Resources/Logo.svg AppIcon.icns`
-makes the app icon; `install.sh` runs it.
-
-Why a Swift package and not an Xcode project: it builds and tests from the command
-line with no project file to keep in sync, and a short script makes the `.app`.
-
-`Scripts/install.sh` signs with your first "Apple Development" identity (or
-`VOCODR_SIGN_ID`) and always installs to `/Applications/Vocodr.app`. macOS ties the
-Microphone and Accessibility grants to the signature's designated requirement (bundle ID and
-certificate) and the path, so they survive rebuilds. An ad-hoc signature would lose them every build.
-
-## Transcribe a file
-
-The app binary feeds a file through the microphone's path (buffer by buffer, same
-conversion, VAD and Parakeet) and prints the text. It speaks text with a voice's engine
-into a file and prints the timing. Both read the catalog inside the installed app:
-
-```sh
-APP=/Applications/Vocodr.app/Contents/MacOS/Vocodr
-$APP --transcribe speech.wav [parakeet-tdt-v2]     # default: the picked hearing model
-$APP --speak qwen3-tts-ryan "Found it." out.wav    # load, first sound, audio length, time
-```
+Vocodr has no account and sends no telemetry. What you say is heard and turned into text on your
+Mac, and replies are spoken on your Mac. The network is used only to download the models you pick,
+from pinned Hugging Face commits. Models and logs live in `~/Library/Application Support/Vocodr`.

@@ -1,0 +1,53 @@
+#!/bin/sh
+# Prints a folder holding the pinned check tools, fetching any missing one first, checked by sha256.
+# ast-grep and jscpd run through `scripts/tools.sh run <tool> ...`: the installed one when its version
+# is the pinned one, otherwise npx with the pinned version.
+set -eu
+root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
+bin="$root/.build/tools"
+ast_grep=$(cat "$root/scripts/ast-grep-version")
+jscpd=5.4.0
+typos=1.51.1
+typos_sha=316d50a32c3726a80ab39c6d12141b70080498973c5e8a9b068b12cde78b10c1
+gitleaks=8.30.1
+gitleaks_sha=b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5
+actionlint=1.7.12
+actionlint_sha=aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f
+
+fetch() {
+  name=$1 url=$2 sha=$3
+  [ -x "$bin/$name" ] && return 0
+  mkdir -p "$bin"
+  tmp=$(mktemp -d)
+  curl -fsSL "$url" -o "$tmp/tool.tar.gz"
+  echo "$sha  $tmp/tool.tar.gz" | shasum -a 256 -c - >/dev/null
+  tar -xzf "$tmp/tool.tar.gz" -C "$tmp"
+  mv "$tmp/$name" "$bin/$name"
+  rm -rf -- "${tmp:?}"
+}
+
+case ${1:-} in
+  run)
+    shift
+    tool=$1
+    shift
+    case $tool in
+      ast-grep)
+        if [ "$(ast-grep --version 2>/dev/null)" = "ast-grep $ast_grep" ]; then exec ast-grep "$@"; fi
+        exec npx --yes --package "@ast-grep/cli@$ast_grep" ast-grep "$@"
+        ;;
+      jscpd)
+        if [ "$(jscpd --version 2>/dev/null)" = "$jscpd" ]; then exec jscpd "$@"; fi
+        exec npx --yes "jscpd@$jscpd" "$@"
+        ;;
+      *) echo "tools: no runner for $tool" >&2; exit 2 ;;
+    esac
+    ;;
+  "")
+    fetch typos "https://github.com/crate-ci/typos/releases/download/v$typos/typos-v$typos-aarch64-apple-darwin.tar.gz" "$typos_sha"
+    fetch gitleaks "https://github.com/gitleaks/gitleaks/releases/download/v$gitleaks/gitleaks_${gitleaks}_darwin_arm64.tar.gz" "$gitleaks_sha"
+    fetch actionlint "https://github.com/rhysd/actionlint/releases/download/v$actionlint/actionlint_${actionlint}_darwin_arm64.tar.gz" "$actionlint_sha"
+    echo "$bin"
+    ;;
+  *) echo "usage: scripts/tools.sh [run <ast-grep|jscpd> args...]" >&2; exit 2 ;;
+esac

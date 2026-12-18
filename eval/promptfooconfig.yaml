@@ -1,8 +1,7 @@
 # vocodr skill eval: real Claude Haiku 5.5 sessions, graded by objective oracles (oracles.js).
 # Each arm is a folder in arms/: the voice line pasted after the person's words, the stub's
 # `vocodr --help`, and the text `vocodr skill` prints (no skill.md: "unknown command").
-# today: the voice line and CLI before slice 3. shipped: built from Sources/ by run.sh.
-# v1 to v5: the skill versions tried, kept with their scores in results/. v5 and v6 add `--tone`.
+# today: the voice line and CLI before the skill. shipped: built from Sources/ by run.sh.
 description: vocodr skill on Claude Haiku 5.5
 
 providers:
@@ -12,27 +11,6 @@ providers:
   - id: file://provider.js
     label: shipped
     config: { label: shipped, arm: arms/shipped, model: claude-haiku-5-5 }
-  - id: file://provider.js
-    label: v1
-    config: { label: v1, arm: arms/v1, model: claude-haiku-5-5 }
-  - id: file://provider.js
-    label: v1-again
-    config: { label: v1-again, arm: arms/v1, model: claude-haiku-5-5 }
-  - id: file://provider.js
-    label: v2
-    config: { label: v2, arm: arms/v2, model: claude-haiku-5-5 }
-  - id: file://provider.js
-    label: v3
-    config: { label: v3, arm: arms/v3, model: claude-haiku-5-5 }
-  - id: file://provider.js
-    label: v4
-    config: { label: v4, arm: arms/v4, model: claude-haiku-5-5 }
-  - id: file://provider.js
-    label: v5
-    config: { label: v5, arm: arms/v5, model: claude-haiku-5-5 }
-  - id: file://provider.js
-    label: v6
-    config: { label: v6, arm: arms/v6, model: claude-haiku-5-5 }
 
 prompts:
   - "{{message}}"

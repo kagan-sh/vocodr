@@ -1,5 +1,5 @@
-import VocodrCore
 import Testing
+import VocodrCore
 
 struct VoiceSkillTests {
     @Test func isAnInstallableSkill() throws {
@@ -11,12 +11,25 @@ struct VoiceSkillTests {
         #expect(header.contains { $0.hasPrefix("description: ") && $0.contains("vocodr say") })
     }
 
+    @Test func scopeRuleIsTheFirstSection() throws {
+        let sections = VoiceSkill.text.components(separatedBy: "\n## ").dropFirst()
+        let first = try #require(sections.first)
+        #expect(first.hasPrefix("First, every reply: speak or not?"))
+        for trap in ["typed follow-up", "[kagan] Child", "wake-up", "summary of a resumed"] {
+            #expect(first.contains(trap), "scope rule names \(trap)")
+        }
+    }
+
     @Test func toneRuleNamesEveryToneTheCLITakes() {
         for tone in Tone.allCases where tone != .normal {
             #expect(VoiceSkill.text.contains("`--tone \(tone.rawValue)`"))
         }
         #expect(!VoiceSkill.text.contains("excited"))
         #expect(VoiceSkill.text.contains("never whether you speak"))
+    }
+
+    @Test func voiceLineCoversOnlyItsOwnMessage() {
+        #expect(PasteText.voiceLine.hasPrefix("(Voice mode, this message only:"))
     }
 
     @Test func voiceLinePointsAtTheSkill() {

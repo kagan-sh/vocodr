@@ -1,0 +1,43 @@
+id: private-doc
+valid:
+  - |
+    /// A public function keeps its doc.
+    public func open() {}
+  - |
+    /// An internal function keeps its doc: the module shares it.
+    func open() {}
+  - |
+    struct Thing {
+        /// Read from outside, set only inside.
+        private(set) var name = ""
+    }
+  - |
+    struct Thing {
+        // A line comment is not a doc comment.
+        private var name = ""
+    }
+  - |
+    /// The doc belongs to the public type, not to the private one after it.
+    public struct Shown {}
+    private struct Hidden {}
+invalid:
+  - |
+    struct Thing {
+        /// A private property.
+        private var name = ""
+    }
+  - |
+    struct Thing {
+        /// A private property behind an attribute.
+        @ObservationIgnored private var name = ""
+    }
+  - |
+    /// A fileprivate function.
+    fileprivate func open() {}
+  - |
+    /** A private type in a block doc. */
+    private struct Hidden {}
+  - |
+    /// Two doc lines
+    /// on a private function.
+    private func open() {}

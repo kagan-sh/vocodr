@@ -3,3 +3,7 @@
 Helper/.venv/
 __pycache__/
 research/listen/
+.claude/skills/
+research/
+PLAN.md
+design/SPEC.md

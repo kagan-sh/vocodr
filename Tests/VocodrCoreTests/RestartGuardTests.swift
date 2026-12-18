@@ -1,5 +1,5 @@
-import VocodrCore
 import Testing
+import VocodrCore
 
 struct RestartGuardTests {
     let t0 = ContinuousClock.now

@@ -1,0 +1,11 @@
+id: bare-ignore
+language: swift
+severity: error
+message: "an ast-grep-ignore comment needs the rules and a reason after --"
+rule:
+  any:
+    - kind: comment
+    - kind: multiline_comment
+  regex: '^(///?|/\*\*?)\s*ast-grep-ignore\b'
+  not:
+    regex: '^//\s*ast-grep-ignore:\s*[a-z-]+(\s*,\s*[a-z-]+)*\s+--\s+\S'

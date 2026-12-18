@@ -1,6 +1,6 @@
-import VocodrCore
 import Foundation
 import Testing
+import VocodrCore
 
 struct ShortcutTests {
     @Test func talkIsOptionSpace() {
@@ -12,6 +12,12 @@ struct ShortcutTests {
         #expect(throws: ShortcutRefusal.noModifier) {
             try Shortcut(keyCode: 40, key: "K", modifiers: modifiers)
         }
+    }
+
+    @Test(arguments: [(UInt32(105), "F13"), (79, "F18"), (90, "F20")])
+    func takesAKeyThatTypesNothingAlone(_ keyCode: UInt32, _ key: String) throws {
+        let shortcut = try Shortcut(keyCode: keyCode, key: key, modifiers: [])
+        #expect(shortcut.label == key)
     }
 
     @Test func labelsModifiersInMacOrder() throws {

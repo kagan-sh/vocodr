@@ -1,6 +1,6 @@
 """Print one catalog source: every file under the given paths of a Hugging Face repo at a commit, with its sha256.
 
-Usage: python3 -I Scripts/pin.py <repo> <40-hex commit> [--folder <local folder>] <path>...
+Usage: python3 -I scripts/pin.py <repo> <40-hex commit> [--folder <local folder>] <path>...
 A path is a file or a folder in the repo. LFS files carry their sha256 in the tree listing;
 plain git files are fetched at the commit and hashed here.
 """

@@ -1,0 +1,28 @@
+[files]
+extend-exclude = [
+  ".claude/skills/",
+  "eval/node_modules/",
+  "eval/package-lock.json",
+  "eval/results/",
+  "Helper/uv.lock",
+  "Package.resolved",
+  "Resources/catalog.json",
+]
+
+[default]
+# The eval's oracle regexes match word stems ("decid", "updat").
+extend-ignore-re = ['lead: ".*"', 'must: ".*"']
+
+[default.extend-identifiers]
+# FluidAudio's Apple Neural Engine types.
+KokoroAneConstants = "KokoroAneConstants"
+KokoroAneManager = "KokoroAneManager"
+KokoroAneVoicePack = "KokoroAneVoicePack"
+
+[default.extend-words]
+# SpokenText keeps the capital it matched: "(E|e)" + "nvironment".
+nvironment = "nvironment"
+# A cited author.
+Nees = "Nees"
+# A kagan thread id prefix, as agents write it.
+thr = "thr"

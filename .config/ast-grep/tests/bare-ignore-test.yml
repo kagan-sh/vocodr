@@ -1,0 +1,22 @@
+id: bare-ignore
+valid:
+  - |
+    // ast-grep-ignore: narrative -- the sort order is the reason here
+    // Note that the list is sorted first.
+    func open() {}
+  - |
+    // A plain comment that mentions ast-grep-ignore in the middle.
+    func open() {}
+invalid:
+  - |
+    // ast-grep-ignore
+    func open() {}
+  - |
+    // ast-grep-ignore: narrative
+    func open() {}
+  - |
+    // ast-grep-ignore: narrative --
+    func open() {}
+  - |
+    /// ast-grep-ignore: narrative -- a doc comment is the wrong place
+    func open() {}

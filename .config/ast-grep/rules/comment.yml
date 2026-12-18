@@ -1,0 +1,8 @@
+id: comment
+language: swift
+severity: hint
+message: comment (counted by scripts/comment-check.sh; the per-file count may only go down)
+rule:
+  any:
+    - kind: comment
+    - kind: multiline_comment

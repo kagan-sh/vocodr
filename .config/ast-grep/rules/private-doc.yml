@@ -1,0 +1,14 @@
+id: private-doc
+language: swift
+severity: error
+message: "a doc comment on a private or fileprivate declaration; keep a short // only where the code would surprise a reader"
+note: "internal (the default), package and public declarations keep their docs: internal is shared across the module."
+rule:
+  any:
+    - { kind: comment, regex: '^///' }
+    - { kind: multiline_comment, regex: '^/\*\*' }
+  precedes:
+    stopBy: { not: { any: [ { kind: comment }, { kind: multiline_comment } ] } }
+    has:
+      kind: modifiers
+      has: { kind: visibility_modifier, regex: '^(private|fileprivate)$' }
