@@ -1,4 +1,4 @@
-import CappuccinoCore
+@testable import CappuccinoCore
 import Foundation
 import Testing
 
@@ -44,5 +44,15 @@ struct SocketTests {
         FileManager.default.createFile(atPath: path, contents: nil)
         try SocketServer.listen(at: path) { _ in .done }
         #expect(try SocketClient.send(.stop, to: path) == .done)
+    }
+
+    @Test func aSilentClientDoesNotHoldUpTheOthers() throws {
+        defer { unlink(path) }
+        try SocketServer.listen(at: path) { _ in .done }
+        let silent = try UnixSocket.connect(to: path)
+        defer { close(silent) }
+        let started = ContinuousClock.now
+        #expect(try SocketClient.send(.stop, to: path) == .done)
+        #expect(ContinuousClock.now - started < .seconds(1))
     }
 }

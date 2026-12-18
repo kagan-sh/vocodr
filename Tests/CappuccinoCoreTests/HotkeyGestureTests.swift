@@ -2,7 +2,7 @@ import CappuccinoCore
 import Testing
 
 struct HotkeyGestureTests {
-    let t0 = ContinuousClock.now
+    let t0 = Duration.seconds(7200)
 
     @Test func holdStopsOnRelease() {
         var gesture = HotkeyGesture()
@@ -64,5 +64,15 @@ struct HotkeyGestureTests {
         _ = gesture.press(at: t0)
         #expect(gesture.toggle() == .stop)
         #expect(gesture.press(at: t0 + .seconds(1)) == .start)
+    }
+
+    @Test func aTapHandledLateIsStillATap() {
+        var gesture = HotkeyGesture()
+        let pressed = t0
+        let released = t0 + .milliseconds(120)
+        // The release is handled seconds later, after a slow start; only the event times count.
+        #expect(gesture.press(at: pressed) == .start)
+        #expect(gesture.release(at: released) == nil)
+        #expect(gesture.press(at: t0 + .seconds(4)) == .stop)
     }
 }

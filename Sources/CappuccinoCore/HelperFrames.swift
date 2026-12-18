@@ -7,6 +7,8 @@ public enum HelperEvent: Equatable, Sendable {
     case ready
     case audio(line: Int, samples: [Float])
     case finished(line: Int)
+    /// The line could not be made; nothing more comes for it.
+    case failed(line: Int, reason: String)
 }
 
 public struct HelperFrameDecoder: Sendable {

@@ -120,7 +120,7 @@ need `uv` (`brew install uv`) and about 3 GB of disk each.
 
 ```sh
 swift test            # unit tests: voice line, hotkey, sentences, CLI, socket, speech queue, catalog, models, pill
-Scripts/install.sh    # build, icon, sign, install to ~/Applications/Cappuccino.app, launch (models: Settings)
+Scripts/install.sh    # build, icon, sign, install to /Applications/Cappuccino.app, launch (models: Settings)
 ```
 
 The logo is `Resources/Logo.svg` (color) and `Resources/MenuBarIcon.svg` (heavier strokes for
@@ -131,7 +131,7 @@ Why a Swift package and not an Xcode project: it builds and tests from the comma
 line with no project file to keep in sync, and a short script makes the `.app`.
 
 `Scripts/install.sh` signs with your first "Apple Development" identity (or
-`CAPPUCCINO_SIGN_ID`) and always installs to `~/Applications/Cappuccino.app`. macOS ties the
+`CAPPUCCINO_SIGN_ID`) and always installs to `/Applications/Cappuccino.app`. macOS ties the
 Microphone and Accessibility grants to the signature's designated requirement (bundle ID and
 certificate) and the path, so they survive rebuilds. An ad-hoc signature would lose them every build.
 
@@ -142,7 +142,7 @@ conversion, VAD and Parakeet) and prints the text. It speaks text with a voice's
 into a file and prints the timing. Both read the catalog inside the installed app:
 
 ```sh
-APP=~/Applications/Cappuccino.app/Contents/MacOS/Cappuccino
+APP=/Applications/Cappuccino.app/Contents/MacOS/Cappuccino
 $APP --transcribe speech.wav [parakeet-tdt-v2]     # default: the picked hearing model
 $APP --speak qwen3-tts-ryan "Found it." out.wav    # load, first sound, audio length, time
 ```

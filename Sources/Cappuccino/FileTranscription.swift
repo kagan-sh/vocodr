@@ -14,7 +14,7 @@ enum FileTranscription {
         let file = try AVAudioFile(forReading: url)
         let sink = SampleSink()
         while file.framePosition < file.length,
-            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: Recorder.bufferSize)
+            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: MicrophoneCapture.bufferSize)
         {
             try file.read(into: buffer)
             sink.append(buffer)

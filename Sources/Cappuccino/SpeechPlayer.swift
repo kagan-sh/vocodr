@@ -2,45 +2,162 @@ import AVFoundation
 import OSLog
 import Synchronization
 
-/// Plays a voice's mono audio at that voice's sample rate. The engine stays running between lines, so the
-/// output device stays open and a stop is instant.
-@MainActor
-final class SpeechPlayer {
-    /// What the speaker plays, for the pill's wave.
-    let meter = LevelMeter()
-    private let engine = AVAudioEngine()
-    private let node = AVAudioPlayerNode()
-    private var format: AVAudioFormat
-    private var held = false
-    private var device: AudioDeviceID?
-    private var observer: (any NSObjectProtocol)?
-
-    /// `onInterrupted` runs when the output device changes; whatever was scheduled is gone.
-    init(onInterrupted: @escaping @MainActor () -> Void) {
-        format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
-        engine.attach(node)
-        engine.connect(node, to: engine.mainMixerNode, format: format)
-        tapOutput()
-        observer = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
-        ) { _ in
-            MainActor.assumeIsolated { onInterrupted() }
-        }
+/// Plays a voice's mono audio at that voice's sample rate, and the listening click. The output is
+/// started ahead, when a voice is ready or the speaker changes, so a sound only has to be scheduled;
+/// it stops after half a minute of silence so the speaker can idle. Starting the output can take most
+/// of a second, so the engine lives on its own serial queue: callers only send it commands, which
+/// it runs in order.
+actor SpeechPlayer {
+    private enum Command {
+        case warm
+        case play([Float], onPlayed: @Sendable () -> Void)
+        case click
+        case flush
+        case hold(Bool)
+        case route(AudioDeviceID)
+        case sampleRate(Double)
     }
 
-    func play(_ samples: [Float], onPlayed: @escaping @Sendable () -> Void) throws {
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
-            let channel = buffer.floatChannelData?[0]
-        else { return }
-        buffer.frameLength = buffer.frameCapacity
-        samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: samples.count) }
-        if !engine.isRunning { try engine.start() }
-        node.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in onPlayed() }
-        if !held, !node.isPlaying { node.play() }
+    private static let idleStop: Duration = .seconds(30)
+
+    private let queue = DispatchSerialQueue(label: "sh.kagan.cappuccino.speaker")
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    /// What the speaker plays, for the pill's wave.
+    nonisolated let meter: LevelMeter
+    private nonisolated let commands: AsyncStream<Command>.Continuation
+    private let engine = AVAudioEngine()
+    private let node = AVAudioPlayerNode()
+    private let cue = AVAudioPlayerNode()
+    private let click = SpeechPlayer.load("/System/Library/Sounds/Tink.aiff")
+    private var format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+    private var held = false
+    private var device: AudioDeviceID?
+    private var unplayed = 0
+    private var idle: Task<Void, Never>?
+    private var observer: (any NSObjectProtocol)?
+    private let logger = Logger(subsystem: "sh.kagan.cappuccino", category: "voice")
+
+    @MainActor
+    init() {
+        meter = LevelMeter()
+        let (stream, commands) = AsyncStream.makeStream(of: Command.self)
+        self.commands = commands
+        Task { await self.run(stream) }
+    }
+
+    /// Starts the output now, so the next sound only has to be scheduled.
+    nonisolated func warm() {
+        commands.yield(.warm)
+    }
+
+    /// `onPlayed` runs once the samples have played, were dropped, or could not be played.
+    nonisolated func play(_ samples: [Float], onPlayed: @escaping @Sendable () -> Void) {
+        commands.yield(.play(samples, onPlayed: onPlayed))
+    }
+
+    /// The soft click that says listening has started. It is not held with the voice.
+    nonisolated func playClick() {
+        commands.yield(.click)
+    }
+
+    /// Drops what is scheduled; each dropped buffer still reports that it played.
+    nonisolated func flush() {
+        commands.yield(.flush)
+    }
+
+    /// Holds playback while the microphone records, so the voice is not dictated back.
+    nonisolated func setHeld(_ held: Bool) {
+        commands.yield(.hold(held))
     }
 
     /// Moves playback to another speaker. Whatever was scheduled is dropped.
-    func route(to device: AudioDeviceID) {
+    nonisolated func route(to device: AudioDeviceID) {
+        commands.yield(.route(device))
+    }
+
+    /// Each voice makes audio at its own rate; whatever was scheduled at the old rate is dropped.
+    nonisolated func use(sampleRate: Double) {
+        commands.yield(.sampleRate(sampleRate))
+    }
+
+    /// Stops the output for good once what is scheduled has been dropped.
+    nonisolated func close() {
+        commands.yield(.flush)
+        commands.finish()
+    }
+
+    private func run(_ stream: AsyncStream<Command>) async {
+        setUp()
+        for await command in stream {
+            switch command {
+            case .warm: warmUp()
+            case .play(let samples, let onPlayed): schedule(samples, onPlayed: onPlayed)
+            case .click: playCue()
+            case .flush: node.stop()
+            case .hold(let held): hold(held)
+            case .route(let device): moveTo(device)
+            case .sampleRate(let rate): change(to: rate)
+            }
+        }
+        idle?.cancel()
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        engine.stop()
+    }
+
+    private func setUp() {
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: format)
+        engine.attach(cue)
+        engine.connect(cue, to: engine.mainMixerNode, format: click?.format)
+        cue.volume = 0.25
+        tapOutput()
+        observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self] _ in
+            Task { await self?.outputChanged() }
+        }
+    }
+
+    private func warmUp() {
+        guard start() else { return }
+        if unplayed == 0 { idleSoon() }
+    }
+
+    private func schedule(_ samples: [Float], onPlayed: @escaping @Sendable () -> Void) {
+        guard !samples.isEmpty,
+            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+            let channel = buffer.floatChannelData?[0],
+            start()
+        else { return onPlayed() }
+        buffer.frameLength = buffer.frameCapacity
+        samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: samples.count) }
+        unplayed += 1
+        idle?.cancel()
+        node.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            onPlayed()
+            Task { await self?.playedOne() }
+        }
+        if !held, !node.isPlaying { node.play() }
+    }
+
+    private func playCue() {
+        guard let click, start() else { return }
+        cue.scheduleBuffer(click, at: nil, options: .interrupts)
+        cue.play()
+        if unplayed == 0 { idleSoon() }
+    }
+
+    private func hold(_ held: Bool) {
+        self.held = held
+        if held {
+            node.pause()
+        } else if engine.isRunning, unplayed > 0 {
+            node.play()
+        }
+    }
+
+    private func moveTo(_ device: AudioDeviceID) {
         guard device != self.device else { return }
         node.stop()
         engine.stop()
@@ -50,12 +167,12 @@ final class SpeechPlayer {
             tapOutput()
             self.device = device
         } catch {
-            Logger(subsystem: "sh.kagan.cappuccino", category: "voice").error("speaker \(device) refused: \(error)")
+            logger.error("speaker \(device) refused: \(error)")
         }
+        warmUp()
     }
 
-    /// Each voice makes audio at its own rate; whatever was scheduled at the old rate is dropped.
-    func use(sampleRate: Double) {
+    private func change(to sampleRate: Double) {
         guard sampleRate != format.sampleRate,
             let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)
         else { return }
@@ -65,8 +182,41 @@ final class SpeechPlayer {
         self.format = format
     }
 
-    func flush() {
+    private func start() -> Bool {
+        guard !engine.isRunning else { return true }
+        let started = ContinuousClock.now
+        do {
+            try engine.start()
+            logger.info("output started in \(ContinuousClock.now - started, privacy: .public)")
+            return true
+        } catch {
+            logger.error("no sound output: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// The device's format or route changed and the engine stopped itself. What was scheduled is lost,
+    /// but the lines after it still play: start again in the new shape.
+    private func outputChanged() {
+        logger.info("output changed; starting again")
         node.stop()
+        engine.connect(engine.mainMixerNode, to: engine.outputNode, format: nil)
+        tapOutput()
+        warmUp()
+    }
+
+    private func playedOne() {
+        unplayed -= 1
+        if unplayed == 0 { idleSoon() }
+    }
+
+    private func idleSoon() {
+        idle?.cancel()
+        idle = Task {
+            try? await Task.sleep(for: Self.idleStop)
+            guard !Task.isCancelled, unplayed == 0 else { return }
+            engine.stop()
+        }
     }
 
     private func tapOutput() {
@@ -77,8 +227,8 @@ final class SpeechPlayer {
         })
     }
 
-    // Built outside the main actor: the tap runs on an audio thread. The mixer keeps running between
-    // lines, so a silence after silence is not reported.
+    // The tap runs on an audio thread. The mixer keeps running between lines, so a silence after
+    // silence is not reported.
     private nonisolated static func levelTap(_ report: @escaping @Sendable ([Float]) -> Void) -> AVAudioNodeTapBlock {
         let wasSilent = Mutex(false)
         return { buffer, _ in
@@ -90,13 +240,11 @@ final class SpeechPlayer {
         }
     }
 
-    /// Holds playback while the microphone records, so the voice is not dictated back.
-    func setHeld(_ held: Bool) {
-        self.held = held
-        if held {
-            node.pause()
-        } else if engine.isRunning {
-            node.play()
-        }
+    private nonisolated static func load(_ path: String) -> AVAudioPCMBuffer? {
+        guard let file = try? AVAudioFile(forReading: URL(filePath: path)),
+            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+            (try? file.read(into: buffer)) != nil
+        else { return nil }
+        return buffer
     }
 }

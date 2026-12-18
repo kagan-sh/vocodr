@@ -16,7 +16,8 @@ final class PillPresenter {
     @ObservationIgnored private let dictation: Dictation
     @ObservationIgnored private let voice: Voice
     @ObservationIgnored private lazy var panel = PillPanel(content: PillView(presenter: self, dictation: dictation, voice: voice))
-    @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge in
+    @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.cappuccino", category: "pill")
+    @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge, _ in
         if edge == .press { self?.voice.stop() }
     }
 
@@ -24,6 +25,14 @@ final class PillPresenter {
         self.dictation = dictation
         self.voice = voice
         follow()
+        warm()
+    }
+
+    /// Builds the panel and its glass now, so the first press does not wait for them.
+    private func warm() {
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        panel.orderOut(nil)
     }
 
     private func follow() {
@@ -39,14 +48,15 @@ final class PillPresenter {
             AccessibilityNotification.Announcement(announcement).post()
         }
         next == .idle ? fadeOut() : fadeIn()
+        if next == .listening {
+            logger.info("take: pill shown \(Dictation.milliseconds(Duration.eventNow - self.dictation.pressedAt)) ms after the key")
+        }
     }
 
     private func takeEscape(_ take: Bool) {
         guard take else { return escape.unregister() }
         let status = escape.register(keyCode: UInt32(kVK_Escape), modifiers: [])
-        if status != noErr {
-            Logger(subsystem: "sh.kagan.cappuccino", category: "pill").error("Esc is taken: \(status)")
-        }
+        if status != noErr { logger.error("Esc is taken: \(status)") }
     }
 
     private func fadeIn() {

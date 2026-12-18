@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Rewrites what a voice cannot read well into plain words: numbers, acronyms,
 /// file extensions and code symbols. "PR 314 changed main.rs" becomes
@@ -28,11 +29,17 @@ public enum SpokenText {
         word.uppercased().map { "\($0)." }.joined()
     }
 
-    private static func number(_ digits: String) -> String {
+    private static let speller = Mutex({
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "en_US")
         formatter.numberStyle = .spellOut
-        guard let value = Decimal(string: digits, locale: formatter.locale) else { return digits }
-        return formatter.string(from: value as NSDecimalNumber) ?? digits
+        return formatter
+    }())
+
+    private static func number(_ digits: String) -> String {
+        speller.withLock { formatter in
+            guard let value = Decimal(string: digits, locale: formatter.locale) else { return digits }
+            return formatter.string(from: value as NSDecimalNumber) ?? digits
+        }
     }
 }

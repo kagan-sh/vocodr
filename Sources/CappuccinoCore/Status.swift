@@ -2,6 +2,8 @@
 public enum Status: Equatable, Sendable {
     case loading
     case ready
+    /// The key is down and the microphone is opening; the first sound flips it to `recording`.
+    case starting
     case recording
     case transcribing
     case notice(String)
@@ -11,9 +13,14 @@ public enum Status: Equatable, Sendable {
         switch self {
         case .loading: "Getting the speech model ready…"
         case .ready: "Ready"
-        case .recording: "Listening…"
+        case .starting, .recording: "Listening…"
         case .transcribing: "Transcribing…"
         case .notice(let message), .failed(let message): message
         }
+    }
+
+    /// The microphone is taken for a take: from the key press until its release.
+    public var isListening: Bool {
+        self == .starting || self == .recording
     }
 }

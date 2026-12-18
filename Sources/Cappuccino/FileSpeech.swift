@@ -36,6 +36,10 @@ enum FileSpeech {
                         guard !resumed else { return }
                         resumed = true
                         done.resume()
+                    case .failed(_, let reason):
+                        guard !resumed else { return }
+                        resumed = true
+                        done.resume(throwing: FileModeError.stopped(reason))
                     }
                 },
                 onExit: { reason in

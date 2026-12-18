@@ -7,11 +7,16 @@ import OSLog
 @MainActor
 @Observable
 final class Dictation {
+    /// Where the words of a take go: into the front app, or only into the log while takes are rehearsed.
+    enum Delivery {
+        case paste
+        case log
+    }
+
     private(set) var status = Status.loading {
         didSet {
-            let listening = status == .recording
-            voice.hold(listening)
-            if listening != (oldValue == .recording), preferences.tapsOnListen {
+            voice.hold(status.isListening)
+            if status.isListening != oldValue.isListening, preferences.tapsOnListen {
                 NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
             }
         }
@@ -19,33 +24,47 @@ final class Dictation {
 
     /// The words heard so far in this take.
     let transcript = LiveTranscript()
+    /// When the key of the current take went down, on the hot key's clock.
+    @ObservationIgnored private(set) var pressedAt = Duration.zero
 
     @ObservationIgnored private let voice: Voice
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let devices: AudioDevices
     @ObservationIgnored private let library: ModelLibrary
+    @ObservationIgnored private let microphone: Microphone
+    @ObservationIgnored private let delivery: Delivery
 
     @ObservationIgnored private var transcriber: Transcriber?
     /// The hearing model loaded or loading now.
     private(set) var hearing: CatalogEntry?
     @ObservationIgnored private var gesture = HotkeyGesture()
-    @ObservationIgnored private let recorder = Recorder()
+    @ObservationIgnored private let paster = Paster()
     @ObservationIgnored private var hotkey: Hotkey?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    /// The last take, from its release until its words are pasted.
+    @ObservationIgnored private var transcription: Task<Void, Never>?
 
-    init(voice: Voice, preferences: Preferences, devices: AudioDevices, library: ModelLibrary) {
+    @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.cappuccino", category: "dictation")
+
+    init(
+        voice: Voice, preferences: Preferences, devices: AudioDevices, library: ModelLibrary, microphone: Microphone,
+        delivery: Delivery = .paste
+    ) {
         self.voice = voice
         self.preferences = preferences
         self.devices = devices
         self.library = library
+        self.microphone = microphone
+        self.delivery = delivery
     }
 
+    /// The take's loudness, for the pill's wave.
     var meter: LevelMeter {
-        recorder.meter
+        microphone.meter
     }
 
     func start() {
-        let hotkey = Hotkey(id: 1) { [weak self] edge in self?.handle(edge) }
+        let hotkey = Hotkey(id: 1) { [weak self] edge, time in self?.handle(edge, at: time) }
         if hotkey.register(preferences.talkShortcut) != noErr {
             status = .failed(Self.taken(preferences.talkShortcut))
         }
@@ -78,8 +97,7 @@ final class Dictation {
                 let started = ContinuousClock.now
                 let loaded = try await Transcriber.load(pick, vad: vad)
                 guard hearing == pick else { return }
-                Logger(subsystem: "sh.kagan.cappuccino", category: "hearing")
-                    .info("\(pick.id, privacy: .public) loaded in \(ContinuousClock.now - started, privacy: .public)")
+                logger.info("\(pick.id, privacy: .public) loaded in \(ContinuousClock.now - started, privacy: .public)")
                 transcriber = loaded
                 if status == .loading { status = .ready }
             } catch {
@@ -113,38 +131,40 @@ final class Dictation {
 
     var canToggle: Bool {
         switch status {
-        case .ready, .notice, .recording: true
+        case .ready, .notice, .starting, .recording: true
         case .loading, .transcribing, .failed: false
         }
     }
 
     func toggle() {
-        act(on: gesture.toggle())
+        act(on: gesture.toggle(), at: .eventNow)
     }
 
-    private func handle(_ edge: HotkeyEdge) {
-        let now = ContinuousClock.now
-        act(on: edge == .press ? gesture.press(at: now) : gesture.release(at: now))
+    /// A key edge at `time`, on the hot key's clock.
+    func handle(_ edge: HotkeyEdge, at time: Duration) {
+        act(on: edge == .press ? gesture.press(at: time) : gesture.release(at: time), at: time)
     }
 
-    private func act(on action: HotkeyAction?) {
+    private func act(on action: HotkeyAction?, at time: Duration) {
         switch action {
-        case .start:
-            voice.stop()
-            beginRecording()
+        case .start: beginRecording(pressedAt: time)
         case .stop: finishRecording()
         case nil: break
         }
     }
 
-    private func beginRecording() {
+    /// Only flips state and shows it: the microphone opens behind the pill, off the main thread.
+    private func beginRecording(pressedAt: Duration) {
+        let began = ContinuousClock.now
         guard let transcriber else { return refuse(Status.loading.text) }
         switch status {
         case .ready, .notice: break
-        case .loading, .recording, .transcribing, .failed: return gesture.reset()
+        case .transcribing: return refuse(Self.stillTranscribing)
+        case .loading, .starting, .recording, .failed: return gesture.reset()
         }
+        guard transcription == nil else { return refuse(Self.stillTranscribing) }
         do {
-            try Paster.checkReady()
+            try paster.checkReady()
         } catch {
             return refuse(error.message)
         }
@@ -155,37 +175,50 @@ final class Dictation {
             gesture.reset()
             Task {
                 let granted = await AVCaptureDevice.requestAccess(for: .audio)
+                if granted { microphone.use(devices.microphones.current?.id) }
                 show(granted ? "Microphone allowed. Press \(preferences.talkShortcut.label) again." : Self.micDenied)
             }
             return
         default:
             return refuse(Self.micDenied)
         }
-        do {
-            try recorder.start(on: devices.microphones.current?.id)
-            if preferences.playsListenClick { playClick() }
-            noticeTask?.cancel()
-            status = .recording
-            transcript.follow(recorder, with: transcriber)
+        voice.stop()
+        if preferences.playsListenClick { voice.playClick() }
+        noticeTask?.cancel()
+        self.pressedAt = pressedAt
+        status = .starting
+        Task { await openMicrophone(for: transcriber) }
+        logger.info("take: \(Self.milliseconds(ContinuousClock.now - began)) ms on the main thread to begin")
+    }
+
+    private func openMicrophone(for transcriber: Transcriber) async {
+        do throws(MicrophoneError) {
+            try await microphone.beginTake()
         } catch {
-            refuse("The microphone did not start: \(error.localizedDescription)")
+            if status == .starting, error != .closed { refuse(error.message) }
+            return
         }
+        guard status == .starting else { return }
+        logger.info("take: listening \(Self.milliseconds(Duration.eventNow - self.pressedAt)) ms after the key")
+        status = .recording
+        transcript.follow(microphone, with: transcriber)
     }
 
     private func finishRecording() {
-        guard status == .recording else { return }
-        transcript.stop()
-        let samples = recorder.stop()
-        guard let transcriber else { return }
+        guard status.isListening, let transcriber else { return }
         status = .transcribing
-        Task {
+        let live = transcript.stop()
+        transcription = Task {
+            defer { transcription = nil }
+            let samples = await microphone.endTake()
+            await live?.value
             do {
                 guard let text = PasteText.compose(
                     try await transcriber.transcribe(samples), addingVoiceLine: preferences.addsVoiceLine
                 ) else {
                     return show("Heard nothing.")
                 }
-                try await Paster.paste(text)
+                try await deliver(text)
                 status = .ready
             } catch let refusal as PasteRefusal {
                 show(refusal.message)
@@ -195,11 +228,11 @@ final class Dictation {
         }
     }
 
-    private func playClick() {
-        guard let click = NSSound(named: "Tink")?.copy() as? NSSound else { return }
-        click.volume = 0.25
-        click.playbackDeviceIdentifier = devices.speakers.current?.uid
-        click.play()
+    private func deliver(_ text: String) async throws {
+        switch delivery {
+        case .paste: try await paster.paste(text)
+        case .log: logger.info("take: heard \(text.count) characters")
+        }
     }
 
     private func refuse(_ message: String) {
@@ -216,10 +249,15 @@ final class Dictation {
         }
     }
 
+    static func milliseconds(_ duration: Duration) -> Int {
+        Int(duration / .milliseconds(1))
+    }
+
     private static func taken(_ shortcut: Shortcut) -> String {
         "\(shortcut.label) is taken by another app. Pick another in Settings."
     }
 
+    private static let stillTranscribing = "Still transcribing…"
     private static let noHearing = "No hearing model is downloaded. Open Settings › Models."
     private static let micDenied = "Allow Cappuccino in Privacy & Security > Microphone, then try again."
 }

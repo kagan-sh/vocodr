@@ -43,10 +43,6 @@ final class ModelLibrary {
         AppPaths.models.appending(path: id, directoryHint: .isDirectory)
     }
 
-    var active: Set<String> {
-        [preferences.hearingModel, preferences.voiceModel]
-    }
-
     /// `inUse` holds the models loaded now: the picks, or the fallbacks that stand in for them.
     func state(of entry: CatalogEntry, inUse: Set<String>) -> ModelShelf.State {
         shelf.state(of: entry, active: inUse)
@@ -94,11 +90,19 @@ final class ModelLibrary {
         timeLeft[id] = nil
     }
 
-    func delete(_ id: String) throws(ModelShelf.Refusal) {
-        for removed in try shelf.remove(id, active: active, catalog: catalog) {
-            try? FileManager.default.removeItem(at: Self.folder(of: removed))
-            logger.info("deleted \(removed, privacy: .public)")
+    /// Refuses the picks and `inUse`, the models loaded now (a fallback included). The folders are
+    /// moved aside at once and removed off the main thread: a voice helper is thousands of files.
+    func delete(_ id: String, inUse: Set<String>) throws(ModelShelf.Refusal) {
+        let keep = inUse.union([preferences.hearingModel, preferences.voiceModel])
+        let removed = try shelf.remove(id, active: keep, catalog: catalog)
+        let trash = AppPaths.support.appending(path: "deleting-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let files = FileManager.default
+        try? files.createDirectory(at: trash, withIntermediateDirectories: true)
+        for id in removed {
+            try? files.moveItem(at: Self.folder(of: id), to: trash.appending(path: id))
+            logger.info("deleted \(id, privacy: .public)")
         }
+        Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: trash) }
         onChange()
     }
 
@@ -182,7 +186,8 @@ final class ModelLibrary {
     }
 
     /// Slices 1 and 2 kept Parakeet and Silero in FluidAudio's folder, Caramel-2 in `caramel-2`, and an
-    /// env without Qwen3-TTS in `helper`. Files that match the catalog move in; the rest is deleted.
+    /// env without Qwen3-TTS in `helper`. Files that match the catalog move in; the rest is deleted, and
+    /// so are deletes that a quit cut short.
     private nonisolated static func adoptEarlierFiles(_ catalog: Catalog) async {
         let fluidAudio = URL.applicationSupportDirectory.appending(path: "FluidAudio/Models")
         let earlier = [
@@ -203,5 +208,9 @@ final class ModelLibrary {
             try? files.removeItem(at: old)
         }
         try? files.removeItem(at: AppPaths.support.appending(path: "helper"))
+        let support = (try? files.contentsOfDirectory(at: AppPaths.support, includingPropertiesForKeys: nil)) ?? []
+        for unfinished in support where unfinished.lastPathComponent.hasPrefix("deleting-") {
+            try? files.removeItem(at: unfinished)
+        }
     }
 }

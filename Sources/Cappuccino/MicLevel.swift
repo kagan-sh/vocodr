@@ -1,7 +1,7 @@
 import AVFoundation
 import Observation
 
-/// A live microphone level for the Sound page. Runs only while that page is open, and only
+/// A live microphone level for the Sound page. Runs only while that page is shown, and only
 /// when the microphone is already allowed: opening Settings never asks for it.
 @MainActor
 @Observable
@@ -10,40 +10,33 @@ final class MicLevel {
         case off
         case running
         case notAllowed
-        case failed
     }
 
     private(set) var level: Float = 0
     private(set) var state = State.off
-    @ObservationIgnored private var engine: AVAudioEngine?
+    @ObservationIgnored private let microphone: Microphone
 
-    func start(on device: AudioDeviceID?) {
-        stop()
+    init(microphone: Microphone) {
+        self.microphone = microphone
+    }
+
+    func start() {
+        guard state != .running else { return }
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
             state = .notAllowed
             return
         }
-        do {
-            engine = try MicrophoneEngine.start(on: device, tap: Self.tapBlock { [weak self] level in
-                Task { @MainActor in self?.level = level }
-            })
-            state = .running
-        } catch {
-            state = .failed
+        state = .running
+        microphone.watchLevel { [weak self] level in
+            guard let self, state == .running else { return }
+            self.level = level
         }
     }
 
     func stop() {
-        if let engine { MicrophoneEngine.stop(engine) }
-        engine = nil
+        guard state == .running else { return }
+        microphone.stopWatchingLevel()
         level = 0
         state = .off
-    }
-
-    // Built outside the main actor: the tap runs on an audio thread.
-    private nonisolated static func tapBlock(_ report: @escaping @Sendable (Float) -> Void) -> AVAudioNodeTapBlock {
-        { buffer, _ in
-            if let level = Loudness.levels(of: buffer, parts: 1).first { report(level) }
-        }
     }
 }

@@ -8,12 +8,22 @@ struct SpeechQueueTests {
         return queue
     }
 
-    @Test func sendsEachSentenceAsALine() {
+    @Test func sendsEachSentenceAsALineWhenTheOneBeforeIsMade() {
         var queue = readyQueue()
         let result1 = queue.enqueue("I found it. I fixed it.")
-        #expect(result1 == [.make(line: 1, text: "I found it."), .make(line: 2, text: "I fixed it.")])
+        #expect(result1 == [.make(line: 1, text: "I found it.")])
         #expect(queue.isSpeaking)
         #expect(queue.queued == 1)
+        #expect(queue.finished(1) == [.make(line: 2, text: "I fixed it.")])
+    }
+
+    @Test func turnsOnlyTheLineItSendsIntoSpokenWords() {
+        var queue = readyQueue()
+        let long = (1...500).map { "Step \($0) of PR 314 is done." }.joined(separator: " ")
+        let first = queue.enqueue(long)
+        #expect(first == [.make(line: 1, text: "Step one of P.R. three hundred fourteen is done.")])
+        #expect(queue.queued == 499)
+        #expect(queue.finished(1) == [.make(line: 2, text: "Step two of P.R. three hundred fourteen is done.")])
     }
 
     @Test func holdsLinesUntilTheHelperIsReady() {
@@ -22,9 +32,11 @@ struct SpeechQueueTests {
         #expect(result2.isEmpty)
         #expect(queue.queued == 1)
         let result3 = queue.helperBecameReady()
-        #expect(result3 == [.make(line: 1, text: "Line one here."), .make(line: 2, text: "Line two here.")])
+        #expect(result3 == [.make(line: 1, text: "Line one here.")])
         let result4 = queue.enqueue("Line three here.")
-        #expect(result4 == [.make(line: 3, text: "Line three here.")])
+        #expect(result4.isEmpty)
+        #expect(queue.finished(1) == [.make(line: 2, text: "Line two here.")])
+        #expect(queue.finished(2) == [.make(line: 3, text: "Line three here.")])
     }
 
     @Test func aLineEndsWhenItIsMadeAndAllItsAudioHasPlayed() {
@@ -34,7 +46,7 @@ struct SpeechQueueTests {
         #expect(result5)
         let result6 = queue.received(chunkFor: 1)
         #expect(result6)
-        queue.finished(1)
+        _ = queue.finished(1)
         queue.played(chunkFor: 1)
         #expect(queue.queued == 1)
         queue.played(chunkFor: 1)
@@ -43,7 +55,7 @@ struct SpeechQueueTests {
         let result7 = queue.received(chunkFor: 2)
         #expect(result7)
         queue.played(chunkFor: 2)
-        queue.finished(2)
+        _ = queue.finished(2)
         #expect(!queue.isSpeaking)
     }
 
@@ -65,7 +77,7 @@ struct SpeechQueueTests {
         let result9 = queue.received(chunkFor: 1)
         #expect(!result9)
         queue.played(chunkFor: 1)
-        queue.finished(1)
+        _ = queue.finished(1)
         let result10 = queue.enqueue("Next.")
         #expect(result10 == [.make(line: 2, text: "Next.")])
         let result11 = queue.received(chunkFor: 2)

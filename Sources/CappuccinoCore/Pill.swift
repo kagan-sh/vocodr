@@ -9,7 +9,7 @@ public enum Pill: Equatable, Sendable {
 
     public init(status: Status, isSpeaking: Bool) {
         switch status {
-        case .recording: self = .listening
+        case .starting, .recording: self = .listening
         case .transcribing: self = .working
         case .notice(let message): self = .message(message)
         case .loading, .ready, .failed: self = isSpeaking ? .speaking : .idle

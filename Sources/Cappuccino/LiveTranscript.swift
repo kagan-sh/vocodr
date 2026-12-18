@@ -2,7 +2,8 @@ import Observation
 
 /// The words heard so far while the person talks, for the pill. Every moment it reads the last few
 /// seconds again with the loaded hearing model: the pill shows only the newest words, and the pasted
-/// text still comes from the whole take.
+/// text still comes from the whole take. One reading runs at a time, and the take's final reading
+/// never waits behind one.
 @MainActor
 @Observable
 final class LiveTranscript {
@@ -12,12 +13,13 @@ final class LiveTranscript {
     private(set) var text = ""
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    func follow(_ recorder: Recorder, with transcriber: Transcriber) {
-        stop()
+    func follow(_ microphone: Microphone, with transcriber: Transcriber) {
+        task?.cancel()
+        text = ""
         task = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.pause)
-                guard let heard = try? await transcriber.transcribe(recorder.recent(seconds: Self.window)),
+                guard let heard = try? await transcriber.transcribe(microphone.recent(seconds: Self.window)),
                     !Task.isCancelled
                 else { continue }
                 self?.text = heard
@@ -25,9 +27,14 @@ final class LiveTranscript {
         }
     }
 
-    func stop() {
-        task?.cancel()
-        task = nil
+    /// Stops reading. Await the returned task before the take's final reading: it ends once a
+    /// reading in flight has let go of the hearing model.
+    @discardableResult
+    func stop() -> Task<Void, Never>? {
+        let task = task
+        self.task = nil
         text = ""
+        task?.cancel()
+        return task
     }
 }

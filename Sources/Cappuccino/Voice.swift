@@ -1,4 +1,5 @@
 import CappuccinoCore
+import CoreAudio
 import Observation
 import OSLog
 
@@ -7,8 +8,7 @@ import OSLog
 @MainActor
 @Observable
 final class Voice {
-    private static let restartsBeforeGivingUp = 3
-    private static let sample = "Hi, I'm Cappuccino. This is how I sound when I answer."
+    static let sample = "Hi, I'm Cappuccino. This is how I sound when I answer."
 
     enum Phase: Equatable {
         case loading
@@ -18,20 +18,35 @@ final class Voice {
 
     private(set) var phase = Phase.loading
     private(set) var speaking: CatalogEntry?
-    private(set) var notice: String?
+    /// Why the pick is not the one speaking, or why the last line was not spoken.
+    var notice: String? {
+        lineFailure ?? pickNotice
+    }
+
+    private var pickNotice: String?
+    private var lineFailure: String?
     /// The voice that speaks for the pick, which may be a fallback; samples of other voices don't change it.
     private(set) var pick: VoicePick?
-    private var queue = SpeechQueue()
+    /// A sample of another voice, playing on its own.
+    private(set) var audition: Audition?
+    /// Changes only when speech starts or ends: the queue itself changes with every chunk, and what
+    /// watches this (the menu bar) should not redraw that often.
+    private(set) var isSpeaking = false
+    @ObservationIgnored private var queue = SpeechQueue() {
+        didSet {
+            if queue.isSpeaking != isSpeaking { isSpeaking = queue.isSpeaking }
+        }
+    }
 
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private var engine: (any SpeechEngine)?
-    @ObservationIgnored private lazy var player = SpeechPlayer { [weak self] in self?.stop() }
-    @ObservationIgnored private var failedStarts = 0
+    @ObservationIgnored private let player = SpeechPlayer()
+    @ObservationIgnored private var restarts = RestartGuard()
+    @ObservationIgnored private var restart: Task<Void, Never>?
+    @ObservationIgnored private var speaker: AudioDeviceID?
     /// Voices that kept stopping this session; the pick falls back past them.
     @ObservationIgnored private var broken: Set<String> = []
-    /// A sample of a voice that is not the pick: the pick comes back when the sample has played.
-    @ObservationIgnored private var auditioning = false
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.cappuccino", category: "voice")
 
     init(preferences: Preferences, library: ModelLibrary) {
@@ -39,7 +54,6 @@ final class Voice {
         self.library = library
     }
 
-    var isSpeaking: Bool { queue.isSpeaking }
     var meter: LevelMeter { player.meter }
     var queued: Int { queue.queued }
 
@@ -64,7 +78,7 @@ final class Voice {
             library.isReady($0) && !broken.contains($0.id)
         }
         self.pick = pick
-        notice = Self.notice(for: pick, catalog: catalog, broken: broken, installed: library.shelf.installed)
+        pickNotice = Self.notice(for: pick, catalog: catalog, broken: broken, installed: library.shelf.installed)
         guard let id = pick.speaking, let entry = catalog.entry(id) else {
             switchTo(nil)
             phase = .failed(notice ?? "No voice is downloaded. Open Settings › Models.")
@@ -74,13 +88,15 @@ final class Voice {
         switchTo(entry)
     }
 
+    /// The voice that speaks plays its sample in its queue, after what agents asked it to say. Another
+    /// voice plays it on its own engine, so the voice that speaks keeps its place.
     func playSample(of entry: CatalogEntry) {
-        stop()
-        if entry != speaking {
-            auditioning = true
-            switchTo(entry)
+        guard entry != speaking else { return say(Self.sample) }
+        audition?.end()
+        audition = Audition(of: entry, steps: preferences.voiceSteps, on: speaker) { [weak self] in
+            guard let self, audition?.entry == entry else { return }
+            audition = nil
         }
-        say(Self.sample)
     }
 
     func say(_ text: String) {
@@ -95,6 +111,7 @@ final class Voice {
     func useSpeaker(_ speaker: AudioDevice?) {
         guard let speaker else { return }
         logger.info("speaker: \(speaker.name, privacy: .public) (\(speaker.uid, privacy: .public))")
+        self.speaker = speaker.id
         stop()
         player.route(to: speaker.id)
     }
@@ -103,13 +120,18 @@ final class Voice {
         player.setHeld(held)
     }
 
+    func playClick() {
+        player.playClick()
+    }
+
     private func switchTo(_ entry: CatalogEntry?) {
-        if entry?.id == preferences.voiceModel || entry == nil { auditioning = false }
         apply(queue.helperLost())
+        restart?.cancel()
+        restart = nil
         engine?.shutDown()
         engine = nil
         speaking = entry
-        failedStarts = 0
+        restarts = RestartGuard()
         guard let entry else { return }
         logger.info("voice: \(entry.id, privacy: .public)")
         start(entry)
@@ -147,52 +169,44 @@ final class Voice {
         switch event {
         case .ready:
             logger.info("voice ready")
-            failedStarts = 0
+            restarts.ready(at: .now)
             phase = .ready
+            player.warm()
             apply(queue.helperBecameReady())
         case .audio(let line, let samples):
             guard queue.received(chunkFor: line) else { return }
+            if lineFailure != nil { lineFailure = nil }
             logger.info("line \(line): \(samples.count) samples scheduled")
-            do {
-                try player.play(samples) { [weak self] in
-                    Task { @MainActor in self?.played(chunkFor: line) }
-                }
-            } catch {
-                logger.error("no sound output: \(error.localizedDescription)")
-                stop()
+            player.play(samples) { [weak self] in
+                Task { @MainActor in self?.played(chunkFor: line) }
             }
         case .finished(let line):
-            queue.finished(line)
-            endAudition()
+            apply(queue.finished(line))
+        case .failed(let line, let reason):
+            lineFailure = "\(speaking?.name ?? "The voice") could not say a line: \(reason)"
+            apply(queue.finished(line))
         }
     }
 
     private func played(chunkFor line: Int) {
         queue.played(chunkFor: line)
-        endAudition()
-    }
-
-    private func endAudition() {
-        guard auditioning, !queue.isSpeaking else { return }
-        auditioning = false
-        refresh()
     }
 
     private func engineExited(_ entry: CatalogEntry, _ reason: String) {
         apply(queue.helperLost())
-        if phase != .ready { failedStarts += 1 }
-        logger.error("\(entry.id, privacy: .public) exited (\(reason, privacy: .public)); failed starts in a row: \(self.failedStarts)")
-        guard failedStarts < Self.restartsBeforeGivingUp else {
+        engine = nil
+        let again = restarts.stopped(at: .now)
+        logger.error("\(entry.id, privacy: .public) exited (\(reason, privacy: .public)); starting again: \(again)")
+        guard again else {
             broken.insert(entry.id)
-            engine = nil
             refresh()
             if speaking == entry { phase = .failed(reason) }
             return
         }
         phase = .loading
-        Task {
+        restart = Task {
             try? await Task.sleep(for: .seconds(2))
-            guard speaking == entry else { return }
+            guard !Task.isCancelled, speaking == entry, engine == nil else { return }
             start(entry)
         }
     }

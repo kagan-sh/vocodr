@@ -11,12 +11,12 @@ struct ModelsSettings: View {
         Form {
             Section("Hearing") {
                 ForEach(library.catalog.entries(of: .hearing)) { entry in
-                    ModelRow(entry: entry, state: library.state(of: entry, inUse: inUse), library: library, use: dictation.use)
+                    ModelRow(entry: entry, inUse: inUse, library: library, use: dictation.use)
                 }
             }
             Section("Voices") {
                 ForEach(library.catalog.entries(of: .voice)) { entry in
-                    ModelRow(entry: entry, state: library.state(of: entry, inUse: inUse), library: library, use: voice.use) {
+                    ModelRow(entry: entry, inUse: inUse, library: library, use: voice.use) {
                         voice.playSample(of: entry)
                     }
                 }
@@ -30,13 +30,17 @@ struct ModelsSettings: View {
 
 private struct ModelRow: View {
     let entry: CatalogEntry
-    let state: ModelShelf.State
+    let inUse: Set<String>
     let library: ModelLibrary
     let use: (String) -> Void
     var playSample: (() -> Void)?
     @State private var confirmsDelete = false
     @State private var confirmsHelper = false
     @State private var justDownloaded = false
+
+    private var state: ModelShelf.State {
+        library.state(of: entry, inUse: inUse)
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -68,7 +72,7 @@ private struct ModelRow: View {
         }
         .accessibilityElement(children: .contain)
         .confirmationDialog("Delete \(entry.name)?", isPresented: $confirmsDelete) {
-            Button("Delete", role: .destructive) { try? library.delete(entry.id) }
+            Button("Delete", role: .destructive) { try? library.delete(entry.id, inUse: inUse) }
         } message: {
             Text("This frees \(Bytes.text(entry.size)). You can download it again.")
         }

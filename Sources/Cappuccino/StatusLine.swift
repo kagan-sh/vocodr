@@ -18,7 +18,7 @@ struct StatusLine: Equatable {
     init(dictation: Status, voice: Voice.Phase, notice: String?, isSpeaking: Bool) {
         switch (dictation, voice) {
         case (.failed(let message), _): (text, tint) = (message, .failed)
-        case (.recording, _), (.transcribing, _): (text, tint) = (dictation.text, .listening)
+        case (.starting, _), (.recording, _), (.transcribing, _): (text, tint) = (dictation.text, .listening)
         case (.notice(let message), _): (text, tint) = (message, .waiting)
         case (_, .failed(let reason)): (text, tint) = ("Voice: \(reason)", .failed)
         case (.loading, _): (text, tint) = (dictation.text, .waiting)

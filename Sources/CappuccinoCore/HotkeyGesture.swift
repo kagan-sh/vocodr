@@ -4,12 +4,14 @@ public enum HotkeyAction: Equatable, Sendable {
 }
 
 /// Hold to talk, tap to toggle: a release before `holdThreshold` keeps recording until the next press.
+/// Times are when the key events happened, not when they were handled, so a busy app can't turn a
+/// tap into a hold.
 public struct HotkeyGesture: Sendable {
     public static let holdThreshold: Duration = .milliseconds(300)
 
     private enum Phase {
         case idle
-        case holding(since: ContinuousClock.Instant)
+        case holding(since: Duration)
         case latched
     }
 
@@ -17,10 +19,10 @@ public struct HotkeyGesture: Sendable {
 
     public init() {}
 
-    public mutating func press(at now: ContinuousClock.Instant) -> HotkeyAction? {
+    public mutating func press(at time: Duration) -> HotkeyAction? {
         switch phase {
         case .idle:
-            phase = .holding(since: now)
+            phase = .holding(since: time)
             return .start
         case .holding:
             return nil
@@ -30,9 +32,9 @@ public struct HotkeyGesture: Sendable {
         }
     }
 
-    public mutating func release(at now: ContinuousClock.Instant) -> HotkeyAction? {
+    public mutating func release(at time: Duration) -> HotkeyAction? {
         guard case .holding(let since) = phase else { return nil }
-        if now - since >= Self.holdThreshold {
+        if time - since >= Self.holdThreshold {
             phase = .idle
             return .stop
         }

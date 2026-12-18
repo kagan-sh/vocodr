@@ -7,15 +7,16 @@ enum HotkeyEdge {
 }
 
 /// A Carbon hot key: press and release events, no permission needed. Each instance owns one `id`
-/// and leaves the events of other ids to their own handlers.
+/// and leaves the events of other ids to their own handlers. Each edge comes with the time the key
+/// event happened, since startup (the clock of `GetCurrentEventTime`).
 @MainActor
 final class Hotkey {
     private let id: EventHotKeyID
-    private let onEdge: (HotkeyEdge) -> Void
+    private let onEdge: (HotkeyEdge, Duration) -> Void
     private var handler: EventHandlerRef?
     private var hotKey: EventHotKeyRef?
 
-    init(id: UInt32, onEdge: @escaping (HotkeyEdge) -> Void) {
+    init(id: UInt32, onEdge: @escaping (HotkeyEdge, Duration) -> Void) {
         self.id = EventHotKeyID(signature: OSType(0x4350_5043), id: id)
         self.onEdge = onEdge
     }
@@ -53,12 +54,13 @@ final class Hotkey {
                     nil, MemoryLayout<EventHotKeyID>.size, nil, &pressed
                 )
                 let edge: HotkeyEdge = GetEventKind(event) == UInt32(kEventHotKeyPressed) ? .press : .release
+                let time = Duration.seconds(GetEventTime(event))
                 return MainActor.assumeIsolated {
                     let hotkey = Unmanaged<Hotkey>.fromOpaque(context).takeUnretainedValue()
                     guard pressed.signature == hotkey.id.signature, pressed.id == hotkey.id.id else {
                         return OSStatus(eventNotHandledErr)
                     }
-                    hotkey.onEdge(edge)
+                    hotkey.onEdge(edge, time)
                     return noErr
                 }
             },
@@ -72,5 +74,12 @@ private extension ShortcutModifiers {
         [(Self.control, controlKey), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey)]
             .filter { contains($0.0) }
             .reduce(0) { $0 | UInt32($1.1) }
+    }
+}
+
+extension Duration {
+    /// Now, on the clock of the hot key's event times.
+    static var eventNow: Duration {
+        .seconds(GetCurrentEventTime())
     }
 }

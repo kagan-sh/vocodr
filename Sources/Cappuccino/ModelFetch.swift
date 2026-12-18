@@ -11,12 +11,20 @@ enum ModelFetchError: LocalizedError {
         case .http(let status, let path): "The download of \(path) failed (HTTP \(status))."
         }
     }
+
+    /// A busy or failing server may answer the next try.
+    var isPassing: Bool {
+        guard case .http(let status, _) = self else { return false }
+        return status == 429 || status >= 500
+    }
 }
 
-/// Downloads one pinned file in ranged pieces into `<file>.partial`, so a cancel, a quit or a lost
-/// connection resumes where it stopped. The file takes its real name only after its sha256 matches.
+/// Downloads one pinned file into `<file>.partial`, writing it as it arrives, so a cancel, a quit or a
+/// lost connection resumes where it stopped. A dropped connection is tried again a few times before
+/// the download fails. The file takes its real name only after its sha256 matches.
 enum ModelFetch {
-    private static let piece: Int64 = 64 << 20
+    private static let attempts = 4
+    private static let reportEvery: Duration = .milliseconds(100)
 
     static func fetch(
         _ file: PinnedFile, from url: URL, to destination: URL, received: @Sendable (Int64) async -> Void
@@ -29,29 +37,43 @@ enum ModelFetch {
         }
         let handle = try FileHandle(forWritingTo: partial)
         defer { try? handle.close() }
-        var offset = try handle.seekToEnd()
-        if Int64(offset) > file.size {
+        var offset = Int64(try handle.seekToEnd())
+        if offset > file.size {
             try handle.truncate(atOffset: 0)
             offset = 0
         }
-        await received(Int64(offset))
-        while Int64(offset) < file.size {
+        await received(offset)
+        var failures = 0
+        while offset < file.size {
             try Task.checkCancellation()
-            var request = URLRequest(url: url)
-            let last = min(Int64(offset) + piece, file.size) - 1
-            request.setValue("bytes=\(offset)-\(last)", forHTTPHeaderField: "Range")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            switch status {
-            case 206: break
-            case 200:
-                try handle.truncate(atOffset: 0)
-                offset = 0
-            default: throw ModelFetchError.http(status, file.path)
+            let before = offset
+            do {
+                var request = URLRequest(url: url)
+                request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range")
+                var reported = ContinuousClock.now
+                for try await event in Receiver.events(for: request, path: file.path) {
+                    switch event {
+                    case .fromStart:
+                        try handle.truncate(atOffset: 0)
+                        offset = 0
+                    case .body(let data):
+                        try handle.write(contentsOf: data)
+                        offset += Int64(data.count)
+                    }
+                    if ContinuousClock.now - reported >= reportEvery {
+                        reported = .now
+                        await received(offset)
+                    }
+                }
+                await received(offset)
+                if offset < file.size { throw URLError(.networkConnectionLost) }
+            } catch {
+                try Task.checkCancellation()
+                if let error = error as? ModelFetchError, !error.isPassing { throw error }
+                failures = offset > before ? 1 : failures + 1
+                guard failures < attempts else { throw error }
+                try await Task.sleep(for: .seconds(1 << failures))
             }
-            try handle.write(contentsOf: data)
-            offset += UInt64(data.count)
-            await received(Int64(offset))
         }
         try handle.close()
         guard FileHash.matches(partial, file) else {
@@ -60,5 +82,55 @@ enum ModelFetch {
         }
         try? files.removeItem(at: destination)
         try files.moveItem(at: partial, to: destination)
+    }
+}
+
+/// One ranged request's body, as it arrives.
+private final class Receiver: NSObject, URLSessionDataDelegate, Sendable {
+    enum Event: Sendable {
+        /// The server sent the whole file, not the range: start the file again.
+        case fromStart
+        case body(Data)
+    }
+
+    private let continuation: AsyncThrowingStream<Event, any Error>.Continuation
+    private let path: String
+
+    private init(_ continuation: AsyncThrowingStream<Event, any Error>.Continuation, path: String) {
+        self.continuation = continuation
+        self.path = path
+    }
+
+    static func events(for request: URLRequest, path: String) -> AsyncThrowingStream<Event, any Error> {
+        let (events, continuation) = AsyncThrowingStream.makeStream(of: Event.self)
+        let task = URLSession.shared.dataTask(with: request)
+        task.delegate = Receiver(continuation, path: path)
+        continuation.onTermination = { _ in task.cancel() }
+        task.resume()
+        return events
+    }
+
+    func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+    ) {
+        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        case 206:
+            completionHandler(.allow)
+        case 200:
+            continuation.yield(.fromStart)
+            completionHandler(.allow)
+        case let status:
+            continuation.finish(throwing: ModelFetchError.http(status, path))
+            completionHandler(.cancel)
+        }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        continuation.yield(.body(data))
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        continuation.finish(throwing: error)
     }
 }

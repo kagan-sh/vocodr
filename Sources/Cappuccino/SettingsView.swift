@@ -38,6 +38,7 @@ struct SettingsView: View {
     let voice: Voice
     let preferences: Preferences
     let devices: AudioDevices
+    let microphone: Microphone
     let loginItem: LoginItem
     let library: ModelLibrary
     @State private var page: SettingsPage? = .general
@@ -63,7 +64,7 @@ struct SettingsView: View {
     private var detail: some View {
         switch page ?? .general {
         case .general: GeneralSettings(dictation: dictation, preferences: preferences, loginItem: loginItem)
-        case .sound: SoundSettings(preferences: preferences, devices: devices)
+        case .sound: SoundSettings(preferences: preferences, devices: devices, level: MicLevel(microphone: microphone))
         case .voice: VoiceSettings(voice: voice, preferences: preferences)
         case .models: ModelsSettings(library: library, dictation: dictation, voice: voice)
         case .about: AboutSettings(catalog: library.catalog)
@@ -148,7 +149,7 @@ private struct GeneralSettings: View {
 private struct SoundSettings: View {
     @Bindable var preferences: Preferences
     @Bindable var devices: AudioDevices
-    @State private var level = MicLevel()
+    @State var level: MicLevel
     @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
@@ -156,25 +157,29 @@ private struct SoundSettings: View {
             Section {
                 DevicePicker(title: "Microphone", route: devices.microphones, selection: $devices.microphoneSelection)
                 LabeledContent("Level") { meter }
+            } footer: {
+                if let standIn {
+                    Text(standIn)
+                        .foregroundStyle(.secondary)
+                }
             }
             Section {
                 DevicePicker(title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection)
                 Toggle("Play a click when listening starts", isOn: $preferences.playsListenClick)
             }
         }
-        .onChange(of: appearsActive, initial: true) { updateMeter() }
-        .onChange(of: devices.microphones.current) { updateMeter() }
+        .onChange(of: appearsActive, initial: true) { appearsActive ? level.start() : level.stop() }
         .onDisappear { level.stop() }
     }
 
-    /// The meter holds the microphone, so it runs only while this window is in front:
-    /// a hidden or minimized window does not disappear, but it stops being active.
-    private func updateMeter() {
-        if appearsActive {
-            level.start(on: devices.microphones.current?.id)
-        } else {
-            level.stop()
-        }
+    /// Why the microphone in use is not the system default.
+    private var standIn: String? {
+        let route = devices.microphones
+        guard route.selection == nil, let used = route.defaultChoice, let systemDefault = route.systemDefault,
+            used != systemDefault
+        else { return nil }
+        return "\(systemDefault.name) would switch to call quality while you talk, so Cappuccino listens with "
+            + "\(used.name). Pick \(systemDefault.name) above to use it anyway."
     }
 
     @ViewBuilder
@@ -187,9 +192,6 @@ private struct SoundSettings: View {
                 .accessibilityValue("\(Int(level.level * 100)) percent")
         case .notAllowed:
             Text("Allow the microphone to see the level")
-                .foregroundStyle(.secondary)
-        case .failed:
-            Text("This microphone did not start")
                 .foregroundStyle(.secondary)
         }
     }

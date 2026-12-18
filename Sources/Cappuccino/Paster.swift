@@ -13,27 +13,43 @@ enum PasteRefusal: Error {
     }
 }
 
+/// Pastes text into the front app with Cmd-V and puts the person's clipboard back a moment later.
 @MainActor
-enum Paster {
-    static func checkReady() throws(PasteRefusal) {
+final class Paster {
+    private static let restoreDelay: Duration = .milliseconds(250)
+
+    private var prompted = false
+    /// The person's clipboard while ours is on it, until it is put back.
+    private var restore: (saved: [NSPasteboardItem], task: Task<Void, Never>)?
+
+    /// Asks for Accessibility once; after that only checks, so a missing grant does not pop the
+    /// system dialog on every press.
+    func checkReady() throws(PasteRefusal) {
         if IsSecureEventInputEnabled() { throw .secureInput }
-        let prompt = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        if !AXIsProcessTrustedWithOptions(prompt) { throw .noAccessibility }
+        let options = ["AXTrustedCheckOptionPrompt": !prompted] as CFDictionary
+        prompted = true
+        if !AXIsProcessTrustedWithOptions(options) { throw .noAccessibility }
     }
 
-    static func paste(_ text: String) async throws(PasteRefusal) {
+    /// Returns as soon as Cmd-V is sent; the clipboard is restored after.
+    func paste(_ text: String) async throws(PasteRefusal) {
         try checkReady()
         let board = NSPasteboard.general
-        let saved = board.pasteboardItems?.map(copy) ?? []
+        let saved = restore?.saved ?? board.pasteboardItems?.map(Self.copy) ?? []
+        restore?.task.cancel()
         board.clearContents()
         board.setString(text, forType: .string)
         let ours = board.changeCount
         try? await Task.sleep(for: .milliseconds(60))
-        postCommandV()
-        try? await Task.sleep(for: .milliseconds(250))
-        guard board.changeCount == ours else { return }
-        board.clearContents()
-        board.writeObjects(saved)
+        Self.postCommandV()
+        restore = (saved, Task { [weak self] in
+            try? await Task.sleep(for: Self.restoreDelay)
+            guard !Task.isCancelled else { return }
+            self?.restore = nil
+            guard board.changeCount == ours else { return }
+            board.clearContents()
+            board.writeObjects(saved)
+        })
     }
 
     private static func copy(_ item: NSPasteboardItem) -> NSPasteboardItem {

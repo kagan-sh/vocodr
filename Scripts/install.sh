@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build Cappuccino.app, sign it with a stable Apple identity, install it to
-# ~/Applications/Cappuccino.app and start it. A stable identity and a fixed path
+# /Applications/Cappuccino.app (the only copy) and start it. A stable identity and a fixed path
 # keep the Microphone and Accessibility grants across rebuilds. The app downloads
 # its models itself (Settings > Models), pinned and checked against catalog.json.
 #   CAPPUCCINO_SIGN_ID=<identity or SHA-1>  pick the identity (default: the
@@ -34,10 +34,12 @@ codesign --verify --strict "$APP"
 
 pkill -x Cappuccino || true
 while pgrep -x Cappuccino >/dev/null; do sleep 0.2; done
-DEST="$HOME/Applications/Cappuccino.app"
-mkdir -p "$HOME/Applications"
-rm -rf "$DEST"
+DEST="/Applications/Cappuccino.app"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+rm -rf "$DEST" "$HOME/Applications/Cappuccino.app"
 ditto "$APP" "$DEST"
+"$LSREGISTER" -u "$PWD/$APP" 2>/dev/null || true
+rm -rf "$APP"
 mkdir -p "$HOME/.local/bin"
 ln -sf "$DEST/Contents/Helpers/cappuccino" "$HOME/.local/bin/cappuccino"
 /System/Library/CoreServices/pbs -update

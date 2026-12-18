@@ -38,15 +38,21 @@ public enum SocketServer {
                 if errno == EINTR || errno == ECONNABORTED { continue }
                 return
             }
-            UnixSocket.setTimeout(client)
-            let request = try? JSONDecoder().decode(Request.self, from: UnixSocket.readLine(from: client))
-            Task {
-                let response = if let request { await handler(request) } else { Response.refused("bad request") }
-                if let data = try? JSONEncoder().encode(response) {
-                    try? UnixSocket.write(data + [UInt8(ascii: "\n")], to: client)
-                }
-                close(client)
+            // Its own thread: a client that never sends must not hold up the others, and a blocking
+            // read must not take one of Swift's few shared threads.
+            Thread { serve(client, handler: handler) }.start()
+        }
+    }
+
+    private static func serve(_ client: Int32, handler: @escaping @Sendable (Request) async -> Response) {
+        UnixSocket.setTimeout(client)
+        let request = try? JSONDecoder().decode(Request.self, from: UnixSocket.readLine(from: client))
+        Task {
+            let response = if let request { await handler(request) } else { Response.refused("bad request") }
+            if let data = try? JSONEncoder().encode(response) {
+                try? UnixSocket.write(data + [UInt8(ascii: "\n")], to: client)
             }
+            close(client)
         }
     }
 }

@@ -9,14 +9,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let preferences = Preferences()
     lazy var library = ModelLibrary(catalog: Self.catalog, preferences: preferences)
     lazy var voice = Voice(preferences: preferences, library: library)
-    lazy var devices = AudioDevices { [weak self] in self?.voice.useSpeaker($0) }
-    lazy var dictation = Dictation(voice: voice, preferences: preferences, devices: devices, library: library)
+    let microphone = Microphone()
+    lazy var devices = AudioDevices(
+        onSpeakerChange: { [weak self] in self?.voice.useSpeaker($0) },
+        onMicrophoneChange: { [weak self] in self?.microphone.use($0?.id) }
+    )
+    lazy var dictation = Dictation(
+        voice: voice, preferences: preferences, devices: devices, library: library, microphone: microphone,
+        delivery: Rehearsal.takes == nil ? .paste : .log
+    )
     lazy var commands = AgentCommands(voice: voice, dictation: dictation)
     let loginItem = LoginItem()
     lazy var pill = PillPresenter(dictation: dictation, voice: voice)
-    lazy var pulse = MenuBarPulse { [unowned self] in
-        dictation.status == .recording || voice.isSpeaking
-    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         signal(SIGPIPE, SIG_IGN)
@@ -30,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             voice.refresh()
         }
         Task { await library.prepare() }
+        if let takes = Rehearsal.takes { Task { await Rehearsal.run(takes, with: dictation) } }
     }
 
     /// The catalog ships inside the app; without it the app can't know any model, so it stops.
@@ -62,12 +67,12 @@ struct CappuccinoApp: App {
                 preferences: delegate.preferences, library: delegate.library, devices: delegate.devices
             )
         } label: {
-            MenuBarLabel(pulse: delegate.pulse, isListening: delegate.dictation.status == .recording)
+            MenuBarLabel(isListening: delegate.dictation.status.isListening, isSpeaking: delegate.voice.isSpeaking)
         }
         Window("Cappuccino Settings", id: SettingsView.windowID) {
             SettingsView(
                 dictation: delegate.dictation, voice: delegate.voice, preferences: delegate.preferences,
-                devices: delegate.devices, loginItem: delegate.loginItem, library: delegate.library
+                devices: delegate.devices, microphone: delegate.microphone, loginItem: delegate.loginItem, library: delegate.library
             )
         }
         .windowResizability(.contentSize)

@@ -4,7 +4,7 @@ import Testing
 struct PillTests {
     @Test(arguments: [
         (Status.loading, Pill.idle), (.ready, .idle), (.failed("No model."), .idle),
-        (.recording, .listening), (.transcribing, .working), (.notice("Heard nothing."), .message("Heard nothing.")),
+        (.starting, .listening), (.recording, .listening), (.transcribing, .working), (.notice("Heard nothing."), .message("Heard nothing.")),
     ])
     func followsDictationWhileSilent(_ status: Status, _ pill: Pill) {
         #expect(Pill(status: status, isSpeaking: false) == pill)

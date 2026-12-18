@@ -1,6 +1,7 @@
 /// The lines waiting to be spoken. Text is split into sentences; each sentence is one line the
-/// helper makes on its own, so the first one plays while the rest are still being made.
-/// Line ids only grow, so audio that arrives for a stopped line is dropped.
+/// helper makes on its own, so the first one plays while the rest are still being made. A line is
+/// turned into spoken words and sent when the one before it is made, so a long text costs nothing
+/// up front. Line ids only grow, so audio that arrives for a stopped line is dropped.
 public struct SpeechQueue: Sendable {
     public enum Effect: Equatable, Sendable {
         case make(line: Int, text: String)
@@ -30,7 +31,7 @@ public struct SpeechQueue: Sendable {
     public mutating func enqueue(_ text: String) -> [Effect] {
         for sentence in Sentences.split(text) {
             lastID += 1
-            lines.append(Line(id: lastID, text: SpokenText.from(sentence)))
+            lines.append(Line(id: lastID, text: sentence))
         }
         return sendWaiting()
     }
@@ -59,10 +60,11 @@ public struct SpeechQueue: Sendable {
         dropSpoken()
     }
 
-    public mutating func finished(_ id: Int) {
-        guard let index = lines.firstIndex(where: { $0.id == id }) else { return }
+    public mutating func finished(_ id: Int) -> [Effect] {
+        guard let index = lines.firstIndex(where: { $0.id == id }) else { return [] }
         lines[index].made = true
         dropSpoken()
+        return sendWaiting()
     }
 
     public mutating func stop() -> [Effect] {
@@ -76,14 +78,13 @@ public struct SpeechQueue: Sendable {
         return cancelHelper && sent ? [.cancel(through: lastID), .flushPlayer] : [.flushPlayer]
     }
 
+    /// Sends the next line once the helper has made the one before.
     private mutating func sendWaiting() -> [Effect] {
-        guard helperReady else { return [] }
-        var effects: [Effect] = []
-        for index in lines.indices where !lines[index].sent {
-            lines[index].sent = true
-            effects.append(.make(line: lines[index].id, text: lines[index].text))
-        }
-        return effects
+        guard helperReady, !lines.contains(where: { $0.sent && !$0.made }),
+            let index = lines.firstIndex(where: { !$0.sent })
+        else { return [] }
+        lines[index].sent = true
+        return [.make(line: lines[index].id, text: SpokenText.from(lines[index].text))]
     }
 
     private mutating func dropSpoken() {
