@@ -7,4 +7,4 @@ rule:
   any:
     - kind: comment
     - kind: multiline_comment
-  regex: '^/[/*][/*!]?\s*(This (function|method|type|struct|class|enum|view|property)|Note that|Here we|We now|Now we|Basically|Simply put)\b'
+  regex: '^/[/*][/*!]?\s*(This (function|method|type|struct|class|enum|view|property)|Note that|Here we|We now|Now we|Basically|Simply put|Previously|Earlier versions?|Before this (version|change)|No longer|Used to|For now|Slices? [0-9])\b'

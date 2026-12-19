@@ -1,0 +1,21 @@
+id: commented-code
+valid:
+  - |
+    // A fact the reader needs: the tap runs on an audio thread.
+    func open() {}
+  - |
+    // swift-format-ignore: NeverForceUnwrap
+    func open() {}
+invalid:
+  - |
+    // let cache = Cache()
+    func open() {}
+  - |
+    // return nil
+    func open() {}
+  - |
+    // player.stop()
+    func open() {}
+  - |
+    // if held {
+    func open() {}

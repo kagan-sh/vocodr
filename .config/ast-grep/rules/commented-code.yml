@@ -1,0 +1,7 @@
+id: commented-code
+language: swift
+severity: error
+message: "commented-out code; delete it, git keeps the history"
+rule:
+  kind: comment
+  regex: '^//\s*((let|var|func|guard|return|import|try|await) |(if|for|while|switch) .*\{\s*$|[A-Za-z_][A-Za-z0-9_.]*\(.*\)\s*$|\}\s*$)'

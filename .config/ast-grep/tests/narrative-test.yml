@@ -16,3 +16,15 @@ invalid:
   - |
     // Basically the same as before.
     func open() {}
+  - |
+    // Previously the list was sorted twice.
+    func open() {}
+  - |
+    /// Earlier versions kept the files in another folder.
+    func open() {}
+  - |
+    // Slices 1 and 2 kept Parakeet in FluidAudio's folder.
+    func open() {}
+  - |
+    // No longer reads the cache.
+    func open() {}
