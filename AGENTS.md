@@ -37,7 +37,7 @@ After a change to any row's left side, try it by hand in the installed app and s
 
 ## Skills to load before you write code
 
-Kept locally in `.claude/skills/`, not in git (credits and licences in its `SOURCES.md`):
+If your agent has these community skills, load the one that fits (they are not in this repository):
 
 | When | Skill |
 |---|---|
@@ -49,8 +49,8 @@ Kept locally in `.claude/skills/`, not in git (credits and licences in its `SOUR
 | The `vocodr` CLI and its socket | `agent-cli` |
 | Package layout, .app bundle, signing | `macos-spm-app-packaging` |
 
-Also installed on this Mac, not vendored: `swiftui-expert-skill` (SwiftUI on macOS, AppKit interop),
-`guide-swift-concurrency`, `swiftui-performance`. A review cites the rule it applies, by skill and rule.
+Also useful: `swiftui-expert-skill` (SwiftUI on macOS, AppKit interop), `guide-swift-concurrency`,
+`swiftui-performance`. A review cites the rule it applies, by skill and rule.
 Templates in skills are references: take what fits, never a whole scaffold.
 
 ## Apple rules this app follows
@@ -59,7 +59,7 @@ Templates in skills are references: take what fits, never a whole scaffold.
 - **Swift 6 language mode, complete strict concurrency.** UI and app state on `@MainActor`. Audio and model work off the main actor. No `DispatchQueue` except to bridge a C or AppKit callback. ([migration guide](https://www.swift.org/migration/documentation/migrationguide/))
 - **Names follow the [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/).**
 - **Menu bar only:** `LSUIElement = YES`, `MenuBarExtra`, a template (monochrome) icon. Short menu, no Dock icon. ([HIG: the menu bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar), [Designing for macOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos))
-- **No Shortcuts support:** no App Intents, App Shortcuts or Spotlight actions (the person decided this, 2026-12-17).
+- **No Shortcuts support:** no App Intents, App Shortcuts or Spotlight actions.
 - **The pill never takes focus.** `NSPanel` with `.nonactivatingPanel`, so the target app stays in front and Cmd-V lands there.
 - **Hotkey:** Carbon `RegisterEventHotKey` (press and release events, no permission). Use an event tap only if that cannot do the job, because a tap needs Accessibility or Input Monitoring.
 - **Paste:** `NSPasteboard` plus a `CGEvent` Cmd-V, which needs Accessibility. Check with [`AXIsProcessTrustedWithOptions`](https://developer.apple.com/documentation/applicationservices/1459186-axisprocesstrustedwithoptions). Refuse while `IsSecureEventInputEnabled()` is true. Restore the old clipboard.

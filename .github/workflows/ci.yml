@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  # One macOS job: private-repo macOS minutes cost ten times Linux ones. The xcode-27 image carries
+  # One macOS job, since macOS minutes cost ten times Linux ones. The xcode-27 image carries
   # Xcode 27.3, the toolchain this repo pins (Swift 6.4, swift-format 6.4.4); macos-26 stops at Xcode 26.6.
   checks:
     runs-on: xcode-27

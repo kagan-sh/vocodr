@@ -120,7 +120,7 @@ sentences (a sentence under three words is joined to the next: alone, Caramel-2 
 and the first one plays while the rest are made. The app restarts the helper if it dies and
 gives up after three failed starts in a row, then falls back to a native voice. Its log: `~/Library/Application Support/Vocodr/helper.log`.
 
-Measured in slice 2 on an M4 Pro, warm Caramel-2: about 170 ms from `vocodr say` to the first audio
+Measured on an M4 Pro, warm Caramel-2: about 170 ms from `vocodr say` to the first audio
 buffer scheduled (output latency comes on top), audio made about 3× faster than real time,
 the helper uses about 2.7 GB (3.4 GB peak). Parakeet heard back: "On it." as nothing
 ("I bet." with silence around it), "Found it. The test used the wrong time zone." as

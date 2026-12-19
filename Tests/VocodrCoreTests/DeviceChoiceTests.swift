@@ -57,8 +57,8 @@ struct DeviceShortNameTests {
         ("HyperX QuadCast S", "HyperX QuadCast S"),
         ("MacBook Pro Microphone", "MacBook Pro"),
         ("MacBook Pro Speakers", "MacBook Pro"),
-        ("Al’s AirPods Pro", "AirPods Pro"),
-        ("Al's AirPods", "AirPods"),
+        ("Sam’s AirPods Pro", "AirPods Pro"),
+        ("Sam's AirPods", "AirPods"),
         ("Microphone", "Microphone"),
         ("Elgato Wave XLR with a very long name", "Elgato Wave XLR with a…"),
     ])
