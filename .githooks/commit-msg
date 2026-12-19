@@ -1,6 +1,7 @@
 #!/bin/sh
 # Conventional Commits: type(scope)!: subject, under 72 characters. No AI attribution lines.
-msg=$(grep -v '^#' "$1")
+set -eu
+msg=$(grep -v '^#' "$1" || true)
 subject=$(printf '%s\n' "$msg" | head -n 1)
 types='feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert'
 if ! printf '%s' "$subject" | grep -Eq "^($types)(\([a-z0-9-]+\))?!?: [^ ].*"; then
@@ -12,7 +13,4 @@ if [ "${#subject}" -gt 72 ]; then
   echo "commit-msg: subject is ${#subject} characters; keep it under 72" >&2
   exit 1
 fi
-if printf '%s\n' "$msg" | grep -Eiq '^(co-authored-by|generated with|assisted-by|created-by|made-with):.*(claude|anthropic|gpt|openai|copilot|cursor|gemini|ai)'; then
-  echo "commit-msg: no AI attribution lines" >&2
-  exit 1
-fi
+printf '%s\n' "$msg" | "$(dirname "$0")/../scripts/attribution-check.sh"
