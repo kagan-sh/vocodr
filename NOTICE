@@ -1,13 +1,33 @@
 Vocodr
+Copyright 2026 The Vocodr Authors
 
-This app includes FluidAudio (https://github.com/FluidInference/FluidAudio),
-licensed under the Apache License, Version 2.0:
-https://www.apache.org/licenses/LICENSE-2.0
+Licensed under the Apache License, Version 2.0 (LICENSE).
 
-scripts/install.sh downloads Caramel-2 (https://huggingface.co/naklecha/caramel-2,
-revision c9d3330b16626cbbf49339387c67386326aed792), licensed under the Apache
-License, Version 2.0, into ~/Library/Application Support/Vocodr/caramel-2,
-with its LICENSE and NOTICE. The voice helper (Helper/voice.py) imports its code.
+The app includes FluidAudio (https://github.com/FluidInference/FluidAudio),
+licensed under the Apache License, Version 2.0.
+
+Models are not in this repository or the app. Settings › Models downloads the
+ones the person picks from pinned Hugging Face commits (Resources/catalog.json):
+- Parakeet TDT 0.6B v2 and v3 by NVIDIA, licensed under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/), as Core ML conversions by
+  FluidInference: https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml,
+  https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v2-coreml.
+  Parakeet Ultra and Parakeet Redux are FluidInference's derivatives of
+  Parakeet TDT 0.6B v3, under the same licence:
+  https://huggingface.co/FluidInference/parakeet-ultra-coreml,
+  https://huggingface.co/FluidInference/parakeet-redux-coreml.
+- Silero VAD by Silero, MIT, as a Core ML conversion by FluidInference:
+  https://huggingface.co/FluidInference/silero-vad-coreml.
+- Kokoro 82M by hexgrad, Apache-2.0, as a Core ML conversion by FluidInference:
+  https://huggingface.co/FluidInference/kokoro-82m-coreml.
+- Caramel-2, Apache-2.0: https://huggingface.co/naklecha/caramel-2, downloaded with
+  its LICENSE and NOTICE. The voice helper (Helper/voice.py) imports its code.
+- Qwen3-TTS 1.7B CustomVoice by the Qwen team, Apache-2.0, as an MLX conversion by
+  mlx-community: https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-6bit.
+
+The voice helper's Python packages are installed by uv from Helper/uv.lock, each
+under its own licence. The direct ones: MLX and mlx-audio (MIT), tokenizers
+(Apache-2.0), NumPy, SciPy and soundfile (BSD-3-Clause), pyloudnorm (MIT).
 
 Design references, no code copied:
 - Handy (https://github.com/cjpais/Handy), MIT: hold-or-toggle hotkey with a

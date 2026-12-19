@@ -6,8 +6,9 @@
 <p align="center">The voice driver for your agents.</p>
 
 <p align="center">
-  <img src="https://img.shields.io/github/v/release/kagan-sh/vocodr-releases?style=flat-square&labelColor=111829&color=e2733f&label=release" alt="Latest release" />
-  <img src="https://img.shields.io/github/downloads/kagan-sh/vocodr-releases/total?style=flat-square&labelColor=111829&color=e2733f" alt="Downloads" />
+  <img src="https://img.shields.io/github/v/release/kagan-sh/vocodr?style=flat-square&labelColor=111829&color=e2733f&label=release" alt="Latest release" />
+  <img src="https://img.shields.io/github/downloads/kagan-sh/vocodr/total?style=flat-square&labelColor=111829&color=e2733f" alt="Downloads" />
+  <img src="https://img.shields.io/github/license/kagan-sh/vocodr?style=flat-square&labelColor=111829&color=e2733f" alt="Apache 2.0" />
   <img src="https://img.shields.io/badge/macOS-26%2B%20%C2%B7%20Apple%20Silicon-efe9de?style=flat-square&labelColor=111829" alt="macOS 26 or later on Apple Silicon" />
 </p>
 
@@ -42,7 +43,7 @@ brew install --cask kagan-sh/tap/vocodr
 Homebrew 7 loads a cask from a tap outside `homebrew/cask` only after you trust that tap. The cask
 installs `Vocodr.app` in `/Applications` and adds `vocodr` to your `PATH`.
 
-From the [releases page](https://github.com/kagan-sh/vocodr-releases/releases):
+From the [releases page](https://github.com/kagan-sh/vocodr/releases):
 
 1. Download the signed `.dmg`.
 2. Move `Vocodr.app` to `/Applications`. Keep it there: macOS ties the permissions to that path.
@@ -123,3 +124,7 @@ and [docs/guide.md](docs/guide.md) how each part behaves.
 Vocodr has no account and sends no telemetry. What you say is heard and turned into text on your
 Mac, and replies are spoken on your Mac. The network is used only to download the models you pick,
 from pinned Hugging Face commits. Models and logs live in `~/Library/Application Support/Vocodr`.
+
+## Licence
+
+[Apache 2.0](LICENSE). Third-party credits, including the models, are in [NOTICE](NOTICE).
