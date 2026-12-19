@@ -98,11 +98,13 @@ struct PasteStep: View {
     let setup: SetupPresenter
 
     var body: some View {
+        let pane = SetupState.pastePaneName(
+            macOSMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
         VStack(alignment: .leading, spacing: 12) {
             StepHeader(
                 step: .paste, title: "Let Vocodr paste for you",
                 lead: "To paste your words into the app you are using, Vocodr presses ⌘V for you. "
-                    + "macOS calls this Accessibility under Privacy & Security — Vocodr only uses it to paste.")
+                    + "macOS calls this \(pane) under Privacy & Security — Vocodr only uses it to paste.")
             SetupCard {
                 HStack(spacing: 14) {
                     Image(systemName: "hand.raised")
