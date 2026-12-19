@@ -85,9 +85,10 @@ case "${1:-}" in
   --test)
     dir=$(mktemp -d)
     trap 'rm -rf -- "${dir:?}"' EXIT
-    git -C "$dir" init -q
-    git -C "$dir" -c user.name=test -c user.email=test commit -q --allow-empty -m test
     (
+      unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+      git -C "$dir" init -q
+      git -C "$dir" -c user.name=test -c user.email=test commit -q --allow-empty -m test
       cd "$dir"
       git tag v1.2.3
       git tag v1.1.0
