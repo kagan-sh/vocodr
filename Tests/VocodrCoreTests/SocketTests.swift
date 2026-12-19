@@ -6,7 +6,22 @@ import Testing
 struct SocketTests {
     private let path = "/tmp/vocodr-test-\(UUID().uuidString.prefix(8)).sock"
 
-    @Test func requestAndResponseRoundTrip() throws {
+    // SocketClient.send blocks in read(); keep it off Swift's cooperative pool so SocketServer's Task
+    // handler is never starved on narrow-core CI runners.
+    private func send(_ request: Request) async throws -> Response {
+        let path = path
+        return try await withCheckedThrowingContinuation { done in
+            Thread {
+                do {
+                    done.resume(returning: try SocketClient.send(request, to: path))
+                } catch {
+                    done.resume(throwing: error)
+                }
+            }.start()
+        }
+    }
+
+    @Test func requestAndResponseRoundTrip() async throws {
         defer { unlink(path) }
         try SocketServer.listen(at: path) { request in
             switch request {
@@ -15,12 +30,12 @@ struct SocketTests {
             case .status: .status(VoiceStatus(state: .speaking, voice: "caramel-2-male", queued: 2))
             }
         }
-        #expect(try SocketClient.send(.stop, to: path) == .done)
+        #expect(try await send(.stop) == .done)
         #expect(
-            try SocketClient.send(.say(text: "Hi.\nThere", tone: .happy), to: path)
+            try await send(.say(text: "Hi.\nThere", tone: .happy))
                 == .refused("heard Hi.\nThere happy"))
         #expect(
-            try SocketClient.send(.status, to: path)
+            try await send(.status)
                 == .status(VoiceStatus(state: .speaking, voice: "caramel-2-male", queued: 2))
         )
     }
@@ -32,8 +47,8 @@ struct SocketTests {
         #expect(mode == 0o600)
     }
 
-    @Test func noAppMeansNobodyListening() {
-        #expect(throws: SocketError.nobodyListening) { try SocketClient.send(.status, to: path) }
+    @Test func noAppMeansNobodyListening() async {
+        await #expect(throws: SocketError.nobodyListening) { try await send(.status) }
     }
 
     @Test func aSecondServerOnTheSamePathIsRefused() throws {
@@ -42,20 +57,33 @@ struct SocketTests {
         #expect(throws: SocketError.alreadyListening) { try SocketServer.listen(at: path) { _ in .done } }
     }
 
-    @Test func aStaleSocketFileIsReplaced() throws {
+    @Test func aStaleSocketFileIsReplaced() async throws {
         defer { unlink(path) }
         FileManager.default.createFile(atPath: path, contents: nil)
         try SocketServer.listen(at: path) { _ in .done }
-        #expect(try SocketClient.send(.stop, to: path) == .done)
+        #expect(try await send(.stop) == .done)
     }
 
-    @Test func aSilentClientDoesNotHoldUpTheOthers() throws {
+    @Test func aSilentClientDoesNotHoldUpTheOthers() async throws {
         defer { unlink(path) }
         try SocketServer.listen(at: path) { _ in .done }
         let silent = try UnixSocket.connect(to: path)
         defer { close(silent) }
         let started = ContinuousClock.now
-        #expect(try SocketClient.send(.stop, to: path) == .done)
+        #expect(try await send(.stop) == .done)
         #expect(ContinuousClock.now - started < .seconds(1))
+    }
+
+    @Test func concurrentClientsDoNotStarveTheServer() async throws {
+        defer { unlink(path) }
+        try SocketServer.listen(at: path) { _ in .done }
+        try await withThrowingTaskGroup(of: Response.self) { group in
+            for _ in 0..<24 {
+                group.addTask { try await send(.stop) }
+            }
+            for try await response in group {
+                #expect(response == .done)
+            }
+        }
     }
 }
