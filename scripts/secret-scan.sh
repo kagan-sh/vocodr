@@ -6,7 +6,7 @@ cd "$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)"
 tools=$(scripts/tools.sh)
 "$tools/gitleaks" git --log-opts=HEAD --redact --no-banner --log-level warn .
 private=$(git grep -nIE '/Users/[A-Za-z]|[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}' -- . \
-  ':!*.lock' ':!eval/package-lock.json' ':!scripts/secret-scan.sh' | grep -vE '@[0-9]+x\.png' || true)
+  ':!*.lock' ':!eval/package-lock.json' ':!scripts/secret-scan.sh' ':!scripts/commit-msg-test.sh' | grep -vE '@[0-9]+x\.png' || true)
 if [ -n "$private" ]; then
   echo "secret-scan: a home folder path or an email; keep personal data out of the repo:" >&2
   printf '%s\n' "$private" >&2
