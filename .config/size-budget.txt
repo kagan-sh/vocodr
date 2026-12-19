@@ -14,4 +14,4 @@
 # +10: Parakeet Ultra and Redux pick their FluidAudio model version; Redux encodes on the GPU.
 total 6768
 # +9: Dictation runs the send countdown after a paste and drops it when a new take starts.
-file Sources/Vocodr/Dictation.swift 309
+file Sources/Vocodr/Dictation/Dictation.swift 309
