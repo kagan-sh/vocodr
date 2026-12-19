@@ -12,6 +12,7 @@
 # +70: voices share their family's weights as a part (folders, migration of earlier installs, speaker argument).
 # +10: a Kokoro speaker's pinned JSON pack is converted to the .bin FluidAudio reads, so it never fetches one.
 # +10: Parakeet Ultra and Redux pick their FluidAudio model version; Redux encodes on the GPU.
-total 6768
+# +11: Vocodr installs its own uv from a pinned release when the Mac has none.
+total 6779
 # +9: Dictation runs the send countdown after a paste and drops it when a new take starts.
 file Sources/Vocodr/Dictation/Dictation.swift 309

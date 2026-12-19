@@ -8,7 +8,7 @@ enum HelperEnvironmentError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .uvMissing: "The voice helper is installed with uv. Install it with: brew install uv"
+        case .uvMissing: "The voice helper is installed with uv. Install uv in Setup, or with: brew install uv"
         case .notBundled: "The voice helper project is missing from the app. Reinstall Vocodr."
         case .failed(let status): "uv could not install the voice helper (exit \(status)). See \(HelperLog.path)."
         }
@@ -20,9 +20,6 @@ enum HelperEnvironmentError: LocalizedError {
 enum HelperEnvironment {
     private static let marker = ".lock-sha256"
     private static let project = Bundle.main.url(forResource: "Helper", withExtension: nil)
-    private static let uvCandidates = [
-        "/opt/homebrew/bin/uv", "/usr/local/bin/uv", "~/.local/bin/uv", "~/.cargo/bin/uv",
-    ]
 
     static func python(in folder: URL) -> URL {
         folder.appending(path: "bin/python")
@@ -37,32 +34,11 @@ enum HelperEnvironment {
 
     static func install(in folder: URL) async throws {
         guard let project else { throw HelperEnvironmentError.notBundled }
-        guard
-            let uv = uvCandidates.map({ NSString(string: $0).expandingTildeInPath })
-                .first(where: FileManager.default.isExecutableFile)
-        else { throw HelperEnvironmentError.uvMissing }
-        let process = Process()
-        process.executableURL = URL(filePath: uv)
-        process.arguments = ["sync", "--frozen", "--project", project.path(percentEncoded: false)]
-        process.environment = [
-            "HOME": NSHomeDirectory(),
-            "UV_PROJECT_ENVIRONMENT": folder.path(percentEncoded: false),
-        ]
-        process.standardOutput = HelperLog.open()
-        process.standardError = HelperLog.open()
-        let status = try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Int32, any Error>) in
-                process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
-                do {
-                    try process.run()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        } onCancel: {
-            process.terminate()
-        }
-        try Task.checkCancellation()
+        guard let uv = UV.find() else { throw HelperEnvironmentError.uvMissing }
+        let status = try await ChildProcess.run(
+            uv, ["sync", "--frozen", "--project", project.path(percentEncoded: false)],
+            environment: ["HOME": NSHomeDirectory(), "UV_PROJECT_ENVIRONMENT": folder.path(percentEncoded: false)],
+            output: HelperLog.open())
         guard status == 0 else { throw HelperEnvironmentError.failed(status) }
         let lock = try FileHash.sha256(of: project.appending(path: "uv.lock"))
         try lock.write(to: folder.appending(path: marker), atomically: true, encoding: .utf8)

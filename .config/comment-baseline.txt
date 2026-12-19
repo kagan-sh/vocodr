@@ -48,6 +48,7 @@ Sources/Vocodr/Voice/Voice.swift 12
 Sources/VocodrCLI/AppConnection.swift 2
 Sources/VocodrCore/AgentProtocol.swift 3
 Sources/VocodrCore/Catalog.swift 12
+Sources/VocodrCore/ChildProcess.swift 1
 Sources/VocodrCore/DeviceChoice.swift 6
 Sources/VocodrCore/FileHash.swift 1
 Sources/VocodrCore/HelperFrames.swift 6
@@ -66,6 +67,7 @@ Sources/VocodrCore/Shortcut.swift 1
 Sources/VocodrCore/SpeechQueue.swift 9
 Sources/VocodrCore/SpokenText.swift 10
 Sources/VocodrCore/Status.swift 3
+Sources/VocodrCore/UV.swift 7
 Sources/VocodrCore/UnixSocket.swift 4
 Sources/VocodrCore/VoicePick.swift 2
 Sources/VocodrCore/VoiceSkill.swift 1
