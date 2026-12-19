@@ -18,7 +18,7 @@ final class UVInstall {
         refresh()
     }
 
-    /// Picks up a uv that became usable meanwhile, or notices that Vocodr's own copy changed.
+    /// Picks up a uv installed meanwhile, say with Homebrew, or notices that Vocodr's own copy changed.
     func refresh() {
         if case .installing = state { return }
         if UV.find() != nil {

@@ -8,7 +8,7 @@ enum HelperEnvironmentError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .uvMissing: "The voice helper is installed with uv. Install uv in Setup › Models."
+        case .uvMissing: "The voice helper is installed with uv. Install uv in Setup › Models, or with: brew install uv"
         case .notBundled: "The voice helper project is missing from the app. Reinstall Vocodr."
         case .failed(let status): "uv could not install the voice helper (exit \(status)). See \(HelperLog.path)."
         }

@@ -75,7 +75,7 @@ Sources/VocodrCore/Shortcut.swift 1
 Sources/VocodrCore/SpeechQueue.swift 9
 Sources/VocodrCore/SpokenText.swift 10
 Sources/VocodrCore/Status.swift 3
-Sources/VocodrCore/UV.swift 7
+Sources/VocodrCore/UV.swift 5
 Sources/VocodrCore/UnixSocket.swift 4
 Sources/VocodrCore/VoicePick.swift 2
 Sources/VocodrCore/VoiceSkill.swift 1
