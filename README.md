@@ -116,8 +116,9 @@ scripts/install.sh    # build, sign, install to /Applications/Vocodr.app, start 
 ```
 
 `install.sh` signs with a stable identity and always installs to the same path, so the Microphone
-and Accessibility grants survive a rebuild. [AGENTS.md](AGENTS.md) has the rules for every change,
-and [docs/guide.md](docs/guide.md) how each part behaves.
+and Accessibility grants survive a rebuild. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, checks
+and hooks, [AGENTS.md](AGENTS.md) the rules for every change, and [docs/guide.md](docs/guide.md) how
+each part behaves. Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Privacy
 

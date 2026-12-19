@@ -12,13 +12,17 @@ When sources disagree, the code and its tests win, then this file, then `docs/`.
 - `scripts/smoke.sh` builds Vocodr.app (debug, signed ad hoc), starts it with its own bundle id and an
   empty `VOCODR_DATA_DIR` beside any installed Vocodr, and drives `status`, `say`, `stop` and `skill`
   through the real socket.
-- Before you push, run `scripts/check.sh`: the same steps as CI (format, comment rules, size budget,
-  leftovers, typos, duplicates, secrets, build, tests, smoke). It takes about 20 seconds warm.
+- Before you push, run `scripts/check.sh` (the pre-push hook does): the same steps as CI (format,
+  shell lint, commit message samples, comment rules, size budget, leftovers, typos, duplicates,
+  workflow lint, secrets, build, tests, smoke). It takes about 20 seconds warm.
 - `scripts/install.sh` builds a release, signs it with your Apple Development identity, installs it
   to `/Applications/Vocodr.app` and starts it. Check the result with `vocodr status`.
-- Pinned tools come from `scripts/tools.sh` (typos and gitleaks by sha256; ast-grep and jscpd at their
+- Pinned tools come from `scripts/tools.sh` (typos, gitleaks, actionlint and shellcheck by sha256; ast-grep and jscpd at their
   pinned versions through npx when the installed one differs). swift-format is Xcode's, checked
   against `scripts/swift-format-version`.
+
+- A merge to `main` never publishes a release: no workflow publishes on a push or a tag. A release
+  workflow runs only when started by hand (`workflow_dispatch`).
 
 ### What CI cannot run, and how it is covered
 
@@ -88,8 +92,8 @@ Templates in skills are references: take what fits, never a whole scaffold.
 - No comments except where the code would surprise a reader. State the fact, not the story of the change.
 - Doc comments (`///`) only on internal, package or public declarations; a private or fileprivate one
   takes a short `//` or nothing.
-- `scripts/comment-check.sh` (ast-grep rules in `.config/ast-grep/`) refuses a narrative comment, a
-  doc comment on a private declaration and an `ast-grep-ignore` without a reason. The per-file count in
+- `scripts/comment-check.sh` (ast-grep rules in `.config/ast-grep/`) refuses a narrative comment (including
+  the story of earlier versions), commented-out code, a doc comment on a private declaration and an `ast-grep-ignore` without a reason. The per-file count in
   `.config/comment-baseline.txt` only goes down.
 - A `// swift-format-ignore: <Rule>` needs a `//` line above it that says why.
 
@@ -109,8 +113,9 @@ Templates in skills are references: take what fits, never a whole scaffold.
 - Conventional Commits: `type(scope)!: subject` under 72 characters; types feat, fix, perf, refactor,
   docs, test, build, ci, chore, style, revert. CI's `title` job checks a pull request title the same way.
 - Commit messages and pull requests carry the change, not the tooling. Never add a `Co-authored-by`,
-  `Generated with`, `Assisted-by`, `Created-by` or `Made-with` line that names an AI tool. Never put a
+  `Generated with`, `Assisted-by`, `Created-by` or `Made-with` line that names an AI tool
+  (`scripts/attribution-check.sh` refuses one in the hook and in CI). Never put a
   person's name, email or a local path (`/Users/...`) in a file, and never commit agent thread data.
 - Turn the hooks on in a fresh clone: `git config core.hooksPath .githooks`. `pre-commit` runs the
-  format and comment checks on what is staged (about a second); `commit-msg` checks the message.
-  Never bypass them.
+  format and comment checks on what is staged (about a second); `commit-msg` checks the message;
+  `pre-push` runs `scripts/check.sh`. Never bypass them.
