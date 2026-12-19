@@ -37,20 +37,22 @@ After a change to any row's left side, try it by hand in the installed app and s
 
 ## Skills to load before you write code
 
-If your agent has these community skills, load the one that fits (they are not in this repository):
+Community skills, not in this repository; install the one that fits before you start:
 
-| When | Skill |
-|---|---|
-| Any Swift: names, labels, docs | `swift-api-design-guidelines` |
-| SwiftUI views and state; review a view | `swiftui-pro` |
-| Any async, actor, audio thread or C callback; review isolation | `swift-concurrency-pro` |
-| Tests | `swift-testing-pro` |
-| Hotkey, menu bar, pill, paste, permissions | `os-integrations` (read `recipes.md`) |
-| The `vocodr` CLI and its socket | `agent-cli` |
-| Package layout, .app bundle, signing | `macos-spm-app-packaging` |
+| When | Skill | Source |
+|---|---|---|
+| Any Swift: names, labels, docs | `swift-api-design-guidelines` | [Erikote04/Swift-API-Design-Guidelines-Agent-Skill](https://github.com/Erikote04/Swift-API-Design-Guidelines-Agent-Skill) |
+| SwiftUI views and state; review a view | `swiftui-pro` | [twostraws/SwiftUI-Agent-Skill](https://github.com/twostraws/SwiftUI-Agent-Skill) |
+| Any async, actor, audio thread or C callback; review isolation | `swift-concurrency-pro` | [twostraws/Swift-Concurrency-Agent-Skill](https://github.com/twostraws/Swift-Concurrency-Agent-Skill) |
+| Tests | `swift-testing-pro` | [twostraws/Swift-Testing-Agent-Skill](https://github.com/twostraws/Swift-Testing-Agent-Skill) |
+| Hotkey, menu bar, pill, paste, permissions | `os-integrations` (read `recipes.md`) | [daveebbelaar/bama](https://github.com/daveebbelaar/bama), `skills/code/os-integrations` |
+| The `vocodr` CLI and its socket | `agent-cli` | [daveebbelaar/bama](https://github.com/daveebbelaar/bama), `skills/code/agent-cli` |
+| Package layout, .app bundle, signing | `macos-spm-app-packaging` | [dimillian/skills](https://github.com/dimillian/skills) |
 
-Also useful: `swiftui-expert-skill` (SwiftUI on macOS, AppKit interop), `guide-swift-concurrency`,
-`swiftui-performance`. A review cites the rule it applies, by skill and rule.
+Also useful: `swiftui-expert-skill` ([avdlee/swiftui-agent-skill](https://github.com/avdlee/swiftui-agent-skill)),
+`guide-swift-concurrency` ([vabole/apple-skills](https://github.com/vabole/apple-skills)) and
+`swiftui-performance` ([dpearson2699/swift-ios-skills](https://github.com/dpearson2699/swift-ios-skills)).
+A review cites the rule it applies, by skill and rule.
 Templates in skills are references: take what fits, never a whole scaffold.
 
 ## Apple rules this app follows
