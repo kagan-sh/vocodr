@@ -13,7 +13,7 @@
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
-    <key>NSHumanReadableCopyright</key><string>Copyright 2026 Altynbek Orumbayev. Apache License 2.0.</string>
+    <key>NSHumanReadableCopyright</key><string>Copyright 2026 Altynbek Orumbayev (MakerX). Apache License 2.0.</string>
     <key>NSMicrophoneUsageDescription</key><string>Vocodr turns what you say into text and pastes it. Without the microphone it cannot hear you.</string>
     <key>NSServices</key>
     <array>
