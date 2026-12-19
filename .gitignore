@@ -1,9 +1,39 @@
-.briefs/
+# SwiftPM and Xcode
 .build/
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcodeproj/
+*.xcworkspace/
+*.app/
+*.dmg
+
+# macOS
+.DS_Store
+
+# Python voice helper
 Helper/.venv/
+.venv/
 __pycache__/
-research/listen/
-.claude/skills/
+*.pyc
+
+# Node (eval)
+node_modules/
+
+# Signing material and secrets
+*.p12
+*.cer
+*.key
+*.pem
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
+
+# Local notes and agent files, kept out of git
+.briefs/
+.claude/
 research/
 PLAN.md
 design/SPEC.md
