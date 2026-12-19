@@ -217,6 +217,16 @@ struct SpeechQueueTests {
         #expect(!queue.isSpeaking)
     }
 
+    @Test func pausedStallWatchResetsClockForConcurrentExport() {
+        var queue = readyQueue()
+        let start = ContinuousClock.now
+        _ = queue.enqueue("Queued line.", tone: .normal)
+        _ = queue.checkStall(at: start)
+        #expect(queue.checkStall(at: start + .seconds(20), paused: true).isEmpty)
+        #expect(queue.checkStall(at: start + .seconds(21), paused: false).isEmpty)
+        #expect(queue.checkStall(at: start + .seconds(31), paused: false) == [.flushPlayer, .restartHelper])
+    }
+
     @Test func aHelperThatGoesSilentMidLineIsRestarted() {
         var queue = readyQueue()
         let start = ContinuousClock.now

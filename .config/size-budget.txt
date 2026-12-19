@@ -20,6 +20,7 @@
 # +60: in-app CLI symlink install in Setup for DMG users, menu bar voice-cue toggle, and clearer setup copy.
 # +184: sleep/wake microphone lifecycle recovery and Sparkle 2 auto-updater (app, settings, bundle signing, release-version).
 # +74: review fixes — race-free capture teardown/close, wake settle callback, Sparkle gentle reminders, and shared activation policy.
-total 8296
-# +9: Dictation runs the send countdown after a paste and drops it when a new take starts.
-file Sources/Vocodr/Dictation/Dictation.swift 309
+# +555: vocodr export CLI/socket/AudioExport/VoiceExportQueue (.m4a/.wav) and Tab Dub mode (pill, hotkey, dictation, file paste, tests).
+total 8851
+# +45: Dictation toggles Text/Dub mode while listening and exports+pastes dubbed audio files.
+file Sources/Vocodr/Dictation/Dictation.swift 354

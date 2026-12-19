@@ -77,8 +77,8 @@ public struct SpeechQueue: Sendable {
     }
 
     /// Call each second: drops the sent lines after `stallLimit` with nothing played; all if the helper went quiet.
-    public mutating func checkStall(at now: ContinuousClock.Instant) -> [Effect] {
-        guard isSpeaking, helperReady, !held else {
+    public mutating func checkStall(at now: ContinuousClock.Instant, paused: Bool = false) -> [Effect] {
+        guard isSpeaking, helperReady, !held, !paused else {
             progressAt = nil
             return []
         }

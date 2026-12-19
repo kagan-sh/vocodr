@@ -27,6 +27,8 @@ case .request(let request):
     switch AppConnection.send(request) {
     case .done:
         break
+    case .exported(let path):
+        print(path)
     case .status(let status):
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys

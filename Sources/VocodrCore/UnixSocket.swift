@@ -63,7 +63,7 @@ public enum SocketClient {
     public static func send(_ request: Request, to path: String) throws(SocketError) -> Response {
         let fd = try UnixSocket.connect(to: path)
         defer { close(fd) }
-        UnixSocket.setTimeout(fd)
+        UnixSocket.setTimeout(fd, seconds: request.timeoutSeconds)
         guard let data = try? JSONEncoder().encode(request) else { throw .failed("could not encode the request") }
         try UnixSocket.write(data + [UInt8(ascii: "\n")], to: fd)
         guard let response = try? JSONDecoder().decode(Response.self, from: UnixSocket.readLine(from: fd)) else {
@@ -121,8 +121,8 @@ enum UnixSocket {
         }
     }
 
-    static func setTimeout(_ fd: Int32) {
-        var timeout = timeval(tv_sec: 5, tv_usec: 0)
+    static func setTimeout(_ fd: Int32, seconds: Int = 5) {
+        var timeout = timeval(tv_sec: seconds, tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
     }

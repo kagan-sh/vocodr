@@ -12,8 +12,13 @@ enum AppConnection {
             launchApp()
             let deadline = ContinuousClock.now + launchTimeout
             while ContinuousClock.now < deadline {
-                if let response = try? SocketClient.send(request, to: AppPaths.socket) { return response }
-                Thread.sleep(forTimeInterval: 0.1)
+                do {
+                    return try SocketClient.send(request, to: AppPaths.socket)
+                } catch .nobodyListening {
+                    Thread.sleep(forTimeInterval: 0.1)
+                } catch {
+                    fail("the Vocodr app did not answer: \(error)", code: 4)
+                }
             }
             fail(
                 "the Vocodr app did not start within 10 seconds. Open \(appPath ?? "Vocodr.app") and try again.",

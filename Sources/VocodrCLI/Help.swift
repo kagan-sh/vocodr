@@ -6,6 +6,7 @@ enum Help {
         case .root: root
         case .skill: skill
         case .say: say
+        case .export: export
         case .stop: stop
         case .status: status
         }
@@ -16,11 +17,12 @@ enum Help {
 
           vocodr skill          print how to speak in voice mode (read it once)
           vocodr say "<text>"   speak the text; returns at once (--tone to set the tone)
+          vocodr export -o <f>  save synthesized speech to an audio file (.m4a or .wav)
           vocodr stop           stop speaking now and drop what is waiting
           vocodr status         print the voice state as JSON
 
         `vocodr <command> --help` explains one command.
-        say, stop and status start the Vocodr app in the background if it is not running.
+        say, export, stop and status start the Vocodr app in the background if it is not running.
         Exit codes: 0 ok, 1 refused (the message says why), 2 bad usage, 4 the app did not start.
         """
 
@@ -40,6 +42,16 @@ enum Help {
         anything already queued. Write a few short, plain sentences, the way you would say them.
         --tone: normal (the default), serious, thinking or happy. Only Caramel changes its delivery.
         Example: vocodr say --tone serious "Found it. The test used the wrong time zone."
+        """
+
+    private static let export = """
+        vocodr export --out <path> [--tone <tone>] "<text>"
+        echo "<text>" | vocodr export -o <path> [--tone <tone>]
+
+        Synthesizes the text with the active local voice and writes it to <path> (.m4a or .wav)
+        instead of playing it out loud. Prints the written path on stdout (exit 0).
+        --tone: normal (the default), serious, thinking or happy.
+        Example: vocodr export --out reply.m4a "Meet me in ten minutes."
         """
 
     private static let stop = """

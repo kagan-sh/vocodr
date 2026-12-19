@@ -5,6 +5,7 @@ import VocodrCore
 // Stands in for the app's voice: keeps what it was asked to say instead of speaking it.
 private actor FakeVoice {
     private(set) var spoken: [String] = []
+    private(set) var exported: [(text: String, tone: Tone, path: String)] = []
     private(set) var stops = 0
     private let refusal: String?
 
@@ -18,6 +19,10 @@ private actor FakeVoice {
             if let refusal { return .refused(refusal) }
             spoken.append(text)
             return .done
+        case .export(let text, let tone, let path):
+            if let refusal { return .refused(refusal) }
+            exported.append((text, tone, path))
+            return .exported(path)
         case .stop:
             stops += 1
             spoken.removeAll()
@@ -72,6 +77,20 @@ struct CLIRoundTripTests {
         try listen(voice)
         #expect(try await vocodr("say", input: "  Piped reply.\n").status == 0)
         #expect(await voice.spoken == ["Piped reply."])
+    }
+
+    @Test func exportWritesAndPrintsResolvedPath() async throws {
+        let voice = FakeVoice()
+        try listen(voice)
+        let out = folder.url.appending(path: "clip.m4a").path(percentEncoded: false)
+        let run = try await vocodr("export", "--out", out, "--tone", "serious", "Hello", "chat.")
+        #expect(run.status == 0)
+        #expect(run.output == out + "\n")
+        let recorded = await voice.exported
+        #expect(recorded.count == 1)
+        #expect(recorded.first?.text == "Hello chat.")
+        #expect(recorded.first?.tone == .serious)
+        #expect(recorded.first?.path == out)
     }
 
     @Test func aRefusalExitsOneWithTheReason() async throws {

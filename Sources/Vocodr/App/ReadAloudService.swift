@@ -13,10 +13,12 @@ final class ReadAloudService: NSObject {
     @objc func readAloud(
         _ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>
     ) {
-        guard let text = pasteboard.string(forType: .string), let say = Request.say(text, tone: .normal) else {
+        guard let text = pasteboard.string(forType: .string),
+            case .say(let line, let tone) = Request.say(text, tone: .normal)
+        else {
             error.pointee = "There is no text to read."
             return
         }
-        if case .refused(let reason) = commands.respond(to: say) { error.pointee = reason as NSString }
+        if case .refused(let reason) = commands.say(line, tone: tone) { error.pointee = reason as NSString }
     }
 }

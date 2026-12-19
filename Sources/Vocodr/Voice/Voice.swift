@@ -44,7 +44,8 @@ final class Voice {
 
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let library: ModelLibrary
-    @ObservationIgnored private var engine: (any SpeechEngine)?
+    @ObservationIgnored private(set) var engine: (any SpeechEngine)?
+    @ObservationIgnored let exports = VoiceExports()
     @ObservationIgnored private let player = SpeechPlayer()
     @ObservationIgnored private var restarts = RestartGuard()
     @ObservationIgnored private var restart: Task<Void, Never>?
@@ -62,6 +63,7 @@ final class Voice {
 
     var meter: LevelMeter { player.meter }
     var queued: Int { queue.queued }
+    var voiceSteps: Int { preferences.voiceSteps }
 
     var state: VoiceState {
         switch phase {
@@ -140,6 +142,7 @@ final class Voice {
     }
 
     private func switchTo(_ entry: CatalogEntry?) {
+        exports.failAll("The voice changed while exporting.")
         apply(queue.helperLost())
         restart?.cancel()
         restart = nil
@@ -184,6 +187,7 @@ final class Voice {
     }
 
     private func handle(_ event: HelperEvent) {
+        if exports.handle(event) { return }
         switch event {
         case .ready:
             logger.info("voice ready")
@@ -212,7 +216,7 @@ final class Voice {
         stallWatch?.cancel()
         stallWatch = Task { [weak self] in
             while let self, isSpeaking, !Task.isCancelled {
-                let effects = queue.checkStall(at: .now)
+                let effects = queue.checkStall(at: .now, paused: exports.isBusy)
                 if !effects.isEmpty { stalled(effects) }
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -235,6 +239,7 @@ final class Voice {
     }
 
     private func engineExited(_ entry: CatalogEntry, _ reason: String) {
+        exports.failAll(reason)
         apply(queue.helperLost())
         engine = nil
         let again = restarts.stopped(at: .now)

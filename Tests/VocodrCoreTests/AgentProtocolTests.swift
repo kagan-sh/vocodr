@@ -6,6 +6,10 @@ struct AgentProtocolTests {
     @Test(arguments: [
         (#"{"say":{"text":"Done.","tone":"normal"}}"#, Request.say(text: "Done.", tone: .normal)),
         (#"{"say":{"text":"It failed.","tone":"serious"}}"#, .say(text: "It failed.", tone: .serious)),
+        (
+            #"{"export":{"path":"/tmp/out.m4a","text":"Done.","tone":"happy"}}"#,
+            .export(text: "Done.", tone: .happy, path: "/tmp/out.m4a")
+        ),
         (#"{"stop":{}}"#, .stop),
         (#"{"status":{}}"#, .status),
     ])
@@ -16,6 +20,7 @@ struct AgentProtocolTests {
 
     @Test(arguments: [
         (#"{"done":{}}"#, Response.done),
+        (#"{"exported":{"_0":"/tmp/out.m4a"}}"#, .exported("/tmp/out.m4a")),
         (#"{"refused":{"_0":"No voice."}}"#, .refused("No voice.")),
         (
             #"{"status":{"_0":{"state":"speaking","voice":"kokoro","queued":2}}}"#,
