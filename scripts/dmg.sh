@@ -76,14 +76,8 @@ on run argv
       set icon size of viewOptions to 128
       set text size of viewOptions to 13
       set background picture of viewOptions to file ".background:background.tiff"
-      set position of item "Vocodr.app" of container window to {170, 140}
-      set position of item "Applications" of container window to {480, 140}
-      try
-        set position of item ".background" of container window to {330, 520}
-      end try
-      try
-        set position of item ".VolumeIcon.icns" of container window to {330, 520}
-      end try
+      set position of item "Vocodr.app" of container window to {175, 190}
+      set position of item "Applications" of container window to {485, 190}
       close
       open
       update without registering applications
