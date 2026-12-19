@@ -30,30 +30,15 @@ public enum UV {
         support.appending(path: "uv/uv")
     }
 
-    public static let systemCandidates = [URL(filePath: "/opt/homebrew/bin/uv"), URL(filePath: "/usr/local/bin/uv")]
+    public static let homebrew = [URL(filePath: "/opt/homebrew/bin/uv"), URL(filePath: "/usr/local/bin/uv")]
 
-    /// uv runs with Vocodr's grants, so one this user's apps could replace never counts: Vocodr's own
-    /// copy only while it matches its pin, then a system uv only where `isOwnedByRoot`.
+    /// Vocodr's own copy while it matches its pin, then Homebrew's. Never ~/.local/bin or ~/.cargo/bin.
     public static func find(
-        support: URL = AppPaths.support, binary: PinnedFile = binary, system: [URL] = systemCandidates
+        support: URL = AppPaths.support, binary: PinnedFile = binary, fallbacks: [URL] = homebrew
     ) -> URL? {
         let own = ownCopy(in: support)
         if FileHash.matches(own, binary) { return own }
-        return system.map { $0.resolvingSymlinksInPath() }.first(where: isOwnedByRoot)
-    }
-
-    /// The file, after symlinks, and each folder above it: owned by root, writable by no one else.
-    public static func isOwnedByRoot(_ url: URL) -> Bool {
-        var path = url.resolvingSymlinksInPath().path(percentEncoded: false)
-        guard FileManager.default.isExecutableFile(atPath: path) else { return false }
-        while true {
-            guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
-                (attributes[.ownerAccountID] as? NSNumber)?.intValue == 0,
-                let mode = (attributes[.posixPermissions] as? NSNumber)?.intValue, mode & 0o022 == 0
-            else { return false }
-            if path == "/" { return true }
-            path = (path as NSString).deletingLastPathComponent
-        }
+        return fallbacks.first { FileManager.default.isExecutableFile(atPath: $0.path(percentEncoded: false)) }
     }
 
     /// Checks the archive, then the unpacked binary, and moves it into place last, read-only.

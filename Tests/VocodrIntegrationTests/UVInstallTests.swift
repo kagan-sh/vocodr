@@ -61,7 +61,7 @@ struct UVInstallTests {
         let mode = try FileManager.default.attributesOfItem(atPath: own.path())[.posixPermissions] as? NSNumber
         #expect(mode?.intValue == 0o555)
         let pin = try Self.pin("uv", size: Self.script.count, sha256: Self.sha256(Self.script))
-        #expect(UV.find(support: support, binary: pin, system: []) == own)
+        #expect(UV.find(support: support, binary: pin, fallbacks: []) == own)
         #expect(!FileManager.default.fileExists(atPath: support.appending(path: "uv-download").path()))
     }
 

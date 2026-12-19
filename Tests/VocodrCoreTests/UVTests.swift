@@ -22,30 +22,30 @@ struct UVTests {
             atPath: url.path(percentEncoded: false), contents: data, attributes: [.posixPermissions: 0o755])
     }
 
-    @Test func looksOnlyInRootPlacesBesideItsOwnCopy() {
-        #expect(
-            UV.systemCandidates.map { $0.path(percentEncoded: false) } == ["/opt/homebrew/bin/uv", "/usr/local/bin/uv"])
+    @Test func fallsBackToHomebrewOnly() {
+        #expect(UV.homebrew.map { $0.path(percentEncoded: false) } == ["/opt/homebrew/bin/uv", "/usr/local/bin/uv"])
         #expect(UV.ownCopy(in: URL(filePath: "/support/")).path(percentEncoded: false) == "/support/uv/uv")
     }
 
     @Test func usesItsOwnCopyOnlyWhileItMatchesThePin() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let own = UV.ownCopy(in: support)
+        let brew = root.appending(path: "homebrew/bin/uv")
         try write(Self.script, to: own)
-        let trusted = URL(filePath: "/usr/bin/true")
-        #expect(UV.find(support: support, binary: try Self.pin(Self.script), system: [trusted]) == own)
+        try write(Self.script, to: brew)
+        let pin = try Self.pin(Self.script)
+        #expect(UV.find(support: support, binary: pin, fallbacks: [brew]) == own)
         try write(Data("#!/bin/sh\necho swapped\n".utf8), to: own)
-        #expect(UV.find(support: support, binary: try Self.pin(Self.script), system: [trusted]) == trusted)
-        #expect(UV.find(support: support, binary: try Self.pin(Self.script), system: []) == nil)
+        #expect(UV.find(support: support, binary: pin, fallbacks: [brew]) == brew)
+        #expect(UV.find(support: support, binary: pin, fallbacks: []) == nil)
     }
 
-    @Test func refusesAUVTheUserCouldRewrite() throws {
+    @Test func skipsAFallbackThatIsNotThere() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let userOwned = root.appending(path: "bin/uv")
-        try write(Self.script, to: userOwned)
-        #expect(!UV.isOwnedByRoot(userOwned))
-        #expect(UV.isOwnedByRoot(URL(filePath: "/usr/bin/true")))
-        #expect(UV.find(support: support, binary: try Self.pin(Self.script), system: [userOwned]) == nil)
+        let missing = root.appending(path: "opt/homebrew/bin/uv")
+        let usr = root.appending(path: "usr/local/bin/uv")
+        try write(Self.script, to: usr)
+        #expect(UV.find(support: support, binary: try Self.pin(Self.script), fallbacks: [missing, usr]) == usr)
     }
 
     @Test func archiveAndBinaryArePinnedToOneRelease() {

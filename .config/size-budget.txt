@@ -14,8 +14,8 @@
 # +10: Parakeet Ultra and Redux pick their FluidAudio model version; Redux encodes on the GPU.
 # +11: Vocodr installs its own uv from a pinned release when the Mac has none.
 # +1136: first-run setup: seven steps, the helper panel beside System Settings, its state in Core.
-# +23: the helper runs only Vocodr's own uv while it matches its pin, or a root-owned one (audit finding 2).
+# +8: the helper runs Vocodr's own uv only while it matches its pin, else Homebrew's (audit finding 2).
 # +13: a dictation's clipboard item carries the nspasteboard.org markers, so history apps skip it.
-total 7951
+total 7936
 # +9: Dictation runs the send countdown after a paste and drops it when a new take starts.
 file Sources/Vocodr/Dictation/Dictation.swift 309
