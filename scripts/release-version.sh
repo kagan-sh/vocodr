@@ -54,32 +54,10 @@ stamp_version() {
   version=$1
   build=${2:-}
   plist=${3:-Resources/Info.plist}
-  python3 -I - "$plist" "$version" "$build" <<'PY'
-import re
-import sys
-
-path, version, build = sys.argv[1], sys.argv[2], sys.argv[3]
-text = open(path, encoding="utf-8").read()
-text, n = re.subn(
-    r"(<key>CFBundleShortVersionString</key><string>)[^<]*(</string>)",
-    lambda m: m.group(1) + version + m.group(2),
-    text,
-    count=1,
-)
-if n != 1:
-    sys.exit(f"CFBundleShortVersionString not found in {path}")
-if build:
-    text, n = re.subn(
-        r"(<key>CFBundleVersion</key><string>)[^<]*(</string>)",
-        lambda m: m.group(1) + build + m.group(2),
-        text,
-        count=1,
-    )
-    if n != 1:
-        sys.exit(f"CFBundleVersion not found in {path}")
-with open(path, "w", encoding="utf-8") as f:
-    f.write(text)
-PY
+  plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+  if [ -n "$build" ]; then
+    plutil -replace CFBundleVersion -string "$build" "$plist"
+  fi
 }
 
 stamp_sparkle_key() {
@@ -141,11 +119,18 @@ case "${1:-}" in
       check_version 1.3.0 | grep -qx 'previous=v1.3.0-rc.2'
     )
     cp Resources/Info.plist "$dir/Info.plist"
-    stamp_version "0.2.0" "42" "$dir/Info.plist"
-    grep -q '<key>CFBundleShortVersionString</key><string>0.2.0</string>' "$dir/Info.plist"
-    grep -q '<key>CFBundleVersion</key><string>42</string>' "$dir/Info.plist"
     printf '%s' "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" | stamp_sparkle_key "$dir/Info.plist"
     plutil -extract SUPublicEDKey raw "$dir/Info.plist" | grep -qx 'O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik='
+    stamp_version "0.2.0" "42" "$dir/Info.plist"
+    plutil -extract CFBundleShortVersionString raw "$dir/Info.plist" | grep -qx '0.2.0'
+    plutil -extract CFBundleVersion raw "$dir/Info.plist" | grep -qx '42'
+    legacy=$(python3 -c 'import base64; print(base64.b64encode(bytes(64) + bytes(range(32))).decode())')
+    printf '%s' "$legacy" | stamp_sparkle_key "$dir/Info.plist"
+    plutil -extract SUPublicEDKey raw "$dir/Info.plist" | grep -qx 'AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8='
+    if printf '%s' "not-valid-key" | stamp_sparkle_key "$dir/Info.plist" >/dev/null 2>&1; then
+      echo "Expected invalid Sparkle key to fail." >&2
+      exit 1
+    fi
     echo "release-version: all checks passed"
     ;;
   check)

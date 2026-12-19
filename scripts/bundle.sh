@@ -23,6 +23,9 @@ bin="$(swift build -c "$config" --show-bin-path)"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Helpers" "$app/Contents/Resources/Helper"
 cp "$bin/Vocodr" "$app/Contents/MacOS/Vocodr"
+for rpath in $(otool -l "$app/Contents/MacOS/Vocodr" | awk '/cmd LC_RPATH/{f=1} f && /path \//{print $2; f=0}'); do
+  install_name_tool -delete_rpath "$rpath" "$app/Contents/MacOS/Vocodr"
+done
 if ! otool -l "$app/Contents/MacOS/Vocodr" | grep -q '@executable_path/../Frameworks'; then
   install_name_tool -add_rpath @executable_path/../Frameworks "$app/Contents/MacOS/Vocodr"
 fi

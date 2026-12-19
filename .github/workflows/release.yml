@@ -175,9 +175,12 @@ jobs:
       - name: Generate Sparkle appcast
         env:
           TAG: ${{ needs.tag.outputs.tag }}
+          VERSION: ${{ needs.tag.outputs.version }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           set -eu
+          dmg="dist/Vocodr_${VERSION}_arm64.dmg"
+          expected_url="https://github.com/kagan-sh/vocodr/releases/download/${TAG}/Vocodr_${VERSION}_arm64.dmg"
           printf '%s' "$SPARKLE_PRIVATE_KEY" | \
             .build/artifacts/sparkle/Sparkle/bin/generate_appcast \
               --ed-key-file - \
@@ -186,7 +189,30 @@ jobs:
               --full-release-notes-url "https://github.com/kagan-sh/vocodr/releases/tag/${TAG}" \
               -o dist/appcast.xml \
               dist
-          grep -q 'sparkle:edSignature=' dist/appcast.xml
+          grep -Fq "url=\"${expected_url}\"" dist/appcast.xml
+          pub=$(plutil -extract SUPublicEDKey raw .build/Vocodr.app/Contents/Info.plist)
+          sig=$(python3 -I - dist/appcast.xml <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          ns = {"sparkle": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
+          enc = ET.parse(sys.argv[1]).find(".//enclosure")
+          assert enc is not None, "missing enclosure"
+          print(enc.attrib[f"{{{ns['sparkle']}}}edSignature"])
+          PY
+          )
+          PUB="$pub" SIG="$sig" DMG="$dmg" swift - <<'SWIFT'
+          import CryptoKit
+          import Foundation
+          let env = ProcessInfo.processInfo.environment
+          let pubData = Data(base64Encoded: env["PUB"]!)!
+          let sigData = Data(base64Encoded: env["SIG"]!)!
+          let dmgData = try Data(contentsOf: URL(fileURLWithPath: env["DMG"]!), options: .mappedIfSafe)
+          let pub = try Curve25519.Signing.PublicKey(rawRepresentation: pubData)
+          guard pub.isValidSignature(sigData, for: dmgData) else {
+              fputs("appcast signature did not verify against stamped SUPublicEDKey\n", stderr)
+              exit(1)
+          }
+          print("appcast: verified EdDSA signature against stamped SUPublicEDKey")
+          SWIFT
       - name: Clean up signing keychain
         if: always()
         run: |

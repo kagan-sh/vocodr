@@ -7,8 +7,25 @@ import Sparkle
 final class Updater: NSObject, SPUStandardUserDriverDelegate {
     private(set) var isAvailable = false
     private(set) var canCheckForUpdates = false
-    private(set) var automaticallyChecksForUpdates = false
-    private(set) var automaticallyDownloadsUpdates = false
+    private(set) var availableUpdateVersion: String?
+    var automaticallyChecksForUpdates = false {
+        didSet {
+            if let updater = controller?.updater,
+                updater.automaticallyChecksForUpdates != automaticallyChecksForUpdates
+            {
+                updater.automaticallyChecksForUpdates = automaticallyChecksForUpdates
+            }
+        }
+    }
+    var automaticallyDownloadsUpdates = false {
+        didSet {
+            if let updater = controller?.updater,
+                updater.automaticallyDownloadsUpdates != automaticallyDownloadsUpdates
+            {
+                updater.automaticallyDownloadsUpdates = automaticallyDownloadsUpdates
+            }
+        }
+    }
 
     @ObservationIgnored private var controller: SPUStandardUpdaterController?
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
@@ -17,7 +34,7 @@ final class Updater: NSObject, SPUStandardUserDriverDelegate {
         super.init()
         guard Self.shouldStart else { return }
         let controller = SPUStandardUpdaterController(
-            startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
+            startingUpdater: false, updaterDelegate: nil, userDriverDelegate: self)
         self.controller = controller
         let updater = controller.updater
         isAvailable = true
@@ -27,35 +44,72 @@ final class Updater: NSObject, SPUStandardUserDriverDelegate {
         observations = [
             updater.observe(\.canCheckForUpdates, options: [.new]) { [weak self] _, change in
                 guard let value = change.newValue else { return }
-                Task { @MainActor in self?.canCheckForUpdates = value }
+                MainActor.assumeIsolated { self?.canCheckForUpdates = value }
             },
             updater.observe(\.automaticallyChecksForUpdates, options: [.new]) { [weak self] _, change in
                 guard let value = change.newValue else { return }
-                Task { @MainActor in self?.automaticallyChecksForUpdates = value }
+                MainActor.assumeIsolated {
+                    if self?.automaticallyChecksForUpdates != value { self?.automaticallyChecksForUpdates = value }
+                }
             },
             updater.observe(\.automaticallyDownloadsUpdates, options: [.new]) { [weak self] _, change in
                 guard let value = change.newValue else { return }
-                Task { @MainActor in self?.automaticallyDownloadsUpdates = value }
+                MainActor.assumeIsolated {
+                    if self?.automaticallyDownloadsUpdates != value { self?.automaticallyDownloadsUpdates = value }
+                }
             },
         ]
     }
 
+    func start() {
+        controller?.startUpdater()
+    }
+
     func checkForUpdates() {
         guard let controller else { return }
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         controller.checkForUpdates(nil)
     }
 
-    func setAutomaticallyChecks(_ enabled: Bool) {
-        controller?.updater.automaticallyChecksForUpdates = enabled
-    }
+    nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
 
-    func setAutomaticallyDownloads(_ enabled: Bool) {
-        controller?.updater.automaticallyDownloadsUpdates = enabled
+    nonisolated func standardUserDriverShouldHandleShowingScheduledUpdate(
+        _ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool
+    ) -> Bool {
+        immediateFocus
     }
 
     nonisolated func standardUserDriverWillShowModalAlert() {
-        Task { @MainActor in NSApp.activate() }
+        MainActor.assumeIsolated {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate()
+        }
+    }
+
+    nonisolated func standardUserDriverWillHandleShowingUpdate(
+        _ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState
+    ) {
+        let version = update.displayVersionString
+        let userInitiated = state.userInitiated
+        MainActor.assumeIsolated {
+            if !userInitiated { availableUpdateVersion = version }
+            if handleShowingUpdate {
+                NSApp.setActivationPolicy(.regular)
+                NSApp.activate()
+            }
+        }
+    }
+
+    nonisolated func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
+        MainActor.assumeIsolated { availableUpdateVersion = nil }
+    }
+
+    nonisolated func standardUserDriverWillFinishUpdateSession() {
+        MainActor.assumeIsolated {
+            availableUpdateVersion = nil
+            Task { @MainActor in NSApp.demoteIfNoWindows() }
+        }
     }
 
     private static var shouldStart: Bool {

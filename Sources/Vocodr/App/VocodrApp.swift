@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         devices.start()
         watchPower()
         dictation.start()
+        updater.start()
         _ = pill
         library.onChange = { [unowned self] in
             dictation.refresh()
@@ -61,12 +62,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let center = NSWorkspace.shared.notificationCenter
         powerObservers = [
             center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.microphone.sleep() }
+                MainActor.assumeIsolated {
+                    _ = self?.dictation.cancelTake()
+                    self?.microphone.sleep()
+                }
             },
             center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in
-                    self?.devices.refresh()
-                    self?.microphone.wake()
+                MainActor.assumeIsolated {
+                    self?.devices.refresh(after: .milliseconds(350)) { [weak self] in
+                        self?.microphone.wake()
+                    }
                 }
             },
         ]
@@ -108,5 +113,14 @@ struct VocodrApp: App {
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
+    }
+}
+
+extension NSApplication {
+    func demoteIfNoWindows(excluding closing: NSWindow? = nil) {
+        let hasWindow = windows.contains {
+            $0 !== closing && $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel)
+        }
+        if !hasWindow { setActivationPolicy(.accessory) }
     }
 }

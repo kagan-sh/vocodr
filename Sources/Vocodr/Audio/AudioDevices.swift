@@ -87,6 +87,7 @@ final class AudioDevices {
     @ObservationIgnored private let onSpeakerChange: @MainActor (AudioDevice?) -> Void
     @ObservationIgnored private let onMicrophoneChange: @MainActor (AudioDevice?) -> Void
     @ObservationIgnored private var scanner: DeviceScanner?
+    @ObservationIgnored private var afterNextScan: [@MainActor () -> Void] = []
 
     init(
         store: UserDefaults = .standard,
@@ -106,8 +107,9 @@ final class AudioDevices {
         }
     }
 
-    func refresh() {
-        scanner?.refresh()
+    func refresh(after delay: DispatchTimeInterval = .milliseconds(80), onComplete: (@MainActor () -> Void)? = nil) {
+        if let onComplete { afterNextScan.append(onComplete) }
+        scanner?.refresh(after: delay)
     }
 
     private func apply(_ found: DeviceScanner.Found) {
@@ -115,6 +117,9 @@ final class AudioDevices {
         microphones.systemDefault = found.defaultMicrophone
         speakers.devices = found.speakers
         speakers.systemDefault = found.defaultSpeaker
+        let callbacks = afterNextScan
+        afterNextScan = []
+        for callback in callbacks { callback() }
     }
 }
 
@@ -149,16 +154,16 @@ private final class DeviceScanner: Sendable {
         }
     }
 
-    func refresh() {
-        changed()
+    func refresh(after delay: DispatchTimeInterval = settle) {
+        changed(after: delay)
     }
 
-    private func changed() {
+    private func changed(after delay: DispatchTimeInterval = settle) {
         let mine = generation.withLock {
             $0 += 1
             return $0
         }
-        queue.asyncAfter(deadline: .now() + Self.settle) { [weak self] in
+        queue.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, generation.withLock({ $0 }) == mine else { return }
             report(Self.read())
         }
