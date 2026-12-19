@@ -20,7 +20,7 @@ struct MenuContent: View {
             Image(nsImage: Logo.header(status))
         }
         .accessibilityLabel("Vocodr, \(status.text)")
-        Text("Hold \(preferences.talkShortcut.label) to talk")
+        Text("Hold or tap \(preferences.talkShortcut.label) to talk")
             .font(.caption)
         if voice.isSpeaking {
             // The pill's own Escape hotkey stops speech; the badge only names it, so the menu shows
@@ -31,6 +31,9 @@ struct MenuContent: View {
         if dictation.canPasteLast {
             Button("Paste Last Dictation") { dictation.pasteLast() }
         }
+        Toggle(
+            "Voice Cue for Agents",
+            isOn: Binding(get: { preferences.addsVoiceLine }, set: { preferences.addsVoiceLine = $0 }))
         Divider()
         voicePicker
         DevicePicker(
@@ -55,9 +58,14 @@ struct MenuContent: View {
     // The downloaded voices, with the pick under the title even while another voice stands in.
     private var voicePicker: some View {
         let voices = library.catalog.entries(of: .voice)
+        let ready = voices.filter(library.isReady)
         return Picker(selection: Binding(get: { preferences.voiceModel }, set: { voice.use($0) })) {
-            ForEach(voices.filter(library.isReady)) { entry in
-                Text(entry.name).tag(entry.id)
+            if ready.isEmpty {
+                Text("Download a voice in Settings…").tag("")
+            } else {
+                ForEach(ready) { entry in
+                    Text(entry.name).tag(entry.id)
+                }
             }
         } label: {
             Text("Voice")

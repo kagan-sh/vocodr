@@ -73,7 +73,6 @@ struct SetupView: View {
                 let waiting = step.checksTheMac && !setup.state.isDone(step, current: step)
                 if waiting {
                     Button("Skip for Now") { move(from: step) }
-                        .keyboardShortcut(.defaultAction)
                 } else {
                     Button("Continue") { move(from: step) }
                         .buttonStyle(.borderedProminent)
@@ -153,7 +152,7 @@ struct StepHeader: View {
         VStack(alignment: .leading, spacing: 6) {
             NightHeader(
                 text: step == .welcome
-                    ? "Setup · about 2 minutes" : "Step \(step.rawValue) of \(SetupStep.allCases.count - 1)")
+                    ? "Setup" : "Step \(step.rawValue) of \(SetupStep.allCases.count - 1)")
             Text(title)
                 .font(.system(size: 24, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
