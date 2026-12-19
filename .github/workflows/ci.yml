@@ -5,45 +5,37 @@ on:
   push:
     branches: [main]
 
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # One macOS job, since macOS minutes cost ten times Linux ones. The xcode-27 image carries
-  # Xcode 27.3, the toolchain this repo pins (Swift 6.4, swift-format 6.4.4); macos-26 stops at Xcode 26.6.
+  # Xcode 27.3, the toolchain this repo pins (Swift 6.4, swift-format 6.4.4).
   checks:
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Select Xcode 27.3
+        # The image may add a patch number to the folder name.
         run: |
           xcode=$(find /Applications -maxdepth 1 -name 'Xcode_27.3*.app' | sort | head -n 1)
           sudo xcode-select -s "$xcode/Contents/Developer"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the build and tool caches
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .build
             ~/.npm
-          key: spm-${{ runner.os }}-xcode-27.3-${{ hashFiles('Package.resolved', 'Package.swift', 'scripts/tools.sh') }}
-          restore-keys: spm-${{ runner.os }}-xcode-27.3-
-      - run: scripts/check.sh
-
-  title:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Conventional Commit title
-        env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          printf '%s\n' "$TITLE" > "$RUNNER_TEMP/title"
-          .githooks/commit-msg "$RUNNER_TEMP/title"
+          key: spm-xcode-27.3-${{ hashFiles('Package.resolved', 'Package.swift', 'scripts/tools.sh') }}
+          restore-keys: spm-xcode-27.3-
+      - name: Run every check
+        run: scripts/check.sh
