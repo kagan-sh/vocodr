@@ -5,17 +5,19 @@ How each part behaves, and what was measured. The README has the short version.
 ## Use
 
 - **⌥Space**: hold to talk and release to paste, or tap once to start and tap again to stop.
-- The first launch downloads the picked hearing model (Parakeet TDT v3 and Silero VAD, 484 MB)
-  if none is on disk. The menu says "Ready" when it is loaded.
-- The first press asks for Accessibility (to send Cmd-V). The next press asks for the
-  Microphone. Press once more to talk.
-- It refuses to paste while secure input is on (a password field has focus).
+- On first launch (while the microphone, paste access or a hearing model is missing, until
+  finished or dismissed), Vocodr opens a setup window that walks through permissions, models, the
+  talk key, a live test take, and installing the voice skill.
+- It refuses to paste while secure input is on (a password field has focus). Pasted dictations are
+  marked transient and auto-generated so clipboard history tools skip them, and the previous
+  clipboard is restored afterward.
 - Pressing ⌥Space while it speaks stops the voice at once, then records as usual.
 - A pill at the bottom of the screen with the front window shows what it does: an ember
   enamel capsule with a rocking knob, a navy wave from the mic and the words as they are heard
   while it listens, a Liquid Glass spinner while it transcribes and pastes, and a night-blue
   capsule with an ember wave and "Speaking  esc to stop" while it speaks.
-  Esc stops the voice; Vocodr takes Esc only while it speaks. With Reduce Motion on, the
+  Esc cancels a take while listening, cancels a pending send, or stops the voice while speaking;
+  Vocodr takes Esc only while the pill offers it. With Reduce Motion on, the
   pill fades without moving and the knob stays still. VoiceOver says each change.
 - The words in the pill come from reading the last 8 seconds again every 0.7 s with the loaded
   hearing model; the pasted text still comes from the whole take.
@@ -68,8 +70,8 @@ Silero VAD, the voice helper and each voice family's weights (`caramel-2`, `qwen
 `kokoro-82m`) are parts: they come with the first model that needs them and go with the last.
 A voice is a speaker on its family's weights, so a second voice of a family downloads nothing
 more (a Kokoro voice: its pinned voice pack, 2.7 MB). A speaker with no files of its own counts
-as downloaded while its folder exists. The helper is a uv env made from `Helper/uv.lock` (bundled in the app) and
-needs `uv` (`brew install uv`); a voice that needs it says its size before the download.
+as downloaded while its folder exists. The helper is a uv env made from `Helper/uv.lock` (bundled in the app);
+Vocodr installs its own pinned `uv` binary (checked by sha256) or falls back to Homebrew's `uv`. A voice that needs it says its size before the download.
 Picking another hearing model or voice takes effect at once. If the picked voice can't speak
 (not downloaded, helper missing, or it keeps stopping), a downloaded native voice speaks and
 the menu's status line says why. The active models can't be deleted.
@@ -102,9 +104,9 @@ Every paste ends with the voice line: "(Voice mode, this message only: I'm liste
 so speak a short plain answer with `vocodr say`, outcome first. Run `vocodr skill` once for the rules.)"
 `vocodr skill` prints the rules (`Sources/VocodrCore/VoiceSkill.swift`, the one copy):
 speak only in reply to a message that itself ends with the voice line (never for a typed
-follow-up, a kagan event, a wake-up or a resumed-session summary), outcome first, at most 40
-words, one question last with one-word options, no code, paths, ids or digits, and say so when
-dictation was cut off. Its
+follow-up, a background agent or orchestrator event, a wake-up or a resumed-session summary),
+outcome first, at most 40 words, one question last with one-word options, no code, paths, ids or
+digits, and say so when dictation was cut off. Its
 output is also a SKILL.md: `mkdir -p ~/.claude/skills/vocodr && vocodr skill > ~/.claude/skills/vocodr/SKILL.md`.
 
 The CLI lives in the app (`Contents/Helpers/vocodr`) and `scripts/install.sh` links it to

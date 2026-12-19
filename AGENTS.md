@@ -115,7 +115,7 @@ Templates in skills are references: take what fits, never a whole scaffold.
 - Commit messages and pull requests carry the change, not the tooling. Never add a `Co-authored-by`,
   `Generated with`, `Assisted-by`, `Created-by` or `Made-with` line that names an AI tool
   (`scripts/attribution-check.sh` refuses one in the hook and in CI). Never put a
-  person's name, email or a local path (`/Users/...`) in a file, and never commit agent thread data.
+  person's name (except in copyright notices), email or a local path (`/Users/...`) in a file, and never commit agent thread data.
 - Turn the hooks on in a fresh clone: `git config core.hooksPath .githooks`. `pre-commit` runs the
   format and comment checks on what is staged (about a second); `commit-msg` checks the message;
   `pre-push` runs `scripts/check.sh`. Never bypass them.

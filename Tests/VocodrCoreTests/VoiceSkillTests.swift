@@ -15,7 +15,7 @@ struct VoiceSkillTests {
         let sections = VoiceSkill.text.components(separatedBy: "\n## ").dropFirst()
         let first = try #require(sections.first)
         #expect(first.hasPrefix("First, every reply: speak or not?"))
-        for trap in ["typed follow-up", "[kagan] Child", "wake-up", "summary of a resumed"] {
+        for trap in ["typed follow-up", "orchestrator event", "wake-up", "summary of a resumed"] {
             #expect(first.contains(trap), "scope rule names \(trap)")
         }
     }

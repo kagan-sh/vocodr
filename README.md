@@ -21,7 +21,8 @@ kagan, any agent with a chat box. The agent answers out loud with `vocodr say`, 
 voice. Speech recognition and the voices run on your Mac.
 
 - **Talk**: hold ⌥Space to talk and release to paste, or tap to start and tap to stop. A pill at the
-  bottom of the screen shows the words as they are heard. Esc or ⌥Space stops the voice at once.
+  bottom of the screen shows the words as they are heard. Esc cancels a take while listening or
+  stops the voice; ⌥Space also stops the voice at once.
 - **Listen**: every paste ends with a short voice line that tells the agent to answer with
   `vocodr say`, outcome first, in a few plain words.
 - **Read aloud**: select text in any app, then Services › Read Aloud with Vocodr.
@@ -51,14 +52,14 @@ From the [releases page](https://github.com/kagan-sh/vocodr/releases):
 
 ## First run
 
-1. Open Vocodr. It downloads the default hearing model (Parakeet TDT v3, 484 MB). The menu says
-   "Ready" when it is loaded.
-2. Press ⌥Space. macOS asks for **Accessibility**, so Vocodr can send ⌘V to the app in front.
-3. Press again. macOS asks for the **Microphone**. Press once more to talk.
-4. Open Settings › Models and plug in a voice. Kokoro Heart (144 MB) runs natively. Caramel-2 and
-   Qwen3-TTS run in a Python helper that needs `uv` (`brew install uv`) and about 3 GB each.
+1. Open Vocodr. A setup window walks through **Microphone** and **Accessibility** (so Vocodr can
+   send ⌘V to the app in front), downloads the default hearing model (Parakeet TDT v3, 484 MB) and
+   a voice, lets you pick a talk key and test it, and shows the one-line voice skill install.
+2. Kokoro Heart (144 MB) runs natively. Caramel-2 and Qwen3-TTS run in a Python helper (about 3 GB
+   each); Vocodr downloads its own pinned `uv` binary (or uses Homebrew's `uv` if installed).
 
-Vocodr refuses to paste while a password field has focus.
+Vocodr refuses to paste while a password field has focus, keeps dictations out of clipboard history,
+and restores your clipboard afterward.
 
 ## The voice skill
 

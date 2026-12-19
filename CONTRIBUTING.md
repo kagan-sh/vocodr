@@ -2,8 +2,9 @@
 
 ## Setup
 
-You need macOS 26 or later on Apple Silicon and Xcode 27 (Swift 6.4). The Caramel-2 and Qwen3-TTS
-voices also need [uv](https://docs.astral.sh/uv/) (`brew install uv`).
+You need macOS 26 or later on Apple Silicon and Xcode 27 (Swift 6.4). For the Caramel-2 and
+Qwen3-TTS voices, Vocodr downloads its own pinned [uv](https://docs.astral.sh/uv/) binary (or uses
+Homebrew's `uv` if installed).
 
 ```bash
 git clone https://github.com/kagan-sh/vocodr.git

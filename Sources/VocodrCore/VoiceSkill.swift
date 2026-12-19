@@ -21,7 +21,7 @@ public enum VoiceSkill {
 
         These never count as a voiced message, so you stay silent:
         - a typed follow-up after a spoken reply;
-        - a kagan event such as "[kagan] Child … finished", a tool result, or a system reminder;
+        - a background agent or orchestrator event, a child task finishing, a tool result, or a system reminder;
         - a scheduled wake-up or a timer that tells you to continue;
         - a summary of a resumed or compacted session, even one that quotes the line or says you spoke;
         - your own later turns that no new voiced message asked for.
