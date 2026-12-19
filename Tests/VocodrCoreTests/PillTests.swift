@@ -31,18 +31,23 @@ struct PillTests {
         #expect(Pill(status: .recording, isSpeaking: true, voiceNotice: "Skipped.") == .listening)
     }
 
-    @Test(arguments: [Pill.idle, .listening, .working, .message("Heard nothing.")])
-    func leavesEscapeToOtherAppsUnlessSpeaking(_ pill: Pill) {
-        #expect(!pill.takesEscape)
+    @Test(arguments: [Pill.idle, .working, .message("Heard nothing.")])
+    func leavesEscapeToOtherAppsUnlessThePillOffersIt(_ pill: Pill) {
+        #expect(pill.escapeModifiers(talk: .talk).isEmpty)
     }
 
     @Test(arguments: [Pill.speaking, .sending(3), .sending(1)])
-    func takesEscapeWhileSpeakingOrSending(_ pill: Pill) {
-        #expect(pill.takesEscape)
+    func takesPlainEscapeWhileSpeakingOrSending(_ pill: Pill) {
+        #expect(pill.escapeModifiers(talk: .talk) == [[]])
     }
 
-    @Test func releasesEscapeWhenDictationStartsMidSpeech() {
-        #expect(!Pill(status: .recording, isSpeaking: true, voiceNotice: nil).takesEscape)
+    @Test func takesEscapeWithAndWithoutTheTalkModifiersWhileListening() {
+        #expect(Pill.listening.escapeModifiers(talk: .talk) == [[], .option])
+    }
+
+    @Test func dictationStartedMidSpeechTakesEscapeForTheTake() {
+        let pill = Pill(status: .recording, isSpeaking: true, voiceNotice: nil)
+        #expect(pill.escapeModifiers(talk: .talk) == [[], .option])
     }
 
     @Test func announcesEveryStateButIdle() {

@@ -61,4 +61,21 @@ struct HotkeyGestureTests {
         #expect(gesture.release(at: released) == nil)
         #expect(gesture.press(at: t0 + .seconds(4)) == .stop)
     }
+
+    @Test func aCancelledHoldIgnoresRepeatsAndItsRelease() {
+        var gesture = HotkeyGesture()
+        _ = gesture.press(at: t0)
+        gesture.cancel()
+        #expect(gesture.press(at: t0 + .milliseconds(500)) == nil)
+        #expect(gesture.release(at: t0 + .seconds(1)) == nil)
+        #expect(gesture.press(at: t0 + .seconds(2)) == .start)
+    }
+
+    @Test func aCancelledTapStartsOnTheNextPress() {
+        var gesture = HotkeyGesture()
+        _ = gesture.press(at: t0)
+        _ = gesture.release(at: t0 + .milliseconds(100))
+        gesture.cancel()
+        #expect(gesture.press(at: t0 + .seconds(2)) == .start)
+    }
 }

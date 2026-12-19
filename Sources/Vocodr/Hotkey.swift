@@ -14,7 +14,7 @@ final class Hotkey {
     private let id: EventHotKeyID
     private let onEdge: (HotkeyEdge, Duration) -> Void
     private var handler: EventHandlerRef?
-    private var hotKey: EventHotKeyRef?
+    private var hotKeys: [EventHotKeyRef] = []
 
     init(id: UInt32, onEdge: @escaping (HotkeyEdge, Duration) -> Void) {
         self.id = EventHotKeyID(signature: OSType(0x4350_5043), id: id)
@@ -22,22 +22,27 @@ final class Hotkey {
     }
 
     func register(_ shortcut: Shortcut) -> OSStatus {
-        register(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers)
+        register(keyCode: shortcut.keyCode, modifiers: [shortcut.modifiers])
     }
 
-    func register(keyCode: UInt32, modifiers: ShortcutModifiers) -> OSStatus {
+    func register(keyCode: UInt32, modifiers: Set<ShortcutModifiers>) -> OSStatus {
         unregister()
         if handler == nil {
             let installed = installHandler()
             guard installed == noErr else { return installed }
         }
-        return RegisterEventHotKey(keyCode, modifiers.carbon, id, GetApplicationEventTarget(), 0, &hotKey)
+        var refusal = noErr
+        for each in modifiers {
+            var hotKey: EventHotKeyRef?
+            let status = RegisterEventHotKey(keyCode, each.carbon, id, GetApplicationEventTarget(), 0, &hotKey)
+            if let hotKey { hotKeys.append(hotKey) } else if refusal == noErr { refusal = status }
+        }
+        return refusal
     }
 
     func unregister() {
-        guard let hotKey else { return }
-        UnregisterEventHotKey(hotKey)
-        self.hotKey = nil
+        for hotKey in hotKeys { UnregisterEventHotKey(hotKey) }
+        hotKeys = []
     }
 
     private func installHandler() -> OSStatus {
