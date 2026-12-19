@@ -20,9 +20,9 @@ Sources/Vocodr/MenuBarKnob.swift 4
 Sources/Vocodr/MenuContent.swift 6
 Sources/Vocodr/MicLevel.swift 2
 Sources/Vocodr/Microphone.swift 14
-Sources/Vocodr/MicrophoneCapture.swift 10
+Sources/Vocodr/MicrophoneCapture.swift 9
 Sources/Vocodr/MicrophoneTap.swift 3
-Sources/Vocodr/ModelLibrary.swift 14
+Sources/Vocodr/ModelLibrary.swift 12
 Sources/Vocodr/ModelsSettings.swift 1
 Sources/Vocodr/NightSky.swift 4
 Sources/Vocodr/Paster.swift 5
@@ -39,7 +39,7 @@ Sources/Vocodr/SampleSink.swift 2
 Sources/Vocodr/SettingsSidebar.swift 3
 Sources/Vocodr/SettingsView.swift 3
 Sources/Vocodr/ShortcutRecorder.swift 3
-Sources/Vocodr/SpeechEngine.swift 3
+Sources/Vocodr/SpeechEngine.swift 2
 Sources/Vocodr/SpeechPlayer.swift 22
 Sources/Vocodr/StatusLine.swift 2
 Sources/Vocodr/Transcriber.swift 4
@@ -51,7 +51,7 @@ Sources/VocodrCore/Catalog.swift 12
 Sources/VocodrCore/DeviceChoice.swift 6
 Sources/VocodrCore/FileHash.swift 1
 Sources/VocodrCore/HelperFrames.swift 6
-Sources/VocodrCore/HotkeyGesture.swift 4
+Sources/VocodrCore/HotkeyGesture.swift 3
 Sources/VocodrCore/Invocation.swift 1
 Sources/VocodrCore/KeptTake.swift 2
 Sources/VocodrCore/KnobDial.swift 16
