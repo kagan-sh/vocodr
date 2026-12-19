@@ -133,11 +133,18 @@ actor MicrophoneCapture {
         }
     }
 
-    // Rebuilding after any configuration change avoids stale AUHAL state after wake or device switches.
+    // Rebuilding when the device did not move loops forever on macOS because setDeviceID emits another change.
     private func configurationChanged(for engineID: ObjectIdentifier) {
         guard let engine, ObjectIdentifier(engine) == engineID else { return }
-        logger.info("configuration changed, rebuilding microphone engine")
-        tearDown()
+        let moved = device.map { engine.inputNode.auAudioUnit.deviceID != $0 } ?? false
+        logger.info("configuration changed, microphone moved: \(moved, privacy: .public)")
+        if moved {
+            tearDown()
+        } else {
+            engine.stop()
+            try? installTap()
+            engine.prepare()
+        }
         try? sync()
     }
 
