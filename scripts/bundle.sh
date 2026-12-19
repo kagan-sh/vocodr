@@ -19,6 +19,10 @@ cp "$bin/VocodrCLI" "$app/Contents/Helpers/vocodr"
 cp Helper/voice.py Helper/pyproject.toml Helper/uv.lock "$app/Contents/Resources/Helper/"
 cp Resources/catalog.json "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+cp LICENSE NOTICE "$app/Contents/Resources/"
+fluid=.build/checkouts/FluidAudio
+mkdir -p "$app/Contents/Resources/Licenses/FluidAudio"
+cp -R "$fluid/LICENSE" "$fluid/ThirdPartyLicenses" "$app/Contents/Resources/Licenses/FluidAudio/"
 swift scripts/build_icon.swift Resources/Logo.svg "$app/Contents/Resources/AppIcon.icns"
 for bundle in "$bin"/*.bundle; do
   case $bundle in *Tests.bundle) continue ;; esac
