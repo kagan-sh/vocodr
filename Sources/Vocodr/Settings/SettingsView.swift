@@ -58,11 +58,7 @@ struct SettingsView: View {
         .tint(Pedal.ember)
         .preferredColorScheme(.dark)
         .background(JoinsActiveSpace())
-        .onDisappear {
-            if !NSApp.windows.contains(where: { $0.identifier == SetupPresenter.windowID && $0.isVisible }) {
-                NSApp.setActivationPolicy(.accessory)
-            }
-        }
+        .onDisappear { NSApp.demoteIfNoWindows() }
     }
 
     @ViewBuilder
@@ -99,7 +95,7 @@ private struct GeneralSettings: View {
     let dictation: Dictation
     @Bindable var preferences: Preferences
     let loginItem: LoginItem
-    let updater: Updater
+    @Bindable var updater: Updater
 
     var body: some View {
         Form {
@@ -136,18 +132,9 @@ private struct GeneralSettings: View {
             }
             if updater.isAvailable {
                 Section {
-                    Toggle(
-                        "Check for updates automatically",
-                        isOn: Binding(
-                            get: { updater.automaticallyChecksForUpdates },
-                            set: { updater.setAutomaticallyChecks($0) }))
-                    Toggle(
-                        "Download updates automatically",
-                        isOn: Binding(
-                            get: { updater.automaticallyDownloadsUpdates },
-                            set: { updater.setAutomaticallyDownloads($0) })
-                    )
-                    .disabled(!updater.automaticallyChecksForUpdates)
+                    Toggle("Check for updates automatically", isOn: $updater.automaticallyChecksForUpdates)
+                    Toggle("Download updates automatically", isOn: $updater.automaticallyDownloadsUpdates)
+                        .disabled(!updater.automaticallyChecksForUpdates)
                     Button("Check for Updates…") { updater.checkForUpdates() }
                         .disabled(!updater.canCheckForUpdates)
                 }

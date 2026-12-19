@@ -49,7 +49,6 @@ final class Microphone {
     /// Opens a take; returns once its first sound has arrived. Throws `.notResponding` when the
     /// microphone has not started within five seconds, and `.closed` when the take ended first.
     func beginTake() async throws(MicrophoneError) {
-        let started = ContinuousClock.now
         meter.reset()
         let signal = StartSignal()
         pendingStart = signal
@@ -66,26 +65,24 @@ final class Microphone {
         }
         let result = await signal.wait()
         limit.cancel()
+        guard pendingStart === signal else {
+            if case .failure(let error) = result { throw error }
+            return
+        }
         pendingStart = nil
         guard case .failure(let error) = result else { return }
-        let shouldReset = MicrophoneLifecycle.shouldResetCapture(
-            timedOut: error == .notResponding,
-            closedBeforeAudioElapsed: error == .closed ? ContinuousClock.now - started : nil
-        )
-        if shouldReset { replaceCapture() }
-        if error != .closed {
-            _ = tap.close()
-            users.remove(.take)
-            sync()
-        } else if shouldReset {
-            sync()
+        if MicrophoneLifecycle.shouldResetCapture(timedOut: error == .notResponding, closedBeforeAudioElapsed: nil) {
+            replaceCapture()
         }
+        _ = tap.close()
+        users.remove(.take)
+        sync()
         throw error
     }
 
     /// Ends the take a moment after the key is up, so the last word is not cut, and returns what it heard.
     func endTake() async -> [Float] {
-        pendingStart?.finish(.failure(.closed))
+        if closePendingStart() { return [] }
         try? await Task.sleep(for: Self.tail)
         let samples = tap.close()
         users.remove(.take)
@@ -94,10 +91,25 @@ final class Microphone {
     }
 
     func dropTake() {
-        pendingStart?.finish(.failure(.closed))
+        if closePendingStart() { return }
         _ = tap.close()
         users.remove(.take)
         sync()
+    }
+
+    private func closePendingStart() -> Bool {
+        guard let pending = pendingStart else { return false }
+        pendingStart = nil
+        _ = tap.close()
+        users.remove(.take)
+        if MicrophoneLifecycle.shouldResetCapture(
+            timedOut: false, closedBeforeAudioElapsed: ContinuousClock.now - pending.started)
+        {
+            replaceCapture()
+        }
+        sync()
+        pending.finish(.failure(.closed))
+        return true
     }
 
     /// The last `seconds` heard in this take, at the hearing model's rate.
@@ -119,10 +131,9 @@ final class Microphone {
 
     private func sync(onFailure: (@Sendable (MicrophoneError) -> Void)? = nil) {
         let allowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-        let next = lifecycle.demand(allowed: allowed, active: !users.isEmpty)
-        capture.want(
-            MicrophoneDemand(
-                device: device, prepared: next.prepared, running: next.running, generation: next.generation))
+        let demand = MicrophoneDemand(
+            device: device, lifecycle: lifecycle.demand(allowed: allowed, active: !users.isEmpty))
+        capture.want(demand)
         let capture = capture
         Task {
             do throws(MicrophoneError) {
@@ -135,8 +146,10 @@ final class Microphone {
 
     // The old capture is stuck in CoreAudio; it lets go of its engine when it returns.
     private func replaceCapture() {
-        capture.drop()
+        let old = capture
+        old.drop()
         capture = MicrophoneCapture(tap: tap.block, demand: MicrophoneDemand())
+        Task { try? await old.sync() }
     }
 }
 
@@ -148,6 +161,7 @@ private final class StartSignal: Sendable {
         case finished(Result<Void, MicrophoneError>)
     }
 
+    let started = ContinuousClock.now
     private let state = Mutex(State.waiting(nil))
 
     func finish(_ result: Result<Void, MicrophoneError>) {

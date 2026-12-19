@@ -1,6 +1,7 @@
 import AVFoundation
 import OSLog
 import Synchronization
+import VocodrCore
 
 enum MicrophoneError: Error, Equatable {
     case noMicrophone
@@ -21,9 +22,7 @@ enum MicrophoneError: Error, Equatable {
 /// What the microphone should do; the main actor sets it and the capture makes it so.
 struct MicrophoneDemand: Equatable, Sendable {
     var device: AudioDeviceID?
-    var prepared = false
-    var running = false
-    var generation: UInt64 = 0
+    var lifecycle = MicrophoneLifecycle.Demand(prepared: false, running: false, generation: 0)
 }
 
 /// The one input engine, built once per microphone and kept prepared, so a take is only a start and a
@@ -62,19 +61,21 @@ actor MicrophoneCapture {
     func sync() throws(MicrophoneError) {
         defer { if isDropped.load(ordering: .relaxed) { tearDown() } }
         let wanted = demand.withLock { $0 }
-        guard !isDropped.load(ordering: .relaxed), wanted.prepared || wanted.running else { return tearDown() }
-        if engine == nil || wanted.device != device || wanted.generation != generation {
-            tearDown()
-            try build(for: wanted.device, generation: wanted.generation)
+        guard !isDropped.load(ordering: .relaxed), wanted.lifecycle.prepared || wanted.lifecycle.running else {
+            return tearDown()
         }
-        guard let engine, wanted.running != engine.isRunning else { return }
-        if wanted.running {
+        if engine == nil || wanted.device != device || wanted.lifecycle.generation != generation {
+            tearDown()
+            try build(for: wanted.device, generation: wanted.lifecycle.generation)
+        }
+        guard let engine, wanted.lifecycle.running != engine.isRunning else { return }
+        if wanted.lifecycle.running {
             do {
                 try engine.start()
             } catch {
                 logger.error("start failed, building again: \(error.localizedDescription, privacy: .public)")
                 tearDown()
-                try build(for: wanted.device, generation: wanted.generation)
+                try build(for: wanted.device, generation: wanted.lifecycle.generation)
                 do {
                     try self.engine?.start()
                 } catch {
@@ -104,10 +105,11 @@ actor MicrophoneCapture {
         self.device = device
         self.generation = generation
         try installTap()
+        let engineID = ObjectIdentifier(engine)
         observer = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
         ) { [weak self] _ in
-            Task { await self?.configurationChanged() }
+            Task { await self?.configurationChanged(for: engineID) }
         }
     }
 
@@ -132,8 +134,8 @@ actor MicrophoneCapture {
     }
 
     // Rebuilding after any configuration change avoids stale AUHAL state after wake or device switches.
-    private func configurationChanged() {
-        guard engine != nil else { return }
+    private func configurationChanged(for engineID: ObjectIdentifier) {
+        guard let engine, ObjectIdentifier(engine) == engineID else { return }
         logger.info("configuration changed, rebuilding microphone engine")
         tearDown()
         try? sync()

@@ -44,7 +44,8 @@ struct MenuContent: View {
             title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection, showsCurrent: true)
         Divider()
         if updater.isAvailable {
-            Button("Check for Updates…") { updater.checkForUpdates() }
+            let label = updater.availableUpdateVersion.map { "Update Available (v\($0))…" } ?? "Check for Updates…"
+            Button(label) { updater.checkForUpdates() }
                 .disabled(!updater.canCheckForUpdates)
         }
         Button("Setup…") { setup.show() }

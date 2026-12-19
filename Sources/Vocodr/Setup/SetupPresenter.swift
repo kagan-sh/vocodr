@@ -69,10 +69,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         closeSidecar()
-        let others = NSApp.windows.contains {
-            $0 !== window && $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel)
-        }
-        if !others { NSApp.setActivationPolicy(.accessory) }
+        NSApp.demoteIfNoWindows(excluding: window)
     }
 
     func allowMicrophone() async {
