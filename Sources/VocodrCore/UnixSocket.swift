@@ -25,7 +25,7 @@ public enum SocketServer {
                 throw UnixSocket.lastError("bind")
             }
             guard chmod(path, 0o600) == 0 else { throw UnixSocket.lastError("chmod") }
-            guard Darwin.listen(fd, 16) == 0 else { throw UnixSocket.lastError("listen") }
+            guard Darwin.listen(fd, SOMAXCONN) == 0 else { throw UnixSocket.lastError("listen") }
         } catch {
             close(fd)
             throw error
