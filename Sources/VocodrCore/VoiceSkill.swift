@@ -1,4 +1,9 @@
 public enum VoiceSkill {
+    public static func installCommand(cli: String = "vocodr") -> String {
+        let quoted = cli.contains(" ") ? "'\(cli)'" : cli
+        return "mkdir -p ~/.claude/skills/vocodr && \(quoted) skill > ~/.claude/skills/vocodr/SKILL.md"
+    }
+
     /// Printed by `vocodr skill`; the output is also an installable SKILL.md.
     public static let text = """
         ---

@@ -23,6 +23,8 @@ struct PreferencesTests {
         #expect(preferences.pace == .normal)
         #expect(preferences.hearingModel == "parakeet-tdt-v3")
         #expect(preferences.voiceModel == "caramel-2-male")
+        #expect(preferences.setupStep == .welcome)
+        #expect(!preferences.dismissedSetup)
     }
 
     @Test func keepsChangesAcrossLaunches() throws {
@@ -36,6 +38,8 @@ struct PreferencesTests {
         preferences.pace = .quick
         preferences.hearingModel = "parakeet-tdt-v2"
         preferences.voiceModel = "kokoro-heart"
+        preferences.setupStep = .models
+        preferences.dismissedSetup = true
         let again = Preferences(store: store)
         #expect(again.talkShortcut.label == "⌘K")
         #expect(!again.addsVoiceLine)
@@ -46,6 +50,8 @@ struct PreferencesTests {
         #expect(again.pace == .quick)
         #expect(again.hearingModel == "parakeet-tdt-v2")
         #expect(again.voiceModel == "kokoro-heart")
+        #expect(again.setupStep == .models)
+        #expect(again.dismissedSetup)
     }
 
     @Test func readsSettingsSavedUnderTheirKeys() {

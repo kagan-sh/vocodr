@@ -159,22 +159,7 @@ private struct ModelRow: View {
             .controlSize(.small)
             .accessibilityLabel("Download \(entry.name), \(Bytes.text(library.downloadSize(of: entry)))")
         case .downloading(let fraction):
-            ProgressView(value: fraction) {
-                EmptyView()
-            } currentValueLabel: {
-                Text(
-                    library.timeLeft[entry.id].map {
-                        "\($0.formatted(.units(width: .abbreviated, maximumUnitCount: 1))) left"
-                    } ?? " ")
-            }
-            .progressViewStyle(CableProgressStyle())
-            .frame(width: 120)
-            .accessibilityLabel("Downloading \(entry.name)")
-            Button("Cancel", systemImage: "xmark.circle.fill") { library.cancel(entry.id) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Cancel the download of \(entry.name)")
+            DownloadProgress(entry: entry, fraction: fraction, library: library)
         case .downloaded, .active:
             if let playSample {
                 Button("Play Sample", systemImage: "play.circle", action: playSample)
@@ -183,6 +168,31 @@ private struct ModelRow: View {
                     .accessibilityLabel("Play a sample of \(entry.name)")
             }
         }
+    }
+}
+
+struct DownloadProgress: View {
+    let entry: CatalogEntry
+    let fraction: Double
+    let library: ModelLibrary
+
+    var body: some View {
+        ProgressView(value: fraction) {
+            EmptyView()
+        } currentValueLabel: {
+            Text(
+                library.timeLeft[entry.id].map {
+                    "\($0.formatted(.units(width: .abbreviated, maximumUnitCount: 1))) left"
+                } ?? " ")
+        }
+        .progressViewStyle(CableProgressStyle())
+        .frame(width: 120)
+        .accessibilityLabel("Downloading \(entry.name)")
+        Button("Cancel", systemImage: "xmark.circle.fill") { library.cancel(entry.id) }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel("Cancel the download of \(entry.name)")
     }
 }
 

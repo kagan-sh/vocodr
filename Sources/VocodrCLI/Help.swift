@@ -29,7 +29,7 @@ enum Help {
 
         Prints the voice mode rules for agents: when to speak, what to say, and how. Needs no
         running app. The output is also a SKILL.md:
-        mkdir -p ~/.claude/skills/vocodr && vocodr skill > ~/.claude/skills/vocodr/SKILL.md
+        \(VoiceSkill.installCommand())
         """
 
     private static let say = """

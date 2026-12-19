@@ -22,6 +22,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let loginItem = LoginItem()
     lazy var pill = PillPresenter(dictation: dictation, voice: voice)
     lazy var knob = MenuBarKnob(dictation: dictation, voice: voice)
+    lazy var setup = SetupPresenter(
+        dictation: dictation, voice: voice, preferences: preferences, library: library, devices: devices,
+        microphone: microphone, loginItem: loginItem
+    )
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         signal(SIGPIPE, SIG_IGN)
@@ -34,7 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             dictation.refresh()
             voice.refresh()
         }
-        Task { await library.prepare() }
+        Task {
+            await library.prepare()
+            if Rehearsal.takes == nil { setup.openIfNeeded() }
+        }
         if let takes = Rehearsal.takes { Task { await Rehearsal.run(takes, with: dictation) } }
     }
 
@@ -65,7 +72,8 @@ struct VocodrApp: App {
         MenuBarExtra {
             MenuContent(
                 dictation: delegate.dictation, voice: delegate.voice,
-                preferences: delegate.preferences, library: delegate.library, devices: delegate.devices
+                preferences: delegate.preferences, library: delegate.library, devices: delegate.devices,
+                setup: delegate.setup
             )
         } label: {
             MenuBarLabel(

@@ -38,4 +38,22 @@ struct VoiceSkillTests {
         #expect(PasteText.voiceLine.contains("`vocodr skill`"))
         #expect(PasteText.voiceLine.contains("`vocodr say`"))
     }
+
+    @Test(arguments: [
+        ("vocodr", "&& vocodr skill >"),
+        (
+            "/Applications/Vocodr.app/Contents/Helpers/vocodr",
+            "&& /Applications/Vocodr.app/Contents/Helpers/vocodr skill >"
+        ),
+        (
+            "/Volumes/T D/Vocodr.app/Contents/Helpers/vocodr",
+            "&& '/Volumes/T D/Vocodr.app/Contents/Helpers/vocodr' skill >"
+        ),
+    ])
+    func installCommandRunsTheGivenCLI(_ cli: String, _ part: String) {
+        let command = VoiceSkill.installCommand(cli: cli)
+        #expect(command.hasPrefix("mkdir -p ~/.claude/skills/vocodr "))
+        #expect(command.contains(part))
+        #expect(command.hasSuffix("> ~/.claude/skills/vocodr/SKILL.md"))
+    }
 }

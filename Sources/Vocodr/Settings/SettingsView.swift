@@ -57,7 +57,11 @@ struct SettingsView: View {
         .tint(Pedal.ember)
         .preferredColorScheme(.dark)
         .background(JoinsActiveSpace())
-        .onDisappear { NSApp.setActivationPolicy(.accessory) }
+        .onDisappear {
+            if !NSApp.windows.contains(where: { $0.identifier == SetupPresenter.windowID && $0.isVisible }) {
+                NSApp.setActivationPolicy(.accessory)
+            }
+        }
     }
 
     @ViewBuilder

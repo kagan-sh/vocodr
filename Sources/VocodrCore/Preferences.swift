@@ -17,6 +17,8 @@ public final class Preferences {
         static let hearingModel = "hearingModel"
         static let voiceModel = "voiceModel"
         static let pace = "pace"
+        static let setupStep = "setupStep"
+        static let dismissedSetup = "dismissedSetup"
     }
 
     public var talkShortcut: Shortcut {
@@ -50,6 +52,13 @@ public final class Preferences {
         didSet { store.set(voiceModel, forKey: Key.voiceModel) }
     }
 
+    public var setupStep: SetupStep {
+        didSet { store.set(setupStep.rawValue, forKey: Key.setupStep) }
+    }
+    public var dismissedSetup: Bool {
+        didSet { store.set(dismissedSetup, forKey: Key.dismissedSetup) }
+    }
+
     @ObservationIgnored private let store: UserDefaults
 
     public init(store: UserDefaults = .standard) {
@@ -65,5 +74,7 @@ public final class Preferences {
         pace = (store.object(forKey: Key.pace) as? Double).map(Pace.init(nearest:)) ?? .normal
         hearingModel = store.string(forKey: Key.hearingModel) ?? "parakeet-tdt-v3"
         voiceModel = store.string(forKey: Key.voiceModel) ?? "caramel-2-male"
+        setupStep = SetupStep(rawValue: store.integer(forKey: Key.setupStep)) ?? .welcome
+        dismissedSetup = store.bool(forKey: Key.dismissedSetup)
     }
 }

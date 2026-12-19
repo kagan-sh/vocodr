@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// kagan's night behind the Settings window: deep navy, film grain and a faint etched hatch, like a
-/// woodcut sky. Increase Contrast leaves the plain navy.
+/// woodcut sky. In light mode it is cream paper with navy hatch. Increase Contrast leaves the plain color.
 struct NightSky: View {
     enum Depth {
         case window
@@ -10,12 +10,13 @@ struct NightSky: View {
 
     var depth = Depth.window
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ZStack {
             LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
             if contrast != .increased {
-                Grain().opacity(0.5)
+                Grain().opacity(colorScheme == .dark ? 0.5 : 0.25)
                 Canvas { context, size in
                     var hatch = Path()
                     var x = -size.height
@@ -24,7 +25,7 @@ struct NightSky: View {
                         hatch.addLine(to: CGPoint(x: x + size.height, y: 0))
                         x += 9
                     }
-                    context.stroke(hatch, with: .color(Pedal.cream.opacity(0.035)), lineWidth: 0.5)
+                    context.stroke(hatch, with: .color(ink.opacity(0.035)), lineWidth: 0.5)
                 }
             }
         }
@@ -32,23 +33,30 @@ struct NightSky: View {
         .accessibilityHidden(true)
     }
 
+    private var ink: Color {
+        colorScheme == .dark ? Pedal.cream : Pedal.navy
+    }
+
     private var colors: [Color] {
-        switch depth {
-        case .window: [Pedal.deepNavy, Color(hex: 0x0B0F1A)]
-        case .sidebar: [Color(hex: 0x0C1120), Color(hex: 0x070A13)]
+        switch (depth, colorScheme == .dark) {
+        case (.window, true): [Pedal.deepNavy, Color(hex: 0x0B0F1A)]
+        case (.sidebar, true): [Color(hex: 0x0C1120), Color(hex: 0x070A13)]
+        case (.window, false): [Color(hex: 0xF4EFE5), Color(hex: 0xE9E2D4)]
+        case (.sidebar, false): [Color(hex: 0xE6DECE), Color(hex: 0xDDD4C2)]
         }
     }
 }
 
-/// A section title in the silkscreen style: small caps, tracked, cream at 60 percent.
+/// A section title in the silkscreen style: small caps, tracked, cream (navy in light mode) at 60 percent.
 struct NightHeader: View {
     let text: String
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Text(text.uppercased())
             .font(.system(size: 10, weight: .bold))
             .tracking(1.6)
-            .foregroundStyle(Pedal.cream.opacity(0.6))
+            .foregroundStyle((colorScheme == .dark ? Pedal.cream : Pedal.navy).opacity(0.6))
             .accessibilityAddTraits(.isHeader)
     }
 }

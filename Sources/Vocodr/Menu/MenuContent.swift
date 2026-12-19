@@ -8,6 +8,7 @@ struct MenuContent: View {
     let preferences: Preferences
     let library: ModelLibrary
     @Bindable var devices: AudioDevices
+    let setup: SetupPresenter
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -38,6 +39,7 @@ struct MenuContent: View {
         DevicePicker(
             title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection, showsCurrent: true)
         Divider()
+        Button("Setup…") { setup.show() }
         Button("Settings…") {
             // A menu bar app may not take focus from the front app; a regular app may.
             // SettingsView turns the Dock icon off again when the window closes.

@@ -18,17 +18,22 @@ enum PasteRefusal: Error {
 final class Paster {
     private static let restoreDelay: Duration = .milliseconds(250)
 
-    private var prompted = false
+    private static var asked = false
     // The person's clipboard while ours is on it, until it is put back.
     private var restore: (saved: [NSPasteboardItem], task: Task<Void, Never>)?
 
     /// Asks for Accessibility once; after that only checks, so a missing grant does not pop the
-    /// system dialog on every press.
+    /// system dialog on every press. The first ask puts Vocodr in the list in System Settings.
+    @discardableResult
+    static func askForAccessibility() -> Bool {
+        let options = ["AXTrustedCheckOptionPrompt": !asked] as CFDictionary
+        asked = true
+        return AXIsProcessTrustedWithOptions(options)
+    }
+
     func checkReady() throws(PasteRefusal) {
         if IsSecureEventInputEnabled() { throw .secureInput }
-        let options = ["AXTrustedCheckOptionPrompt": !prompted] as CFDictionary
-        prompted = true
-        if !AXIsProcessTrustedWithOptions(options) { throw .noAccessibility }
+        if !Self.askForAccessibility() { throw .noAccessibility }
     }
 
     /// Returns as soon as Cmd-V is sent; the clipboard is restored after.
