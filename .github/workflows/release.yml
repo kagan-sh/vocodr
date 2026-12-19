@@ -185,7 +185,7 @@ jobs:
             .build/artifacts/sparkle/Sparkle/bin/generate_appcast \
               --ed-key-file - \
               --download-url-prefix "https://github.com/kagan-sh/vocodr/releases/download/${TAG}/" \
-              --link "https://vocodr.kagan.sh/" \
+              --link "https://vocodr.app/" \
               --full-release-notes-url "https://github.com/kagan-sh/vocodr/releases/tag/${TAG}" \
               -o dist/appcast.xml \
               dist
@@ -300,7 +300,7 @@ jobs:
             url "https://github.com/kagan-sh/vocodr/releases/download/v#{version}/Vocodr_#{version}_arm64.dmg"
             name "Vocodr"
             desc "Voice driver for your agents"
-            homepage "https://vocodr.kagan.sh/"
+            homepage "https://vocodr.app/"
 
             livecheck do
               url :url
