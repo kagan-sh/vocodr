@@ -3,8 +3,10 @@ Copyright 2026 Altynbek Orumbayev (MakerX)
 
 Licensed under the Apache License, Version 2.0 (LICENSE).
 
-The app includes FluidAudio (https://github.com/FluidInference/FluidAudio),
-licensed under the Apache License, Version 2.0.
+The app includes:
+- FluidAudio (https://github.com/FluidInference/FluidAudio), licensed under the
+  Apache License, Version 2.0.
+- Sparkle (https://sparkle-project.org), licensed under the MIT License.
 
 Models are not in this repository or the app. Settings › Models downloads the
 ones the person picks from pinned Hugging Face commits (Resources/catalog.json):

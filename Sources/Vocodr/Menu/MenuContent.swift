@@ -9,6 +9,7 @@ struct MenuContent: View {
     let library: ModelLibrary
     @Bindable var devices: AudioDevices
     let setup: SetupPresenter
+    let updater: Updater
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -42,6 +43,10 @@ struct MenuContent: View {
         DevicePicker(
             title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection, showsCurrent: true)
         Divider()
+        if updater.isAvailable {
+            Button("Check for Updates…") { updater.checkForUpdates() }
+                .disabled(!updater.canCheckForUpdates)
+        }
         Button("Setup…") { setup.show() }
         Button("Settings…") {
             // A menu bar app may not take focus from the front app; a regular app may.

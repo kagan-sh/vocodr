@@ -81,11 +81,19 @@ jobs:
             ~/.npm
           key: spm-xcode-27.3-${{ hashFiles('Package.resolved', 'Package.swift', 'scripts/tools.sh') }}
           restore-keys: spm-xcode-27.3-
-      - name: Stamp version
+      - name: Stamp version and Sparkle key
         env:
           VERSION: ${{ needs.tag.outputs.version }}
           BUILD: ${{ github.run_number }}
-        run: scripts/release-version.sh stamp "$VERSION" "$BUILD"
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -eu
+          if [ -z "$SPARKLE_PRIVATE_KEY" ]; then
+            echo "::error::Missing required release secret: SPARKLE_PRIVATE_KEY"
+            exit 1
+          fi
+          scripts/release-version.sh stamp "$VERSION" "$BUILD"
+          printf '%s' "$SPARKLE_PRIVATE_KEY" | scripts/release-version.sh sparkle-key
       - name: Import Apple signing certificate
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -164,6 +172,21 @@ jobs:
           xcrun stapler staple "$dmg"
           xcrun stapler validate "$dmg"
           spctl -a -t open --context context:primary-signature -v "$dmg"
+      - name: Generate Sparkle appcast
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -eu
+          printf '%s' "$SPARKLE_PRIVATE_KEY" | \
+            .build/artifacts/sparkle/Sparkle/bin/generate_appcast \
+              --ed-key-file - \
+              --download-url-prefix "https://github.com/kagan-sh/vocodr/releases/download/${TAG}/" \
+              --link "https://vocodr.kagan.sh/" \
+              --full-release-notes-url "https://github.com/kagan-sh/vocodr/releases/tag/${TAG}" \
+              -o dist/appcast.xml \
+              dist
+          grep -q 'sparkle:edSignature=' dist/appcast.xml
       - name: Clean up signing keychain
         if: always()
         run: |
@@ -171,11 +194,13 @@ jobs:
           if [ -f "$keychain" ]; then
             security delete-keychain "$keychain" || true
           fi
-      - name: Upload DMG artifact
+      - name: Upload release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installers-macos
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/appcast.xml
           if-no-files-found: error
 
   publish:
@@ -258,6 +283,8 @@ jobs:
 
             depends_on macos: ">= :tahoe"
             depends_on arch: :arm64
+
+            auto_updates true
 
             app "Vocodr.app"
             binary "#{appdir}/Vocodr.app/Contents/Helpers/vocodr"

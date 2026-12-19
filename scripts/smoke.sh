@@ -25,7 +25,7 @@ fail() { echo "smoke: $*" >&2; exit 1; }
 
 scripts/bundle.sh debug - "$app" >"$work/build.log" 2>&1 || { cat "$work/build.log" >&2; fail "the build failed"; }
 plutil -replace CFBundleIdentifier -string "$id" "$app/Contents/Info.plist"
-codesign --force --options runtime --entitlements Resources/Vocodr.entitlements --sign - "$app" 2>/dev/null
+codesign --force --entitlements Resources/Vocodr.entitlements --sign - "$app" 2>/dev/null
 
 mkdir -p "$data"
 VOCODR_DATA_DIR="$data" "$app/Contents/MacOS/Vocodr" >"$work/app.log" 2>&1 &
