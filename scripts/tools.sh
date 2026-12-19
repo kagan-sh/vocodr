@@ -15,6 +15,8 @@ actionlint=1.7.12
 actionlint_sha=aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f
 shellcheck=0.12.0
 shellcheck_sha=c014f7e5f766d68c9ce6f2cd322f8c2b7e531dc7ad7f008b30ec76b6d606a307
+zizmor=1.33.1
+zizmor_sha=68516d45723aac36e9c87c47d56e8418009fcb919c6ceb44514d85b9d0c1c011
 
 # A cached tool is kept only while it reports the pinned version.
 fetch() {
@@ -51,6 +53,7 @@ case ${1:-} in
     fetch gitleaks "$gitleaks" "https://github.com/gitleaks/gitleaks/releases/download/v$gitleaks/gitleaks_${gitleaks}_darwin_arm64.tar.gz" "$gitleaks_sha"
     fetch actionlint "$actionlint" "https://github.com/rhysd/actionlint/releases/download/v$actionlint/actionlint_${actionlint}_darwin_arm64.tar.gz" "$actionlint_sha"
     fetch shellcheck "$shellcheck" "https://github.com/koalaman/shellcheck/releases/download/v$shellcheck/shellcheck-v$shellcheck.darwin.aarch64.tar.gz" "$shellcheck_sha" "shellcheck-v$shellcheck/shellcheck"
+    fetch zizmor "$zizmor" "https://github.com/zizmorcore/zizmor/releases/download/v$zizmor/zizmor-aarch64-apple-darwin.tar.gz" "$zizmor_sha"
     echo "$bin"
     ;;
   *) echo "usage: scripts/tools.sh [run <ast-grep|jscpd> args...]" >&2; exit 2 ;;

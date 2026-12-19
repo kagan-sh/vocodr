@@ -56,6 +56,10 @@ public enum ModelFetch {
                         try handle.truncate(atOffset: 0)
                         offset = 0
                     case .body(let data):
+                        guard offset + Int64(data.count) <= file.size else {
+                            try? files.removeItem(at: partial)
+                            throw ModelFetchError.badHash(file.path)
+                        }
                         try handle.write(contentsOf: data)
                         offset += Int64(data.count)
                     }

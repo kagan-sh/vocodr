@@ -14,11 +14,11 @@ When sources disagree, the code and its tests win, then this file, then `docs/`.
   through the real socket.
 - Before you push, run `scripts/check.sh` (the pre-push hook does): the same steps as CI (format,
   shell lint, commit message samples, comment rules, size budget, leftovers, typos, duplicates,
-  workflow lint, secrets, build, tests, smoke). It takes about 20 seconds warm.
+  workflow lint and audit, secrets, build, tests, smoke). It takes about 20 seconds warm.
 - `scripts/install.sh` builds a release, signs it with your Apple Development identity, installs it
   to `/Applications/Vocodr.app` and starts it. Check the result with `vocodr status`.
-- Pinned tools come from `scripts/tools.sh` (typos, gitleaks, actionlint and shellcheck by sha256; ast-grep and jscpd at their
-  pinned versions through npx when the installed one differs). swift-format is Xcode's, checked
+- Pinned tools come from `scripts/tools.sh` (typos, gitleaks, actionlint, shellcheck and zizmor by
+  sha256; ast-grep and jscpd at their pinned versions through npx when the installed one differs). swift-format is Xcode's, checked
   against `scripts/swift-format-version`.
 
 - A merge to `main` never publishes a release: no workflow publishes on a push or a tag. A release

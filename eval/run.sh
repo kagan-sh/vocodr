@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")"
 name="$1"; shift
-[ -d node_modules ] || npm ci --silent
+[ -d node_modules ] || npm ci --ignore-scripts --silent
 # The shipped arm is whatever the CLI and voice line in Sources/ say today.
 (cd .. && swift build --product VocodrCLI >/dev/null)
 cli="$(cd .. && swift build --show-bin-path)/VocodrCLI"

@@ -32,6 +32,7 @@ echo "jscpd: no clones"
 step "workflows"
 "$tools/actionlint" -shellcheck "$tools/shellcheck"
 echo "actionlint: clean"
+"$tools/zizmor" --offline --quiet .github
 step "secrets"
 scripts/secret-scan.sh
 step "build (warnings are errors)"
