@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import VocodrCore
 
 enum PasteRefusal: Error {
     case secureInput
@@ -43,7 +44,11 @@ final class Paster {
         let saved = restore?.saved ?? board.pasteboardItems?.map(Self.copy) ?? []
         restore?.task.cancel()
         board.clearContents()
-        board.setString(text, forType: .string)
+        let item = NSPasteboardItem()
+        for (type, data) in PasteText.pasteboardItem(text) {
+            item.setData(data, forType: NSPasteboard.PasteboardType(type))
+        }
+        board.writeObjects([item])
         let ours = board.changeCount
         try? await Task.sleep(for: .milliseconds(60))
         Self.post(kVK_ANSI_V, flags: .maskCommand)
