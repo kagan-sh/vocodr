@@ -3,10 +3,6 @@ import Testing
 import VocodrCore
 
 struct ShortcutTests {
-    @Test func talkIsOptionSpace() {
-        #expect(Shortcut.talk.label == "⌥Space")
-    }
-
     @Test(arguments: [ShortcutModifiers(), .shift])
     func refusesAKeyThatStillTypes(_ modifiers: ShortcutModifiers) {
         #expect(throws: ShortcutRefusal.noModifier) {

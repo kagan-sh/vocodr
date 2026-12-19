@@ -14,7 +14,7 @@ struct PreferencesTests {
 
     @Test func defaults() {
         let preferences = Preferences(store: store)
-        #expect(preferences.talkShortcut == .talk)
+        #expect(preferences.talkShortcut.label == "⌥Space")
         #expect(preferences.addsVoiceLine)
         #expect(!preferences.sendsAfterPasting)
         #expect(preferences.playsListenClick)
@@ -48,9 +48,16 @@ struct PreferencesTests {
         #expect(again.voiceModel == "kokoro-heart")
     }
 
-    @Test func readsTheVoiceStepsSavedBeforeThisVersion() {
+    @Test func readsSettingsSavedUnderTheirKeys() {
         store.set(7, forKey: "voiceSteps")
-        #expect(Preferences(store: store).voiceSteps == 7)
+        store.set(false, forKey: "addsVoiceLine")
+        store.set("kokoro-heart", forKey: "voiceModel")
+        store.set("parakeet-tdt-v2", forKey: "hearingModel")
+        let preferences = Preferences(store: store)
+        #expect(preferences.voiceSteps == 7)
+        #expect(!preferences.addsVoiceLine)
+        #expect(preferences.voiceModel == "kokoro-heart")
+        #expect(preferences.hearingModel == "parakeet-tdt-v2")
     }
 
     @Test(arguments: [(3.0, Pace.quicker), (0.1, .slower), (0.93, .slow), (1.04, .normal), (1.16, .quicker)])

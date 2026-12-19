@@ -28,8 +28,10 @@ struct VoiceSkillTests {
         #expect(VoiceSkill.text.contains("never whether you speak"))
     }
 
-    @Test func voiceLineCoversOnlyItsOwnMessage() {
-        #expect(PasteText.voiceLine.hasPrefix("(Voice mode, this message only:"))
+    @Test func theSkillQuotesTheVoiceLineItWaitsFor() throws {
+        let colon = try #require(PasteText.voiceLine.firstIndex(of: ":"))
+        let opening = PasteText.voiceLine.dropFirst()[...colon]
+        #expect(VoiceSkill.text.contains("(\"\(opening)"))
     }
 
     @Test func voiceLinePointsAtTheSkill() {

@@ -55,9 +55,11 @@ struct StatusTests {
         #expect(status.isListening == listening)
     }
 
-    @Test(arguments: [Status.notice("Copied instead."), .failed("No microphone.")])
-    func aMessageIsShownAsIs(_ status: Status) {
-        #expect(["Copied instead.", "No microphone."].contains(status.text))
+    @Test(arguments: [
+        (Status.notice("Copied instead."), "Copied instead."), (.failed("No microphone."), "No microphone."),
+    ])
+    func aMessageIsShownAsIs(_ status: Status, _ text: String) {
+        #expect(status.text == text)
     }
 }
 
