@@ -25,7 +25,8 @@ How each part behaves, and what was measured. The README has the short version.
 - The menu bar knob swings between ticks while it listens or speaks: a few angles drawn at
   launch, four a second (still with Reduce Motion on).
 - The menu shows the status light (lit: ready; half lit: loading; dark: not loaded) and what it
-  is doing, **Talk**, **Stop Speaking**, and the **Voice** (the downloaded voices),
+  is doing, a hint for the talk key, **Stop Speaking** (while it speaks), **Paste Last
+  Dictation** (the last take again; it keeps the audio when a transcription fails), and the **Voice** (the downloaded voices),
   **Microphone** and **Speaker** submenus.
 - **Settings…** (⌘,), on kagan's night palette: the talk shortcut (it needs ⌘, ⌥ or ⌃), the
   haptic tap, open at login (off by default), the voice line, a live mic level, the listening

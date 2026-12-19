@@ -131,24 +131,9 @@ final class Dictation {
         _ = hotkey?.register(preferences.talkShortcut)
     }
 
-    var canToggle: Bool {
-        switch status {
-        case .ready, .notice, .sending, .starting, .recording: true
-        case .loading, .transcribing, .failed: false
-        }
-    }
-
-    func toggle() {
-        act(on: gesture.toggle(), at: .eventNow)
-    }
-
     /// A key edge at `time`, on the hot key's clock.
     func handle(_ edge: HotkeyEdge, at time: Duration) {
-        act(on: edge == .press ? gesture.press(at: time) : gesture.release(at: time), at: time)
-    }
-
-    private func act(on action: HotkeyAction?, at time: Duration) {
-        switch action {
+        switch edge == .press ? gesture.press(at: time) : gesture.release(at: time) {
         case .start: beginRecording(pressedAt: time)
         case .stop: finishRecording()
         case nil: break
