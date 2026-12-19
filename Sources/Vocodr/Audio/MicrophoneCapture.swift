@@ -23,6 +23,7 @@ struct MicrophoneDemand: Equatable, Sendable {
     var device: AudioDeviceID?
     var prepared = false
     var running = false
+    var generation: UInt64 = 0
 }
 
 /// The one input engine, built once per microphone and kept prepared, so a take is only a start and a
@@ -39,6 +40,7 @@ actor MicrophoneCapture {
     private let isDropped = Atomic(false)
     private var engine: AVAudioEngine?
     private var device: AudioDeviceID?
+    private var generation: UInt64 = 0
     private var observer: (any NSObjectProtocol)?
     private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "microphone")
 
@@ -61,9 +63,9 @@ actor MicrophoneCapture {
         defer { if isDropped.load(ordering: .relaxed) { tearDown() } }
         let wanted = demand.withLock { $0 }
         guard !isDropped.load(ordering: .relaxed), wanted.prepared || wanted.running else { return tearDown() }
-        if engine == nil || wanted.device != device {
+        if engine == nil || wanted.device != device || wanted.generation != generation {
             tearDown()
-            try build(for: wanted.device)
+            try build(for: wanted.device, generation: wanted.generation)
         }
         guard let engine, wanted.running != engine.isRunning else { return }
         if wanted.running {
@@ -72,7 +74,7 @@ actor MicrophoneCapture {
             } catch {
                 logger.error("start failed, building again: \(error.localizedDescription, privacy: .public)")
                 tearDown()
-                try build(for: wanted.device)
+                try build(for: wanted.device, generation: wanted.generation)
                 do {
                     try self.engine?.start()
                 } catch {
@@ -84,7 +86,7 @@ actor MicrophoneCapture {
         }
     }
 
-    private func build(for device: AudioDeviceID?) throws(MicrophoneError) {
+    private func build(for device: AudioDeviceID?, generation: UInt64) throws(MicrophoneError) {
         let started = ContinuousClock.now
         defer { logger.info("built for device \(device ?? 0) in \(ContinuousClock.now - started, privacy: .public)") }
         let engine = AVAudioEngine()
@@ -100,6 +102,7 @@ actor MicrophoneCapture {
         engine.prepare()
         self.engine = engine
         self.device = device
+        self.generation = generation
         try installTap()
         observer = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
@@ -128,18 +131,11 @@ actor MicrophoneCapture {
         }
     }
 
-    // A connecting headset moves the engine to the new default; only a new engine goes back to the pick.
+    // Rebuilding after any configuration change avoids stale AUHAL state after wake or device switches.
     private func configurationChanged() {
-        guard let engine else { return }
-        let moved = device.map { engine.inputNode.auAudioUnit.deviceID != $0 } ?? false
-        logger.info("configuration changed, microphone moved: \(moved, privacy: .public)")
-        if moved {
-            tearDown()
-        } else {
-            engine.stop()
-            try? installTap()
-            engine.prepare()
-        }
+        guard engine != nil else { return }
+        logger.info("configuration changed, rebuilding microphone engine")
+        tearDown()
         try? sync()
     }
 

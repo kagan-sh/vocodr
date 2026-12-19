@@ -20,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     lazy var commands = AgentCommands(voice: voice, dictation: dictation)
     let loginItem = LoginItem()
+    let updater = Updater()
+    private var powerObservers: [any NSObjectProtocol] = []
     lazy var pill = PillPresenter(dictation: dictation, voice: voice, preferences: preferences)
     lazy var knob = MenuBarKnob(dictation: dictation, voice: voice)
     lazy var setup = SetupPresenter(
@@ -32,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.servicesProvider = ReadAloudService(commands: commands)
         listenForAgents()
         devices.start()
+        watchPower()
         dictation.start()
         _ = pill
         library.onChange = { [unowned self] in
@@ -54,6 +57,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }()
 
+    private func watchPower() {
+        let center = NSWorkspace.shared.notificationCenter
+        powerObservers = [
+            center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.microphone.sleep() }
+            },
+            center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    self?.devices.refresh()
+                    self?.microphone.wake()
+                }
+            },
+        ]
+    }
+
     private func listenForAgents() {
         let commands = commands
         do {
@@ -73,7 +91,7 @@ struct VocodrApp: App {
             MenuContent(
                 dictation: delegate.dictation, voice: delegate.voice,
                 preferences: delegate.preferences, library: delegate.library, devices: delegate.devices,
-                setup: delegate.setup
+                setup: delegate.setup, updater: delegate.updater
             )
         } label: {
             MenuBarLabel(
@@ -84,7 +102,7 @@ struct VocodrApp: App {
             SettingsView(
                 dictation: delegate.dictation, voice: delegate.voice, preferences: delegate.preferences,
                 devices: delegate.devices, microphone: delegate.microphone, loginItem: delegate.loginItem,
-                library: delegate.library
+                library: delegate.library, updater: delegate.updater
             )
         }
         .windowResizability(.contentSize)

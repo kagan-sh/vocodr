@@ -1,5 +1,6 @@
 import AVFoundation
 import Synchronization
+import VocodrCore
 
 /// The microphone for dictation and for the Sound page's level. One engine serves both: it runs
 /// while a take or the level needs it, and stays built and prepared in between, so the next take
@@ -21,6 +22,7 @@ final class Microphone {
     private let tap = MicrophoneTap()
     private var capture: MicrophoneCapture
     private var device: AudioDeviceID?
+    private var lifecycle = MicrophoneLifecycle()
     private var users: Set<User> = []
     private var pendingStart: StartSignal?
 
@@ -34,9 +36,20 @@ final class Microphone {
         sync()
     }
 
+    func sleep() {
+        lifecycle.sleep()
+        sync()
+    }
+
+    func wake() {
+        lifecycle.wake()
+        sync()
+    }
+
     /// Opens a take; returns once its first sound has arrived. Throws `.notResponding` when the
     /// microphone has not started within five seconds, and `.closed` when the take ended first.
     func beginTake() async throws(MicrophoneError) {
+        let started = ContinuousClock.now
         meter.reset()
         let signal = StartSignal()
         pendingStart = signal
@@ -55,10 +68,16 @@ final class Microphone {
         limit.cancel()
         pendingStart = nil
         guard case .failure(let error) = result else { return }
-        if error == .notResponding { replaceCapture() }
+        let shouldReset = MicrophoneLifecycle.shouldResetCapture(
+            timedOut: error == .notResponding,
+            closedBeforeAudioElapsed: error == .closed ? ContinuousClock.now - started : nil
+        )
+        if shouldReset { replaceCapture() }
         if error != .closed {
             _ = tap.close()
             users.remove(.take)
+            sync()
+        } else if shouldReset {
             sync()
         }
         throw error
@@ -100,7 +119,10 @@ final class Microphone {
 
     private func sync(onFailure: (@Sendable (MicrophoneError) -> Void)? = nil) {
         let allowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-        capture.want(MicrophoneDemand(device: device, prepared: allowed, running: allowed && !users.isEmpty))
+        let next = lifecycle.demand(allowed: allowed, active: !users.isEmpty)
+        capture.want(
+            MicrophoneDemand(
+                device: device, prepared: next.prepared, running: next.running, generation: next.generation))
         let capture = capture
         Task {
             do throws(MicrophoneError) {

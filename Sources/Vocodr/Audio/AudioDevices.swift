@@ -106,6 +106,10 @@ final class AudioDevices {
         }
     }
 
+    func refresh() {
+        scanner?.refresh()
+    }
+
     private func apply(_ found: DeviceScanner.Found) {
         microphones.devices = found.microphones
         microphones.systemDefault = found.defaultMicrophone
@@ -143,6 +147,10 @@ private final class DeviceScanner: Sendable {
                 [weak self] _, _ in self?.changed()
             }
         }
+    }
+
+    func refresh() {
+        changed()
     }
 
     private func changed() {

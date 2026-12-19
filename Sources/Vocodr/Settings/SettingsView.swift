@@ -41,6 +41,7 @@ struct SettingsView: View {
     let microphone: Microphone
     let loginItem: LoginItem
     let library: ModelLibrary
+    let updater: Updater
     @State private var page = SettingsPage.general
 
     var body: some View {
@@ -67,7 +68,8 @@ struct SettingsView: View {
     @ViewBuilder
     private var detail: some View {
         switch page {
-        case .general: GeneralSettings(dictation: dictation, preferences: preferences, loginItem: loginItem)
+        case .general:
+            GeneralSettings(dictation: dictation, preferences: preferences, loginItem: loginItem, updater: updater)
         case .sound: SoundSettings(preferences: preferences, devices: devices, level: MicLevel(microphone: microphone))
         case .voice: VoiceSettings(voice: voice, preferences: preferences, library: library)
         case .models: ModelsSettings(library: library, dictation: dictation, voice: voice)
@@ -97,6 +99,7 @@ private struct GeneralSettings: View {
     let dictation: Dictation
     @Bindable var preferences: Preferences
     let loginItem: LoginItem
+    let updater: Updater
 
     var body: some View {
         Form {
@@ -129,6 +132,24 @@ private struct GeneralSettings: View {
                 Toggle(isOn: $preferences.sendsAfterPasting) {
                     Text("Send after pasting")
                     Text("Counts down 3 seconds, then presses Return. Esc stops it.")
+                }
+            }
+            if updater.isAvailable {
+                Section {
+                    Toggle(
+                        "Check for updates automatically",
+                        isOn: Binding(
+                            get: { updater.automaticallyChecksForUpdates },
+                            set: { updater.setAutomaticallyChecks($0) }))
+                    Toggle(
+                        "Download updates automatically",
+                        isOn: Binding(
+                            get: { updater.automaticallyDownloadsUpdates },
+                            set: { updater.setAutomaticallyDownloads($0) })
+                    )
+                    .disabled(!updater.automaticallyChecksForUpdates)
+                    Button("Check for Updates…") { updater.checkForUpdates() }
+                        .disabled(!updater.canCheckForUpdates)
                 }
             }
         }
@@ -232,61 +253,6 @@ private struct VoiceSettings: View {
                     }
                 }
             }
-        }
-    }
-}
-
-private struct AboutSettings: View {
-    let catalog: Catalog
-    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-    private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-
-    var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 14) {
-                    Image(nsImage: NSApp.applicationIconImage)
-                        .resizable()
-                        .frame(width: 64, height: 64)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Vocodr").font(.title2.weight(.semibold))
-                        Text("Version \(version) (\(build))").foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
-            Section {
-                license("FluidAudio", project: "https://github.com/FluidInference/FluidAudio", license: "Apache-2.0")
-                ForEach(catalog.models.filter { !$0.sources.isEmpty }) { entry in
-                    license(
-                        entry.name, project: "https://huggingface.co/\(entry.sources[0].repo)", license: entry.license)
-                }
-            } header: {
-                NightHeader(text: "Licenses")
-            }
-        }
-    }
-
-    private static let licenseURLs = [
-        "Apache-2.0": "https://www.apache.org/licenses/LICENSE-2.0",
-        "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
-        "MIT": "https://opensource.org/license/mit",
-    ]
-
-    private func license(_ name: String, project: String, license: String) -> some View {
-        LabeledContent(name) {
-            HStack {
-                if let url = URL(string: project) {
-                    Link("Project", destination: url)
-                        .accessibilityLabel("\(name) project page")
-                }
-                if let url = Self.licenseURLs[license].flatMap(URL.init(string:)) {
-                    Link(license, destination: url)
-                        .accessibilityLabel("\(name) license, \(license)")
-                }
-            }
-            .foregroundStyle(Pedal.ember)
         }
     }
 }

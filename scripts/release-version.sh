@@ -2,6 +2,7 @@
 # Validate release versions against git v* tags and stamp Resources/Info.plist.
 #   scripts/release-version.sh check <version>
 #   scripts/release-version.sh stamp <version> [build-number]
+#   scripts/release-version.sh sparkle-key [Info.plist]   (reads SPARKLE_PRIVATE_KEY on stdin)
 #   scripts/release-version.sh --test
 set -eu
 
@@ -81,6 +82,39 @@ with open(path, "w", encoding="utf-8") as f:
 PY
 }
 
+stamp_sparkle_key() {
+  plist=${1:-Resources/Info.plist}
+  key=$(cat)
+  pub=$(SPARKLE_KEY="$key" swift - <<'SWIFT'
+import CryptoKit
+import Foundation
+
+let text = (ProcessInfo.processInfo.environment["SPARKLE_KEY"] ?? "")
+    .trimmingCharacters(in: .whitespacesAndNewlines)
+guard let secret = Data(base64Encoded: text) else {
+    fputs("sparkle-key: input is not valid base64\n", stderr)
+    exit(1)
+}
+let publicBytes: Data
+if secret.count == 32 {
+    guard let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: secret) else {
+        fputs("sparkle-key: invalid 32-byte Ed25519 seed\n", stderr)
+        exit(1)
+    }
+    publicBytes = key.publicKey.rawRepresentation
+} else if secret.count == 96 {
+    publicBytes = Data(secret[64..<96])
+} else {
+    fputs("sparkle-key: expected 32-byte or 96-byte Sparkle EdDSA key, got \(secret.count) bytes\n", stderr)
+    exit(1)
+}
+print(publicBytes.base64EncodedString())
+SWIFT
+  )
+  [ -n "$pub" ] || { echo "sparkle-key: empty public key" >&2; exit 1; }
+  plutil -replace SUPublicEDKey -string "$pub" "$plist"
+}
+
 case "${1:-}" in
   --test)
     dir=$(mktemp -d)
@@ -110,6 +144,8 @@ case "${1:-}" in
     stamp_version "0.2.0" "42" "$dir/Info.plist"
     grep -q '<key>CFBundleShortVersionString</key><string>0.2.0</string>' "$dir/Info.plist"
     grep -q '<key>CFBundleVersion</key><string>42</string>' "$dir/Info.plist"
+    printf '%s' "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" | stamp_sparkle_key "$dir/Info.plist"
+    plutil -extract SUPublicEDKey raw "$dir/Info.plist" | grep -qx 'O2onvM62pC1io6jQKm8Nc2UyFXcd4kOmOsBIoYtZ2ik='
     echo "release-version: all checks passed"
     ;;
   check)
@@ -119,8 +155,11 @@ case "${1:-}" in
     [ $# -ge 2 ] || { echo "usage: release-version.sh stamp <version> [build-number]" >&2; exit 2; }
     stamp_version "$2" "${3:-}"
     ;;
+  sparkle-key)
+    stamp_sparkle_key "${2:-Resources/Info.plist}"
+    ;;
   *)
-    echo "usage: release-version.sh check <version> | stamp <version> [build-number] | --test" >&2
+    echo "usage: release-version.sh check <version> | stamp <version> [build-number] | sparkle-key [Info.plist] | --test" >&2
     exit 2
     ;;
 esac
