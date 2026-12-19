@@ -37,3 +37,9 @@ jobs:
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: printf '%s\n' "$BODY" | scripts/attribution-check.sh
+      - name: Follow the PR template
+        # Dependabot writes its own body, so the template check skips it.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: printf '%s' "$BODY" | scripts/pr-body-check.sh
