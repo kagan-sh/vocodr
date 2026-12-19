@@ -22,17 +22,4 @@ public struct ModelFolders: Sendable {
                 files.fileExists(atPath: url(of: file, from: source, in: entry.id).path(percentEncoded: false))
             }
     }
-
-    public func adoptSharedWeights(_ catalog: Catalog) {
-        let files = FileManager.default
-        for entry in catalog.models {
-            let weights = catalog.weights(of: entry)
-            guard weights != entry, let (source, file) = weights.files.first else { continue }
-            guard files.fileExists(atPath: url(of: file, from: source, in: entry.id).path(percentEncoded: false)) else {
-                continue
-            }
-            guard (try? files.moveItem(at: folder(of: entry.id), to: folder(of: weights.id))) != nil else { continue }
-            try? files.createDirectory(at: folder(of: entry.id), withIntermediateDirectories: true)
-        }
-    }
 }

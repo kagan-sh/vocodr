@@ -72,9 +72,9 @@ final class ModelLibrary {
         shelf.isReady(entry)
     }
 
-    /// Moves files from where earlier versions kept them, then reads what is on disk.
+    /// Finishes deletes a quit cut short, then reads what is on disk.
     func prepare() async {
-        await Self.adoptEarlierFiles(catalog)
+        await Self.removeUnfinishedDeletes()
         let installed = await Self.scan(catalog)
         shelf = ModelShelf(installed: installed)
         logger.info("installed: \(installed.sorted().joined(separator: ", "), privacy: .public)")
@@ -192,37 +192,12 @@ final class ModelLibrary {
             }.map(\.id))
     }
 
-    // Slices 1 and 2 kept Parakeet and Silero in FluidAudio's folder, Caramel-2 in `caramel-2`, and an
-    // env without Qwen3-TTS in `helper`. Files that match the catalog move in; the rest is deleted, and
-    // so are deletes that a quit cut short. Then weights kept in a voice's folder move to their part.
-    private nonisolated static func adoptEarlierFiles(_ catalog: Catalog) async {
-        let fluidAudio = URL.applicationSupportDirectory.appending(path: "FluidAudio/Models")
-        let earlier = [
-            ("caramel-2-male", AppPaths.support.appending(path: "caramel-2")),
-            ("parakeet-tdt-v3", fluidAudio.appending(path: "parakeet-tdt-0.6b-v3")),
-            ("silero-vad", fluidAudio.appending(path: "silero-vad")),
-        ]
+    // A quit can cut short the removal of a deleted model's folder, which `delete` moved aside.
+    private nonisolated static func removeUnfinishedDeletes() async {
         let files = FileManager.default
-        for (id, old) in earlier where files.fileExists(atPath: old.path(percentEncoded: false)) {
-            guard let entry = catalog.entry(id) else { continue }
-            let weights = catalog.weights(of: entry)
-            try? files.createDirectory(at: folders.folder(of: id), withIntermediateDirectories: true)
-            for (source, file) in weights.files {
-                let from = old.appending(path: file.path)
-                let to = folders.url(of: file, from: source, in: weights.id)
-                guard !files.fileExists(atPath: to.path(percentEncoded: false)), FileHash.matches(from, file) else {
-                    continue
-                }
-                try? files.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? files.moveItem(at: from, to: to)
-            }
-            try? files.removeItem(at: old)
-        }
-        try? files.removeItem(at: AppPaths.support.appending(path: "helper"))
         let support = (try? files.contentsOfDirectory(at: AppPaths.support, includingPropertiesForKeys: nil)) ?? []
         for unfinished in support where unfinished.lastPathComponent.hasPrefix("deleting-") {
             try? files.removeItem(at: unfinished)
         }
-        folders.adoptSharedWeights(catalog)
     }
 }

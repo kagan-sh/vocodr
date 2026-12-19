@@ -23,16 +23,6 @@ struct ModelFoldersTests {
         Set(catalog.models.filter { $0.engine != .uv && folders.isComplete($0) }.map(\.id))
     }
 
-    @Test func anEarlierInstallKeepsItsVoiceAndMovesItsWeightsToThePart() throws {
-        defer { try? FileManager.default.removeItem(at: root) }
-        try write("model.bin", in: "ryan")
-        folders.adoptSharedWeights(catalog)
-        #expect(installed() == ["weights", "ryan"])
-        #expect(FileManager.default.fileExists(atPath: folders.folder(of: "weights").appending(path: "model.bin").path))
-        folders.adoptSharedWeights(catalog)
-        #expect(installed() == ["weights", "ryan"], "a second launch changes nothing")
-    }
-
     @Test func aSpeakerIsDownloadedOnlyWhenItsFolderIsThere() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         try write("model.bin", in: "weights")
