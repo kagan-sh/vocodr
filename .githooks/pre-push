@@ -1,0 +1,5 @@
+#!/bin/sh
+# Every check CI runs, before anything leaves this machine. About 20 seconds warm.
+set -eu
+cd "$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)"
+scripts/check.sh

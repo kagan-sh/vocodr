@@ -1,5 +1,6 @@
 #!/bin/sh
-# Formatting and the comment rules on what is staged, so a commit takes about a second. CI builds and tests.
+# Formatting and the comment rules on what is staged, so a commit takes about a second. pre-push and
+# CI run everything else (scripts/check.sh).
 set -eu
 cd "$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)"
 scripts/format-check.sh --staged
