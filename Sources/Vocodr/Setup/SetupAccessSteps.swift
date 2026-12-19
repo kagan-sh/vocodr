@@ -6,16 +6,17 @@ struct WelcomeStep: View {
         VStack(alignment: .leading, spacing: 0) {
             StepHeader(
                 step: .welcome, title: "Talk to any agent. Hear it talk back.",
-                lead: "Hold a key and speak. Vocodr types it where your cursor is, and your agent answers out loud. "
-                    + "Everything runs on this Mac.")
+                lead: "Vocodr lives in your menu bar. Click any agent's chat box, hold a key, and speak — "
+                    + "Vocodr pastes your words with a short cue so your agent answers out loud. "
+                    + "Typed messages stay silent.")
             SetupCard {
                 VStack(spacing: 10) {
                     HStack(spacing: 0) {
                         stage("You talk", "mic")
                         wire
-                        stage("Text", "text.alignleft")
+                        stage("Text + cue", "text.alignleft")
                         wire
-                        stage("Any agent", "apple.terminal")
+                        stage("Any agent", "text.bubble")
                         wire
                         stage("Voice back", "speaker.wave.2")
                     }
@@ -100,8 +101,8 @@ struct PasteStep: View {
         VStack(alignment: .leading, spacing: 12) {
             StepHeader(
                 step: .paste, title: "Let Vocodr paste for you",
-                lead: "To put your words in the app you are using, Vocodr presses ⌘V for you. "
-                    + "System Settings lists this under Privacy & Security.")
+                lead: "To paste your words into the app you are using, Vocodr presses ⌘V for you. "
+                    + "macOS calls this Accessibility under Privacy & Security — Vocodr only uses it to paste.")
             SetupCard {
                 HStack(spacing: 14) {
                     Image(systemName: "hand.raised")

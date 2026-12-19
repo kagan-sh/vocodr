@@ -10,7 +10,8 @@ struct TalkKeyStep: View {
         VStack(alignment: .leading, spacing: 0) {
             StepHeader(
                 step: .talkKey, title: "Your talk key",
-                lead: "Hold it to talk and let go to paste. Tap it to keep listening, and tap again to stop.")
+                lead: "Hold it to talk and let go to paste, or tap to start and tap to stop. "
+                    + "Press Esc anytime to cancel listening or stop speech.")
             SetupCard {
                 VStack(spacing: 16) {
                     Text(shortcut.label)
@@ -50,15 +51,19 @@ struct TryItStep: View {
         VStack(alignment: .leading, spacing: 10) {
             StepHeader(
                 step: .tryIt, title: "Try it",
-                lead: "Hold \(setup.preferences.talkShortcut.label) and say something. Your words land in the box.")
+                lead: "Hold \(setup.preferences.talkShortcut.label) and say something. Your words land in the box "
+                    + "with a short voice cue at the end — that tells your agent to reply out loud for that message only."
+            )
             SetupCard {
                 VStack(alignment: .leading, spacing: 10) {
                     if let blocker = setup.state.tryItBlocker {
                         SetupStatus(light: .off, title: "Not yet", detail: blocker)
+                    } else if status == .loading {
+                        SetupStatus(light: .blinking, title: status.text, detail: "Warming up the speech model…")
                     } else {
                         SetupStatus(
                             light: status.isListening ? .on : status == .transcribing ? .blinking : .off,
-                            title: status.text, detail: "Hold the key while you talk.")
+                            title: status.text, detail: "Hold the key while you talk. Typed messages stay silent.")
                     }
                     TextField("Your words land here", text: $heard, axis: .vertical)
                         .lineLimit(2...4)
@@ -95,6 +100,8 @@ struct TryItStep: View {
 struct AgentsStep: View {
     let setup: SetupPresenter
     @State private var cli: String?
+    @State private var cliInstalledOnPath = true
+    @State private var cliMessage: String?
     @State private var copied = false
 
     var body: some View {
@@ -102,7 +109,20 @@ struct AgentsStep: View {
         VStack(alignment: .leading, spacing: 10) {
             StepHeader(
                 step: .agents, title: "Let your agents talk back",
-                lead: "Run this once in Terminal. It gives Claude Code the voice skill, so its replies come out loud.")
+                lead: "Any shell-capable agent (Claude Code, Codex, Cursor, OpenCode) speaks back via the pasted "
+                    + "voice cue once `vocodr` is installed. Save the skill once for sharper replies.")
+            if !cliInstalledOnPath {
+                SetupCard {
+                    HStack(spacing: 12) {
+                        SetupStatus(
+                            light: .off, title: "Install the vocodr command",
+                            detail: cliMessage ?? "Agents run `vocodr say` to speak back.")
+                        Spacer()
+                        Button("Install CLI") { installCLI() }
+                            .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
             SetupCard {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(command)
@@ -113,7 +133,7 @@ struct AgentsStep: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(.background.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
                     HStack {
-                        Text("Other agents: `vocodr skill` prints the same rules.")
+                        Text("Optional for Claude Code · other agents read `vocodr skill` automatically.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -129,9 +149,11 @@ struct AgentsStep: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Open Vocodr at login")
-                        Text("So the talk key always works.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+                        Text(
+                            "Vocodr stays in your menu bar — focus any chat box, hold \(setup.preferences.talkShortcut.label), and press Return."
+                        )
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                     }
                     Spacer()
                     Toggle(
@@ -147,8 +169,38 @@ struct AgentsStep: View {
         }
         .task {
             setup.loginItem.refresh()
-            cli = await Self.commandName()
+            let found = await Self.commandName()
+            cli = found
+            cliInstalledOnPath = found == "vocodr"
         }
+    }
+
+    private func installCLI() {
+        let source = Bundle.main.bundleURL.appending(path: "Contents/Helpers/vocodr")
+        let files = FileManager.default
+        let candidates = [
+            URL(filePath: "/opt/homebrew/bin/vocodr"),
+            URL(filePath: "/usr/local/bin/vocodr"),
+            files.homeDirectoryForCurrentUser.appending(path: ".local/bin/vocodr"),
+        ]
+        for destination in candidates {
+            let folder = destination.deletingLastPathComponent()
+            if destination.path.hasPrefix(files.homeDirectoryForCurrentUser.path) {
+                try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+            }
+            guard files.isWritableFile(atPath: folder.path(percentEncoded: false)) else { continue }
+            try? files.removeItem(at: destination)
+            do {
+                try files.createSymbolicLink(at: destination, withDestinationURL: source)
+                cli = "vocodr"
+                cliInstalledOnPath = true
+                cliMessage = nil
+                return
+            } catch {
+                continue
+            }
+        }
+        cliMessage = "Could not link automatically. Link Contents/Helpers/vocodr into your PATH."
     }
 
     // The app runs with launchd's short PATH, so ask the person's login shell whether it finds

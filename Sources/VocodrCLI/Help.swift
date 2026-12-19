@@ -12,7 +12,7 @@ enum Help {
     }
 
     private static let root = """
-        vocodr: speak out loud on this Mac, in a local voice (Caramel-2 male).
+        vocodr: speak out loud on this Mac, in your picked local voice.
 
           vocodr skill          print how to speak in voice mode (read it once)
           vocodr say "<text>"   speak the text; returns at once (--tone to set the tone)
