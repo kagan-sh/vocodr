@@ -80,6 +80,19 @@ struct ModelFetchTests {
         #expect(!exists(partial))
     }
 
+    @Test func aServerSendingMoreThanThePinnedSizeIsCutOff() async throws {
+        let server = try FixtureServer(body: Self.body + Data(count: 4 * Self.body.count))
+        let reports = Mutex<[Int64]>([])
+        await #expect(throws: ModelFetchError.badHash("model.bin")) {
+            try await ModelFetch.fetch(try pinned(), from: server.url, to: destination) { bytes in
+                reports.withLock { $0.append(bytes) }
+            }
+        }
+        #expect(reports.withLock { $0 }.allSatisfy { $0 <= Self.body.count })
+        #expect(!exists(destination))
+        #expect(!exists(partial))
+    }
+
     @Test func aMissingFileFailsWithoutRetrying() async throws {
         let server = try FixtureServer(body: Self.body, behaviour: .answers(status: 404))
         await #expect(throws: ModelFetchError.http(404, "model.bin")) { _ = try await fetch(from: server) }
