@@ -107,7 +107,7 @@ private struct SetupModelRow: View {
     }
 }
 
-// uv installs the voice helper's Python. Vocodr fetches its own pinned copy; Homebrew is the way by hand.
+// uv installs the voice helper's Python. Vocodr fetches its own pinned copy; a uv the user can rewrite never counts.
 private struct UVRow: View {
     let voice: CatalogEntry
     let uv: UVInstall
@@ -140,7 +140,7 @@ private struct UVRow: View {
                 }
             }
             if case .failed(let reason) = uv.state {
-                Text("\(reason) Or install it in Terminal: brew install uv")
+                Text("\(reason) Check the connection and try again.")
                     .font(.caption)
                     .foregroundStyle(.red)
                     .textSelection(.enabled)

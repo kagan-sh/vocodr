@@ -8,7 +8,7 @@ enum HelperEnvironmentError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .uvMissing: "The voice helper is installed with uv. Install uv in Setup, or with: brew install uv"
+        case .uvMissing: "The voice helper is installed with uv. Install uv in Setup › Models."
         case .notBundled: "The voice helper project is missing from the app. Reinstall Vocodr."
         case .failed(let status): "uv could not install the voice helper (exit \(status)). See \(HelperLog.path)."
         }
@@ -36,7 +36,11 @@ enum HelperEnvironment {
         guard let project else { throw HelperEnvironmentError.notBundled }
         guard let uv = UV.find() else { throw HelperEnvironmentError.uvMissing }
         let status = try await ChildProcess.run(
-            uv, ["sync", "--frozen", "--project", project.path(percentEncoded: false)],
+            uv,
+            [
+                "sync", "--frozen", "--no-config", "--no-build", "--python-preference", "only-managed", "--project",
+                project.path(percentEncoded: false),
+            ],
             environment: ["HOME": NSHomeDirectory(), "UV_PROJECT_ENVIRONMENT": folder.path(percentEncoded: false)],
             output: HelperLog.open())
         guard status == 0 else { throw HelperEnvironmentError.failed(status) }

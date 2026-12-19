@@ -27,32 +27,57 @@ struct UVInstallTests {
         archive = try Data(contentsOf: tarball)
     }
 
-    private func pinned(sha256: String) throws -> PinnedFile {
-        let json = #"{"path": "uv.tar.gz", "size": \#(archive.count), "sha256": "\#(sha256)"}"#
+    private static let script = Data("#!/bin/sh\n".utf8)
+
+    private static func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func pin(_ path: String, size: Int, sha256: String) throws -> PinnedFile {
+        let json = #"{"path": "\#(path)", "size": \#(size), "sha256": "\#(sha256)"}"#
         return try JSONDecoder().decode(PinnedFile.self, from: Data(json.utf8))
     }
 
-    private var installed: Bool {
-        FileManager.default.isExecutableFile(atPath: UV.ownCopy(in: support).path(percentEncoded: false))
+    private func install(archiveSHA256: String? = nil, binarySHA256: String? = nil) async throws {
+        let server = try FixtureServer(body: archive)
+        try await UV.install(
+            try Self.pin("uv.tar.gz", size: archive.count, sha256: archiveSHA256 ?? Self.sha256(archive)),
+            binary: try Self.pin("uv", size: Self.script.count, sha256: binarySHA256 ?? Self.sha256(Self.script)),
+            from: server.url, in: support
+        ) { _ in }
     }
 
-    @Test func installsUVWhenTheChecksumMatches() async throws {
-        let server = try FixtureServer(body: archive)
-        let sha256 = SHA256.hash(data: archive).map { String(format: "%02x", $0) }.joined()
-        try await UV.install(try pinned(sha256: sha256), from: server.url, in: support) { _ in }
-        #expect(installed)
-        #expect(UV.find(support: support, home: folder.url) == UV.ownCopy(in: support))
+    private var installed: Bool {
+        FileManager.default.fileExists(atPath: UV.ownCopy(in: support).path(percentEncoded: false))
+    }
+
+    private var leftovers: Bool {
+        FileManager.default.fileExists(atPath: support.appending(path: "uv-download/unpacked").path())
+    }
+
+    @Test func installsAReadOnlyUVWhenBothChecksumsMatch() async throws {
+        try await install()
+        let own = UV.ownCopy(in: support)
+        let mode = try FileManager.default.attributesOfItem(atPath: own.path())[.posixPermissions] as? NSNumber
+        #expect(mode?.intValue == 0o555)
+        let pin = try Self.pin("uv", size: Self.script.count, sha256: Self.sha256(Self.script))
+        #expect(UV.find(support: support, binary: pin, system: []) == own)
         #expect(!FileManager.default.fileExists(atPath: support.appending(path: "uv-download").path()))
     }
 
     @Test func refusesAnArchiveThatDoesNotMatchItsChecksum() async throws {
-        let server = try FixtureServer(body: archive)
         await #expect(throws: ModelFetchError.badHash("uv.tar.gz")) {
-            try await UV.install(try pinned(sha256: String(repeating: "0", count: 64)), from: server.url, in: support) {
-                _ in
-            }
+            try await install(archiveSHA256: String(repeating: "0", count: 64))
         }
         #expect(!installed)
-        #expect(!FileManager.default.fileExists(atPath: support.appending(path: "uv-download/unpacked").path()))
+        #expect(!leftovers)
+    }
+
+    @Test func refusesABinaryThatDoesNotMatchItsChecksum() async throws {
+        await #expect(throws: UVInstallError.badBinary) {
+            try await install(binarySHA256: String(repeating: "0", count: 64))
+        }
+        #expect(!installed)
+        #expect(!leftovers)
     }
 }
