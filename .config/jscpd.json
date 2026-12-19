@@ -6,5 +6,5 @@
   "absolute": false,
   "gitignore": true,
   "reporters": ["console"],
-  "ignore": ["**/.build/**", "**/node_modules/**", "**/.claude/**", "**/eval/**", "**/research/**"]
+  "ignore": ["**/.build/**", "**/node_modules/**", "**/.claude/**", "**/eval/**"]
 }
