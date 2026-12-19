@@ -24,3 +24,27 @@ updates:
       actions-security:
         applies-to: security-updates
         update-types: [minor, patch]
+  - package-ecosystem: uv
+    directory: /Helper
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      helper:
+        update-types: [minor, patch]
+      helper-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /eval
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      eval:
+        update-types: [minor, patch]
+      eval-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
