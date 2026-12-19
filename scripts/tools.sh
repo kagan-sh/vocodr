@@ -6,17 +6,18 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 bin="$root/.build/tools"
 ast_grep=$(cat "$root/scripts/ast-grep-version")
-jscpd=5.4.0
-typos=1.51.1
-typos_sha=316d50a32c3726a80ab39c6d12141b70080498973c5e8a9b068b12cde78b10c1
+jscpd=5.4.4
+typos=1.53.0
+typos_sha=a4877e9ec7062dcd4115a65184c31452dbdc59f06e42c81e13a2230710d92717
 gitleaks=8.30.1
 gitleaks_sha=b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5
 actionlint=1.7.12
 actionlint_sha=aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f
 
+# A cached tool is kept only while it reports the pinned version.
 fetch() {
-  name=$1 url=$2 sha=$3
-  [ -x "$bin/$name" ] && return 0
+  name=$1 version=$2 url=$3 sha=$4
+  if [ -x "$bin/$name" ] && "$bin/$name" --version 2>/dev/null | grep -qF "$version"; then return 0; fi
   mkdir -p "$bin"
   tmp=$(mktemp -d)
   curl -fsSL "$url" -o "$tmp/tool.tar.gz"
@@ -44,9 +45,9 @@ case ${1:-} in
     esac
     ;;
   "")
-    fetch typos "https://github.com/crate-ci/typos/releases/download/v$typos/typos-v$typos-aarch64-apple-darwin.tar.gz" "$typos_sha"
-    fetch gitleaks "https://github.com/gitleaks/gitleaks/releases/download/v$gitleaks/gitleaks_${gitleaks}_darwin_arm64.tar.gz" "$gitleaks_sha"
-    fetch actionlint "https://github.com/rhysd/actionlint/releases/download/v$actionlint/actionlint_${actionlint}_darwin_arm64.tar.gz" "$actionlint_sha"
+    fetch typos "$typos" "https://github.com/crate-ci/typos/releases/download/v$typos/typos-v$typos-aarch64-apple-darwin.tar.gz" "$typos_sha"
+    fetch gitleaks "$gitleaks" "https://github.com/gitleaks/gitleaks/releases/download/v$gitleaks/gitleaks_${gitleaks}_darwin_arm64.tar.gz" "$gitleaks_sha"
+    fetch actionlint "$actionlint" "https://github.com/rhysd/actionlint/releases/download/v$actionlint/actionlint_${actionlint}_darwin_arm64.tar.gz" "$actionlint_sha"
     echo "$bin"
     ;;
   *) echo "usage: scripts/tools.sh [run <ast-grep|jscpd> args...]" >&2; exit 2 ;;
