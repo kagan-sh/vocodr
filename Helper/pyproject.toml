@@ -5,11 +5,11 @@ description = "Caramel-2 voice helper for Vocodr: text on stdin, 48 kHz audio fr
 license = "Apache-2.0"
 requires-python = "==3.12.*"
 dependencies = [
-    "mlx==0.32.5",
-    "tokenizers==0.22.2",
-    "numpy==2.2.6",
+    "mlx==0.33.0",
+    "tokenizers==0.23.3",
+    "numpy==2.5.5",
     "scipy==1.18.1",
-    "soundfile==0.13.1",
+    "soundfile==0.14.0",
     "pyloudnorm==0.2.0",
     "mlx-audio==0.6.12",
 ]
