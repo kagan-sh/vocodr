@@ -204,6 +204,16 @@ final class Dictation {
         }
     }
 
+    func cancelTake() -> Bool {
+        guard status.isListening else { return false }
+        gesture.cancel()
+        transcript.stop()
+        microphone.dropTake()
+        status = .ready
+        logger.info("take: cancelled")
+        return true
+    }
+
     var canPasteLast: Bool {
         guard kept != nil, transcriber != nil, transcription == nil else { return false }
         switch status {

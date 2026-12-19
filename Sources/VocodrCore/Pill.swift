@@ -19,11 +19,12 @@ public enum Pill: Equatable, Sendable {
         }
     }
 
-    /// Esc stops the voice or the send. It is taken from other apps only while the pill offers it.
-    public var takesEscape: Bool {
+    /// Esc is taken from other apps only while the pill offers it; while listening, with the talk key's modifiers too.
+    public func escapeModifiers(talk: Shortcut) -> Set<ShortcutModifiers> {
         switch self {
-        case .speaking, .sending: true
-        case .idle, .listening, .working, .message: false
+        case .listening: [[], talk.modifiers]
+        case .speaking, .sending: [[]]
+        case .idle, .working, .message: []
         }
     }
 

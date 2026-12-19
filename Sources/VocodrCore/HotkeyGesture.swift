@@ -13,6 +13,7 @@ public struct HotkeyGesture: Sendable {
         case idle
         case holding(since: Duration)
         case latched
+        case cancelled
     }
 
     private var phase = Phase.idle
@@ -24,7 +25,7 @@ public struct HotkeyGesture: Sendable {
         case .idle:
             phase = .holding(since: time)
             return .start
-        case .holding:
+        case .holding, .cancelled:
             return nil
         case .latched:
             phase = .idle
@@ -33,6 +34,7 @@ public struct HotkeyGesture: Sendable {
     }
 
     public mutating func release(at time: Duration) -> HotkeyAction? {
+        if case .cancelled = phase { phase = .idle }
         guard case .holding(let since) = phase else { return nil }
         if time - since >= Self.holdThreshold {
             phase = .idle
@@ -44,5 +46,9 @@ public struct HotkeyGesture: Sendable {
 
     public mutating func reset() {
         phase = .idle
+    }
+
+    public mutating func cancel() {
+        if case .holding = phase { phase = .cancelled } else { phase = .idle }
     }
 }

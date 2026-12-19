@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     )
     lazy var commands = AgentCommands(voice: voice, dictation: dictation)
     let loginItem = LoginItem()
-    lazy var pill = PillPresenter(dictation: dictation, voice: voice)
+    lazy var pill = PillPresenter(dictation: dictation, voice: voice, preferences: preferences)
     lazy var knob = MenuBarKnob(dictation: dictation, voice: voice)
     lazy var setup = SetupPresenter(
         dictation: dictation, voice: voice, preferences: preferences, library: library, devices: devices,

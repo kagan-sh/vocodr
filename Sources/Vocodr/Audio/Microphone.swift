@@ -74,6 +74,13 @@ final class Microphone {
         return samples
     }
 
+    func dropTake() {
+        pendingStart?.finish(.failure(.closed))
+        _ = tap.close()
+        users.remove(.take)
+        sync()
+    }
+
     /// The last `seconds` heard in this take, at the hearing model's rate.
     func recent(seconds: Int) -> [Float] {
         tap.sink.suffix(seconds: seconds)
