@@ -24,6 +24,7 @@ final class Dictation {
 
     /// The words heard so far in this take.
     let transcript = LiveTranscript()
+    private(set) var outputMode = OutputMode.text
     /// When the key of the current take went down, on the hot key's clock.
     @ObservationIgnored private(set) var pressedAt = Duration.zero
 
@@ -173,6 +174,7 @@ final class Dictation {
         voice.stop()
         if preferences.playsListenClick { voice.playClick() }
         noticeTask?.cancel()
+        outputMode = .text
         self.pressedAt = pressedAt
         status = .starting
         Task { await openMicrophone(for: transcriber) }
@@ -183,7 +185,10 @@ final class Dictation {
         do throws(MicrophoneError) {
             try await microphone.beginTake()
         } catch {
-            if status == .starting, error != .closed { refuse(error.message) }
+            if status == .starting, error != .closed {
+                outputMode = .text
+                refuse(error.message)
+            }
             return
         }
         guard status == .starting else { return }
@@ -194,14 +199,31 @@ final class Dictation {
 
     private func finishRecording() {
         guard status.isListening, let transcriber else { return }
+        let mode = outputMode
         status = .transcribing
         let live = transcript.stop()
         transcription = Task {
-            defer { transcription = nil }
+            defer {
+                transcription = nil
+                outputMode = .text
+            }
             let samples = await microphone.endTake()
             await live?.value
-            await paste(.audio(samples), with: transcriber)
+            if mode == .dub {
+                await dub(samples, with: transcriber)
+            } else {
+                await paste(.audio(samples), with: transcriber)
+            }
         }
+    }
+
+    func toggleOutputMode() -> OutputMode? {
+        guard status.isListening else { return nil }
+        outputMode = outputMode.toggled
+        if preferences.tapsOnListen {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+        return outputMode
     }
 
     func cancelTake() -> Bool {
@@ -209,6 +231,7 @@ final class Dictation {
         gesture.cancel()
         transcript.stop()
         microphone.dropTake()
+        outputMode = .text
         status = .ready
         logger.info("take: cancelled")
         return true
@@ -224,6 +247,7 @@ final class Dictation {
 
     func pasteLast() {
         guard canPasteLast, let kept, let transcriber else { return }
+        outputMode = .text
         status = .transcribing
         transcription = Task {
             defer { transcription = nil }
@@ -246,10 +270,36 @@ final class Dictation {
         }
     }
 
+    private func dub(_ samples: [Float], with transcriber: Transcriber) async {
+        kept = .audio(samples)
+        do {
+            let text = try await transcriber.transcribe(samples).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else {
+                kept = nil
+                return show("Heard nothing.")
+            }
+            kept = .text(text)
+            let url = try await voice.exportTemporaryDub(text, tone: .normal)
+            try await deliverFile(url)
+            if status == .transcribing { status = .ready }
+        } catch let refusal as PasteRefusal {
+            show("\(refusal.message) Text kept in Paste Last Dictation.")
+        } catch {
+            show("Dub failed: \(error.localizedDescription)")
+        }
+    }
+
     private func deliver(_ text: String) async throws {
         switch delivery {
         case .paste: try await paster.paste(text)
         case .log: logger.info("take: heard \(text.count) characters")
+        }
+    }
+
+    private func deliverFile(_ url: URL) async throws {
+        switch delivery {
+        case .paste: try await paster.pasteFile(at: url)
+        case .log: logger.info("take: dubbed \(url.lastPathComponent, privacy: .public)")
         }
     }
 

@@ -27,6 +27,10 @@ final class PillPresenter {
         case .idle, .working, .speaking, .message: voice.stop()
         }
     }
+    @ObservationIgnored private lazy var tab = Hotkey(id: 3) { [weak self] edge, _ in
+        guard edge == .press, let self, case .listening = pill else { return }
+        _ = dictation.toggleOutputMode()
+    }
 
     init(dictation: Dictation, voice: Voice, preferences: Preferences) {
         self.dictation = dictation
@@ -49,7 +53,9 @@ final class PillPresenter {
 
     private func follow() {
         let next = withObservationTracking {
-            Pill(status: dictation.status, isSpeaking: voice.isSpeaking, voiceNotice: voice.stallNotice)
+            Pill(
+                status: dictation.status, isSpeaking: voice.isSpeaking, voiceNotice: voice.stallNotice,
+                outputMode: dictation.outputMode)
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
@@ -57,12 +63,17 @@ final class PillPresenter {
         let talk = preferences.talkShortcut
         let escapes = next.escapeModifiers(talk: talk)
         if escapes != pill.escapeModifiers(talk: talk) { takeEscape(escapes) }
+        let tabs = next.tabModifiers(talk: talk)
+        if tabs != pill.tabModifiers(talk: talk) { takeTab(tabs) }
+        let wasListening = if case .listening = pill { true } else { false }
         pill = next
-        if let announcement = next.announcement {
+        if case .listening(let mode) = next, wasListening {
+            AccessibilityNotification.Announcement(mode == .dub ? "Dub mode" : "Text mode").post()
+        } else if let announcement = next.announcement {
             AccessibilityNotification.Announcement(announcement).post()
         }
         next == .idle ? fadeOut() : fadeIn()
-        if next == .listening {
+        if case .listening = next, !wasListening {
             logger.info(
                 "take: pill shown \(Dictation.milliseconds(Duration.eventNow - self.dictation.pressedAt)) ms after the key"
             )
@@ -73,6 +84,12 @@ final class PillPresenter {
         guard !modifiers.isEmpty else { return escape.unregister() }
         let status = escape.register(keyCode: UInt32(kVK_Escape), modifiers: modifiers)
         if status != noErr { logger.error("Esc is taken: \(status)") }
+    }
+
+    private func takeTab(_ modifiers: Set<ShortcutModifiers>) {
+        guard !modifiers.isEmpty else { return tab.unregister() }
+        let status = tab.register(keyCode: UInt32(kVK_Tab), modifiers: modifiers)
+        if status != noErr { logger.error("Tab is taken: \(status)") }
     }
 
     private func fadeIn() {

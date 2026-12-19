@@ -2,8 +2,10 @@ import Testing
 import VocodrCore
 
 struct InvocationTests {
-    private func parse(_ arguments: [String], stdin: String? = nil) throws(UsageError) -> Invocation {
-        try Invocation.parse(arguments, standardInput: { stdin })
+    private func parse(_ arguments: [String], cwd: String = "/tmp/work", stdin: String? = nil) throws(UsageError)
+        -> Invocation
+    {
+        try Invocation.parse(arguments, currentDirectory: cwd, standardInput: { stdin })
     }
 
     @Test func sayJoinsItsArguments() throws {
@@ -51,11 +53,34 @@ struct InvocationTests {
 
     @Test(arguments: [
         ([], HelpTopic.root), (["--help"], .root), (["-h"], .root), (["help"], .root),
-        (["skill", "--help"], .skill), (["say", "--help"], .say), (["stop", "--help"], .stop),
-        (["status", "-h"], .status),
+        (["skill", "--help"], .skill), (["say", "--help"], .say), (["export", "--help"], .export),
+        (["stop", "--help"], .stop), (["status", "-h"], .status),
     ])
     func help(_ arguments: [String], _ topic: HelpTopic) throws {
         #expect(try parse(arguments) == .help(topic))
+    }
+
+    @Test func exportResolvesPathAndSupportsShortFlagAndStdin() throws {
+        #expect(
+            try parse(["export", "--out", "clip.m4a", "--tone", "happy", "Hello", "there."], cwd: "/tmp/work")
+                == .request(.export(text: "Hello there.", tone: .happy, path: "/tmp/work/clip.m4a")))
+        #expect(
+            try parse(["export", "-o", "/tmp/abs.wav"], stdin: "  From pipe.\n")
+                == .request(.export(text: "From pipe.", tone: .normal, path: "/tmp/abs.wav")))
+        #expect(
+            try parse(["export", "-o", "clip.m4a", "--", "--tone", "literal"], cwd: "/tmp/work")
+                == .request(.export(text: "--tone literal", tone: .normal, path: "/tmp/work/clip.m4a")))
+    }
+
+    @Test(arguments: [
+        ["export", "Hi."], ["export", "--out"], ["export", "-o", ""], ["export", "-o", "  "],
+        ["export", "-o", "clip.m4a"], ["export", "-o", "clip.mp3", "Hi."],
+        ["export", "-o", "a.m4a", "-o", "b.m4a", "Hi."],
+        ["export", "--out", "--tone", "happy", "Hi."],
+        ["export", "-o", "clip.m4a", "--tone", "excited", "Hi."],
+    ])
+    func exportRejectsInvalidUsage(_ arguments: [String]) {
+        #expect(throws: UsageError.self) { try parse(arguments) }
     }
 
     @Test func skillPrintsWithoutTheApp() throws {
@@ -81,5 +106,14 @@ struct SayRequestTests {
     @Test(arguments: ["", " ", "\n\t "])
     func refusesBlankText(_ text: String) {
         #expect(Request.say(text, tone: .happy) == nil)
+        #expect(Request.export(text, tone: .happy, to: "/tmp/out.m4a") == nil)
+    }
+
+    @Test func exportTrimsAndSetsLongerTimeout() {
+        let req = Request.export("  Hi.\n", tone: .serious, to: " /tmp/out.m4a ")
+        #expect(req == .export(text: "Hi.", tone: .serious, path: "/tmp/out.m4a"))
+        #expect(req?.timeoutSeconds == 60)
+        #expect(Request.say(text: "Hi.", tone: .normal).timeoutSeconds == 5)
+        #expect(Request.export("Hi.", tone: .normal, to: "   ") == nil)
     }
 }

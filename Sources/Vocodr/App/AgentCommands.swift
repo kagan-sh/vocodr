@@ -1,3 +1,4 @@
+import Foundation
 import VocodrCore
 
 /// Answers the `vocodr` CLI.
@@ -6,12 +7,24 @@ struct AgentCommands {
     let voice: Voice
     let dictation: Dictation
 
-    func respond(to request: Request) -> Response {
+    func say(_ text: String, tone: Tone) -> Response {
+        if case .failed(let reason) = voice.phase { return .refused(reason) }
+        voice.say(text, tone: tone)
+        return .done
+    }
+
+    func respond(to request: Request) async -> Response {
         switch request {
         case .say(let text, let tone):
-            if case .failed(let reason) = voice.phase { return .refused(reason) }
-            voice.say(text, tone: tone)
-            return .done
+            return say(text, tone: tone)
+        case .export(let text, let tone, let path):
+            do {
+                let url = URL(filePath: path)
+                try await voice.export(text, tone: tone, to: url)
+                return .exported(url.path(percentEncoded: false))
+            } catch {
+                return .refused(error.localizedDescription)
+            }
         case .stop:
             voice.stop()
             return .done

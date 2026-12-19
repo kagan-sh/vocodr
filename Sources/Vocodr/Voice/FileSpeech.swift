@@ -62,13 +62,7 @@ enum FileSpeech {
         }
         let finished = clock.now
         engine.shutDown()
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: engine.sampleRate, channels: 1),
-            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
-            let channel = buffer.floatChannelData?[0]
-        else { throw FileModeError.stopped("no audio buffer for \(samples.count) samples") }
-        buffer.frameLength = buffer.frameCapacity
-        channel.update(from: samples, count: samples.count)
-        try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+        try AudioExport.writeSync(samples, sampleRate: engine.sampleRate, to: url)
         return Timing(
             load: ready - started, firstSound: (first ?? finished) - ready,
             audioSeconds: Double(samples.count) / engine.sampleRate, making: finished - ready

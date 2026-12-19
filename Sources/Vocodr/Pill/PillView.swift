@@ -58,7 +58,7 @@ struct PillView: View {
         switch presenter.pill {
         case .idle:
             EmptyView()
-        case .listening:
+        case .listening(let mode):
             HStack(spacing: 10) {
                 RockingKnob()
                 Wave(meter: dictation.meter, tint: Pedal.navy)
@@ -67,12 +67,32 @@ struct PillView: View {
                     .lineLimit(1)
                     .truncationMode(.head)
                     .contentTransition(.opacity)
+                if mode == .dub {
+                    Label("Dub", systemImage: "waveform")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Pedal.cream)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Pedal.navy, in: Capsule())
+                        .fixedSize()
+                } else if dictation.transcript.text.isEmpty {
+                    Text("tab · dub")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Pedal.navy.opacity(0.55))
+                        .accessibilityHidden(true)
+                }
             }
             .accessibilityElement(children: .combine)
-        case .working:
-            ProgressView()
-                .controlSize(.small)
-                .accessibilityLabel("Transcribing")
+        case .working(let mode):
+            HStack(spacing: 8) {
+                ProgressView()
+                    .controlSize(.small)
+                if mode == .dub {
+                    Text("Dubbing…")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
         case .speaking:
             HStack(spacing: 10) {
                 Wave(meter: voice.meter, tint: Pedal.ember)

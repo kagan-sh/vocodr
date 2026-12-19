@@ -3,13 +3,28 @@ import Foundation
 /// One request per connection from the `vocodr` CLI to the app, as one JSON line.
 public enum Request: Codable, Equatable, Sendable {
     case say(text: String, tone: Tone)
+    case export(text: String, tone: Tone, path: String)
     case stop
     case status
+
+    public var timeoutSeconds: Int {
+        switch self {
+        case .export: 60
+        case .say, .stop, .status: 5
+        }
+    }
 
     /// A `say` of the text without its outer blank space; nil when nothing is left to say.
     public static func say(_ text: String, tone: Tone) -> Request? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : .say(text: trimmed, tone: tone)
+    }
+
+    public static func export(_ text: String, tone: Tone, to path: String) -> Request? {
+        let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedPath = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedText.isEmpty, !trimmedPath.isEmpty else { return nil }
+        return .export(text: trimmedText, tone: tone, path: trimmedPath)
     }
 }
 
@@ -22,6 +37,7 @@ public enum Tone: String, Codable, CaseIterable, Sendable {
 
 public enum Response: Codable, Equatable, Sendable {
     case done
+    case exported(String)
     case status(VoiceStatus)
     case refused(String)
 }

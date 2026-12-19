@@ -4,11 +4,18 @@ import VocodrCore
 struct PillTests {
     @Test(arguments: [
         (Status.loading, Pill.idle), (.ready, .idle), (.failed("No model."), .idle),
-        (.starting, .listening), (.recording, .listening), (.transcribing, .working), (.sending(2), .sending(2)),
-        (.notice("Heard nothing."), .message("Heard nothing.")),
+        (.starting, .listening(.text)), (.recording, .listening(.text)), (.transcribing, .working(.text)),
+        (.sending(2), .sending(2)), (.notice("Heard nothing."), .message("Heard nothing.")),
     ])
     func followsDictationWhileSilent(_ status: Status, _ pill: Pill) {
         #expect(Pill(status: status, isSpeaking: false, voiceNotice: nil) == pill)
+    }
+
+    @Test func carriesOutputModeWhileListeningAndWorking() {
+        #expect(Pill(status: .recording, isSpeaking: false, voiceNotice: nil, outputMode: .dub) == .listening(.dub))
+        #expect(Pill(status: .transcribing, isSpeaking: false, voiceNotice: nil, outputMode: .dub) == .working(.dub))
+        #expect(OutputMode.text.toggled == .dub)
+        #expect(OutputMode.dub.toggled == .text)
     }
 
     @Test(arguments: [Status.loading, .ready, .failed("No model.")])
@@ -17,21 +24,21 @@ struct PillTests {
     }
 
     @Test func listeningWinsOverSpeaking() {
-        #expect(Pill(status: .recording, isSpeaking: true, voiceNotice: nil) == .listening)
+        #expect(Pill(status: .recording, isSpeaking: true, voiceNotice: nil) == .listening(.text))
     }
 
     @Test func workingAndMessagesWinOverSpeaking() {
-        #expect(Pill(status: .transcribing, isSpeaking: true, voiceNotice: nil) == .working)
+        #expect(Pill(status: .transcribing, isSpeaking: true, voiceNotice: nil) == .working(.text))
         #expect(Pill(status: .sending(3), isSpeaking: true, voiceNotice: "Skipped.") == .sending(3))
         #expect(Pill(status: .notice("Not pasted."), isSpeaking: true, voiceNotice: nil) == .message("Not pasted."))
     }
 
     @Test func aVoiceNoticeShowsOverSpeakingButNotOverATake() {
         #expect(Pill(status: .ready, isSpeaking: true, voiceNotice: "Skipped.") == .message("Skipped."))
-        #expect(Pill(status: .recording, isSpeaking: true, voiceNotice: "Skipped.") == .listening)
+        #expect(Pill(status: .recording, isSpeaking: true, voiceNotice: "Skipped.") == .listening(.text))
     }
 
-    @Test(arguments: [Pill.idle, .working, .message("Heard nothing.")])
+    @Test(arguments: [Pill.idle, .working(.text), .working(.dub), .message("Heard nothing.")])
     func leavesEscapeToOtherAppsUnlessThePillOffersIt(_ pill: Pill) {
         #expect(pill.escapeModifiers(talk: .talk).isEmpty)
     }
@@ -41,8 +48,17 @@ struct PillTests {
         #expect(pill.escapeModifiers(talk: .talk) == [[]])
     }
 
-    @Test func takesEscapeWithAndWithoutTheTalkModifiersWhileListening() {
-        #expect(Pill.listening.escapeModifiers(talk: .talk) == [[], .option])
+    @Test func takesEscapeAndTabWithAndWithoutTheTalkModifiersWhileListening() throws {
+        #expect(Pill.listening(.text).escapeModifiers(talk: .talk) == [[], .option])
+        #expect(Pill.listening(.text).tabModifiers(talk: .talk) == [[], .option])
+        #expect(Pill.listening(.dub).tabModifiers(talk: .talk) == [[], .option])
+        let commandTalk = try Shortcut(keyCode: 49, key: "Space", modifiers: .command)
+        #expect(Pill.listening(.text).tabModifiers(talk: commandTalk) == [[]])
+    }
+
+    @Test(arguments: [Pill.idle, .working(.text), .working(.dub), .speaking, .sending(2), .message("Done.")])
+    func leavesTabToOtherAppsUnlessListening(_ pill: Pill) {
+        #expect(pill.tabModifiers(talk: .talk).isEmpty)
     }
 
     @Test func dictationStartedMidSpeechTakesEscapeForTheTake() {
@@ -52,7 +68,10 @@ struct PillTests {
 
     @Test func announcesEveryStateButIdle() {
         #expect(Pill.idle.announcement == nil)
-        #expect(Pill.listening.announcement == "Listening")
+        #expect(Pill.listening(.text).announcement == "Listening")
+        #expect(Pill.listening(.dub).announcement == "Listening, Dub mode")
+        #expect(Pill.working(.text).announcement == "Transcribing")
+        #expect(Pill.working(.dub).announcement == "Dubbing")
         #expect(Pill.speaking.announcement == "Speaking. Press Escape to stop.")
         #expect(Pill.sending(3).announcement == "Sending in 3. Press Escape to stop.")
         #expect(Pill.sending(2).announcement == "2")
