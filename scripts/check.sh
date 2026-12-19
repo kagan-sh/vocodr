@@ -16,6 +16,7 @@ step "shell scripts"
 echo "shellcheck: clean"
 step "commit messages"
 scripts/commit-msg-test.sh
+scripts/pr-body-check.sh --test
 step "release version"
 scripts/release-version.sh --test
 step "comment rules"

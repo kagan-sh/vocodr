@@ -1,4 +1,4 @@
-Closes #<!-- one line per issue; delete the line when the PR closes none -->
+Closes #<!-- one line per issue, owner/repo#n for another repo; delete the line when the PR closes none -->
 
 ## What
 
@@ -14,8 +14,15 @@ Closes #<!-- one line per issue; delete the line when the PR closes none -->
 
 A decision the diff cannot explain: a trade-off, a workaround, an approach you rejected.
 
-## Tried by hand
+## Screenshots
 
-For a change to the hotkey, microphone, paste, a real voice or model downloads: what you did in the
-installed app and what happened (AGENTS.md says why CI cannot cover these).
+Required when changing anything user-facing and visual (before/after or final UI).
+
+## Notes
+
+What you saw and deliberately left alone; follow-ups.
+
+## Test plan
+
+- [ ] what a reviewer can repeat (include hand-tested mic, hotkey, paste, voice or model changes)
 -->
