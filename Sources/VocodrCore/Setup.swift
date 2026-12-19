@@ -75,4 +75,8 @@ public struct SetupState: Equatable, Sendable {
         if !canPaste { return "Turn on paste access first: your words are pasted into the box below." }
         return nil
     }
+
+    public static func pastePaneName(macOSMajorVersion: Int) -> String {
+        macOSMajorVersion >= 27 ? "Device Control and Data Access" : "Accessibility"
+    }
 }

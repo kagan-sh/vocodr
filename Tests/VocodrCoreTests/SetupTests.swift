@@ -53,4 +53,11 @@ struct SetupTests {
         #expect(SetupStep.paste.next == .models)
         #expect(SetupStep.allCases.filter(\.checksTheMac) == [.microphone, .paste, .models])
     }
+
+    @Test(arguments: [
+        (26, "Accessibility"), (27, "Device Control and Data Access"), (28, "Device Control and Data Access"),
+    ])
+    func pastePaneNameMatchesMacOSVersion(majorVersion: Int, expected: String) {
+        #expect(SetupState.pastePaneName(macOSMajorVersion: majorVersion) == expected)
+    }
 }

@@ -22,6 +22,7 @@
 # +74: review fixes — race-free capture teardown/close, wake settle callback, Sparkle gentle reminders, and shared activation policy.
 # +555: vocodr export CLI/socket/AudioExport/VoiceExportQueue (.m4a/.wav) and Tab Dub mode (pill, hotkey, dictation, file paste, tests).
 # +7: restore moved-device guard in MicrophoneCapture.configurationChanged to prevent infinite rebuild loop after setDeviceID.
-total 8858
+# +18: macOS 27 paste-pane name in Setup and Paster plus stale-toggle recovery hint in PermissionSidecar.
+total 8876
 # +45: Dictation toggles Text/Dub mode while listening and exports+pastes dubbed audio files.
 file Sources/Vocodr/Dictation/Dictation.swift 354

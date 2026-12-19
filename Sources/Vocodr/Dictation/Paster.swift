@@ -8,8 +8,12 @@ enum PasteRefusal: Error {
 
     var message: String {
         switch self {
-        case .secureInput: "Secure input is on (a password field?). Not pasted."
-        case .noAccessibility: "Allow Vocodr in Privacy & Security > Accessibility, then try again."
+        case .secureInput:
+            return "Secure input is on (a password field?). Not pasted."
+        case .noAccessibility:
+            let pane = SetupState.pastePaneName(
+                macOSMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+            return "Allow Vocodr in Privacy & Security > \(pane), then try again."
         }
     }
 }

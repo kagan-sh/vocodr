@@ -114,6 +114,14 @@ private struct SidecarView: View {
                 Text("2. Turn its switch on. macOS may ask for your password.")
             }
             .font(.callout)
+            if !allowed {
+                Text("Already on? Switch it off, remove it with **−**, then drag Vocodr back in.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(
+                        "Already on? Switch it off, remove it with the minus button, then drag Vocodr back in.")
+            }
             HStack(spacing: 8) {
                 StatusLight(state: allowed ? .on : .blinking)
                 Text(allowed ? "Allowed. You can close System Settings." : "Waiting for the switch…")
