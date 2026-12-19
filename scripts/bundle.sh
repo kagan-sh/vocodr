@@ -1,12 +1,20 @@
 #!/bin/sh
 # Build Vocodr.app at <app> and sign it: scripts/bundle.sh <debug|release> <identity> <app>.
-# Identity "-" signs ad hoc (CI and the smoke test); install.sh passes a stable Apple identity.
+# Identity "-" signs ad hoc (CI and the smoke test); install.sh and releases pass a real identity.
 set -eu
 cd "$(dirname "$0")/.."
 [ $# -eq 3 ] || { echo "usage: scripts/bundle.sh <debug|release> <identity> <app>" >&2; exit 2; }
 config=$1
 sign_id=$2
 app=$3
+
+sign() {
+  if [ "$sign_id" = "-" ]; then
+    codesign --force --options runtime --sign "$sign_id" "$@"
+  else
+    codesign --force --options runtime --timestamp --sign "$sign_id" "$@"
+  fi
+}
 
 swift build -c "$config" --product Vocodr
 swift build -c "$config" --product VocodrCLI
@@ -26,8 +34,12 @@ cp -R "$fluid/LICENSE" "$fluid/ThirdPartyLicenses" "$app/Contents/Resources/Lice
 swift scripts/build_icon.swift Resources/Logo.svg "$app/Contents/Resources/AppIcon.icns"
 for bundle in "$bin"/*.bundle; do
   case $bundle in *Tests.bundle) continue ;; esac
-  [ -e "$bundle" ] && cp -R "$bundle" "$app/Contents/Resources/"
+  if [ -e "$bundle" ]; then
+    dest="$app/Contents/Resources/$(basename "$bundle")"
+    cp -R "$bundle" "$dest"
+    sign "$dest"
+  fi
 done
-codesign --force --options runtime --sign "$sign_id" "$app/Contents/Helpers/vocodr"
-codesign --force --options runtime --entitlements Resources/Vocodr.entitlements --sign "$sign_id" "$app"
-codesign --verify --strict "$app"
+sign "$app/Contents/Helpers/vocodr"
+sign --entitlements Resources/Vocodr.entitlements "$app"
+codesign --verify --deep --strict "$app"

@@ -16,6 +16,8 @@ step "shell scripts"
 echo "shellcheck: clean"
 step "commit messages"
 scripts/commit-msg-test.sh
+step "release version"
+scripts/release-version.sh --test
 step "comment rules"
 scripts/tools.sh run ast-grep test -c .config/sgconfig.yml --skip-snapshot-tests
 scripts/comment-check.sh

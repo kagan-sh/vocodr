@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 400" width="1320" height="800">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#111829"/>
+      <stop offset="100%" stop-color="#0b0f1a"/>
+    </linearGradient>
+    <radialGradient id="ambient" cx="50%" cy="47%" r="55%">
+      <stop offset="0%" stop-color="#e2733f" stop-opacity="0.09"/>
+      <stop offset="60%" stop-color="#161d31" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#0b0f1a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ember" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6bd6a"/>
+      <stop offset="100%" stop-color="#e2733f"/>
+    </linearGradient>
+    <linearGradient id="wellTop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#efe9de" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#efe9de" stop-opacity="0.04"/>
+    </linearGradient>
+    <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <line x1="0" y1="0" x2="0" y2="10" stroke="#efe9de" stroke-opacity="0.032" stroke-width="1"/>
+    </pattern>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.95" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.045 0"/>
+    </filter>
+    <filter id="arrowGlow" x="-40%" y="-60%" width="180%" height="220%">
+      <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#e2733f" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="660" height="400" fill="url(#night)"/>
+  <rect width="660" height="400" fill="url(#hatch)"/>
+  <rect width="660" height="400" fill="url(#ambient)"/>
+  <rect width="660" height="400" filter="url(#grain)"/>
+
+  <text x="330" y="62" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif" font-size="28" font-weight="800" letter-spacing="-1.2">
+    <tspan fill="#efe9de">voco</tspan><tspan fill="url(#ember)">dr</tspan>
+  </text>
+
+  <!-- Source well behind Vocodr.app (icon centered at 175, 190) -->
+  <rect x="113" y="128" width="124" height="124" rx="28" fill="#161d31" fill-opacity="0.68" stroke="url(#wellTop)" stroke-width="1.2"/>
+
+  <!-- Target drop well behind Applications (icon centered at 485, 190) -->
+  <rect x="423" y="128" width="124" height="124" rx="28" fill="#161d31" fill-opacity="0.42" stroke="#f6bd6a" stroke-opacity="0.32" stroke-width="1.35" stroke-dasharray="6 5"/>
+
+  <!-- Cream label plates behind Finder's black icon labels (centered at y=267.5) -->
+  <rect x="135" y="257" width="80" height="21" rx="10.5" fill="#efe9de" fill-opacity="0.92"/>
+  <rect x="432" y="257" width="106" height="21" rx="10.5" fill="#efe9de" fill-opacity="0.92"/>
+
+  <!-- Ember drag arrow centered between the two icons -->
+  <g filter="url(#arrowGlow)">
+    <circle cx="286" cy="190" r="2.2" fill="#f6bd6a" opacity="0.38"/>
+    <circle cx="299" cy="190" r="2.6" fill="#f6bd6a" opacity="0.62"/>
+    <circle cx="313" cy="190" r="3" fill="#f6bd6a" opacity="0.85"/>
+    <path d="M326 190 H372 M359 177 L373 190 L359 203" fill="none" stroke="url(#ember)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <text x="330" y="346" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif" font-size="12.5" font-weight="500" letter-spacing="0.2" fill="#a3a9b5">
+    Drag Vocodr to Applications
+  </text>
+</svg>
