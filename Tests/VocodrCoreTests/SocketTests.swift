@@ -58,6 +58,11 @@ struct SocketTests {
         await #expect(throws: SocketError.nobodyListening) { try await send(.status) }
     }
 
+    @Test func socketErrorsGiveTheirReason() {
+        #expect(SocketError.failed("the app sent no answer").localizedDescription == "the app sent no answer")
+        #expect(!SocketError.nobodyListening.localizedDescription.contains("nobodyListening"))
+    }
+
     @Test func aSecondServerOnTheSamePathIsRefused() throws {
         defer { unlink(path) }
         try SocketServer.listen(at: path) { _ in .done }

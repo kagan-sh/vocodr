@@ -1,9 +1,17 @@
 import Foundation
 
-public enum SocketError: Error, Equatable, Sendable {
+public enum SocketError: Error, LocalizedError, Equatable, Sendable {
     case nobodyListening
     case alreadyListening
     case failed(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .nobodyListening: "The Vocodr app is not running."
+        case .alreadyListening: "Another Vocodr app is already listening at the socket."
+        case .failed(let reason): reason
+        }
+    }
 }
 
 /// One JSON line each way over a Unix socket that only this user can open (mode 0600).
