@@ -27,6 +27,12 @@ struct PillTests {
         #expect(Pill(status: .recording, isSpeaking: true, voiceNotice: nil) == .listening(.text))
     }
 
+    @Test func callPhaseWinsOverNoticeAndKeepsEscape() {
+        let pill = Pill(status: .notice("Not pasted."), isSpeaking: false, callPhase: .thinking, voiceNotice: nil)
+        #expect(pill == .call(.thinking))
+        #expect(pill.escapeModifiers(talk: .talk) == [[]])
+    }
+
     @Test func workingAndMessagesWinOverSpeaking() {
         #expect(Pill(status: .transcribing, isSpeaking: true, voiceNotice: nil) == .working(.text))
         #expect(Pill(status: .sending(3), isSpeaking: true, voiceNotice: "Skipped.") == .sending(3))
@@ -83,7 +89,7 @@ struct PillTests {
         #expect(Pill(status: .ready, isSpeaking: false, callPhase: .listening, voiceNotice: nil) == .call(.listening))
         #expect(
             Pill(status: .notice("Mic denied."), isSpeaking: false, callPhase: .listening, voiceNotice: nil)
-                == .message("Mic denied."))
+                == .call(.listening))
         #expect(Pill.call(.listening).announcement == "Call mode active. Listening. Press Escape to end.")
         #expect(Pill.call(.speaking).announcement == "Call mode, speaking. Speak to interrupt, or press Escape to end.")
         #expect(Pill.sending(3).announcement == "Sending in 3. Press Escape to stop.")

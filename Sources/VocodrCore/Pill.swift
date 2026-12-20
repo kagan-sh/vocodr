@@ -26,12 +26,12 @@ public enum Pill: Equatable, Sendable {
         voiceNotice: String?,
         outputMode: OutputMode = .text
     ) {
-        if case .notice(let message) = status {
-            self = .message(message)
-            return
-        }
         if let callPhase {
             self = .call(callPhase)
+            return
+        }
+        if case .notice(let message) = status {
+            self = .message(message)
             return
         }
         switch status {
