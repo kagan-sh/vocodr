@@ -49,9 +49,12 @@ actor Transcriber {
         return try await asr.transcribe(speech, decoderState: &state).text
     }
 
-    func hasSpeech(in samples: [Float]) async -> Bool {
+    func hasRecentSpeech(in samples: [Float], tailMilliseconds: Int = 350) async -> Bool {
         guard !samples.isEmpty else { return false }
         let segments = (try? await vad.segmentSpeech(samples)) ?? []
-        return !segments.isEmpty
+        guard let last = segments.last else { return false }
+        let rate = ASRConstants.sampleRate
+        let tailSamples = (tailMilliseconds * rate) / 1000
+        return samples.count - last.endSample(sampleRate: rate) <= tailSamples
     }
 }

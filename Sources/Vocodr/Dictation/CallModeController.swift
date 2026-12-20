@@ -8,9 +8,10 @@ import VocodrCore
 @Observable
 final class CallModeController {
     private static let pollInterval: Duration = .milliseconds(200)
-    private static let vadWindowMilliseconds = 200
+    private static let vadWindowMilliseconds = 1000
     private static let postPasteDelay: Duration = .milliseconds(80)
-    private static let bargeInMinLevel: Float = 0.25
+    private static let bargeInMinLevel: Float = 0.65
+    private static let bargeInSpeakerRatio: Float = 1.6
 
     private(set) var phase: CallPhase?
     var isActive: Bool { phase != nil }
@@ -148,14 +149,16 @@ final class CallModeController {
             guard !Task.isCancelled, session == sessionID, isActive else { break }
 
             let window = microphone.recent(milliseconds: Self.vadWindowMilliseconds)
-            let rawSpeech = await transcriber.hasSpeech(in: window)
+            let rawSpeech = await transcriber.hasRecentSpeech(in: window)
             guard !Task.isCancelled, session == sessionID, isActive else { break }
 
             let agentSpeaking = voice.isSpeaking
             let peakLevel = microphone.meter.levels.last ?? 0
+            let speakerLevel = voice.meter.levels.last ?? 0
+            let bargeInThreshold = max(Self.bargeInMinLevel, speakerLevel * Self.bargeInSpeakerRatio)
             let hasSpeech =
                 agentSpeaking && !detector.isCapturing
-                ? (rawSpeech && peakLevel >= Self.bargeInMinLevel)
+                ? (rawSpeech && peakLevel >= bargeInThreshold)
                 : rawSpeech
             let elapsed = ContinuousClock.now - origin
             let event = detector.step(
@@ -169,7 +172,7 @@ final class CallModeController {
             case .bargeIn:
                 voice.stop()
                 voice.hold(true)
-                microphone.trimTake(keepingMilliseconds: 500)
+                _ = microphone.drainTake()
                 phase = .capturing
             case .speechStarted:
                 voice.hold(true)
@@ -179,7 +182,11 @@ final class CallModeController {
                 await commitTurn(session: session, with: transcriber)
             case nil:
                 if !detector.isCapturing {
-                    microphone.trimTake(keepingSeconds: 1)
+                    if agentSpeaking || detector.isInEchoCooldown(at: elapsed) {
+                        _ = microphone.drainTake()
+                    } else {
+                        microphone.trimTake(keepingSeconds: 1)
+                    }
                     let next: CallPhase = agentSpeaking ? .speaking : .listening
                     if phase != next { phase = next }
                 }

@@ -1,11 +1,11 @@
 import Foundation
 
 public enum CallPause: Double, Codable, CaseIterable, Identifiable, Sendable {
-    case short = 0.8
-    case normal = 1.2
-    case relaxed = 1.6
-    case long = 2.0
-    case patient = 2.5
+    case short = 1.2
+    case normal = 1.8
+    case relaxed = 2.4
+    case long = 3.0
+    case patient = 3.5
 
     public var id: Self { self }
 
@@ -30,7 +30,8 @@ public enum CallPhase: Equatable, Sendable {
 }
 
 public struct CallTurnDetector: Sendable {
-    public static let bargeInFramesRequired = 2
+    public static let bargeInFramesRequired = 3
+    public static let postSpeechCooldown: Duration = .milliseconds(600)
 
     public enum Event: Equatable, Sendable {
         case bargeIn
@@ -41,8 +42,15 @@ public struct CallTurnDetector: Sendable {
     public private(set) var isCapturing = false
     private var silenceSince: Duration?
     private var bargeInFrames = 0
+    private var wasAgentSpeaking = false
+    private var cooldownUntil: Duration?
 
     public init() {}
+
+    public func isInEchoCooldown(at now: Duration) -> Bool {
+        guard let until = cooldownUntil else { return false }
+        return now < until
+    }
 
     public mutating func step(
         hasSpeech: Bool,
@@ -50,6 +58,16 @@ public struct CallTurnDetector: Sendable {
         at now: Duration,
         pause: Duration
     ) -> Event? {
+        if isAgentSpeaking {
+            wasAgentSpeaking = true
+            cooldownUntil = nil
+        } else if wasAgentSpeaking {
+            wasAgentSpeaking = false
+            if !isCapturing {
+                cooldownUntil = now + Self.postSpeechCooldown
+            }
+        }
+
         if isAgentSpeaking && !isCapturing {
             if hasSpeech {
                 bargeInFrames += 1
@@ -67,6 +85,7 @@ public struct CallTurnDetector: Sendable {
 
         bargeInFrames = 0
         if !isCapturing {
+            if isInEchoCooldown(at: now) { return nil }
             guard hasSpeech else { return nil }
             isCapturing = true
             silenceSince = nil
@@ -94,5 +113,7 @@ public struct CallTurnDetector: Sendable {
         isCapturing = false
         silenceSince = nil
         bargeInFrames = 0
+        wasAgentSpeaking = false
+        cooldownUntil = nil
     }
 }
