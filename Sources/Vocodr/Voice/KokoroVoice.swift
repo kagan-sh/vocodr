@@ -35,8 +35,10 @@ final class KokoroVoice: SpeechEngine {
             } catch {
                 return onExit("Kokoro did not load: \(error.localizedDescription)")
             }
+            guard !Task.isCancelled else { return }
             onEvent(.ready)
             for await (line, text) in requests {
+                guard !Task.isCancelled else { break }
                 guard line > cancelledThrough else {
                     onEvent(.finished(line: line))
                     continue
