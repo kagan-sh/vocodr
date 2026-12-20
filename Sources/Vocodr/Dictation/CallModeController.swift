@@ -162,7 +162,9 @@ final class CallModeController {
             }
 
             let window = microphone.recent(milliseconds: Self.vadWindowMilliseconds)
-            let rawSpeech = await transcriber.hasRecentSpeech(in: window)
+            let rawSpeech =
+                CallAudio.hasSignal(window)
+                ? await transcriber.hasRecentSpeech(in: window) : false
             guard !Task.isCancelled, session == sessionID, isActive else { break }
 
             let agentSpeaking = voice.isSpeaking

@@ -29,6 +29,17 @@ public enum CallPhase: Equatable, Sendable {
     case speaking
 }
 
+public enum CallAudio {
+    public static let silenceFloor: Float = 0.002
+
+    public static func hasSignal(_ samples: [Float], floor: Float = silenceFloor) -> Bool {
+        guard !samples.isEmpty else { return false }
+        var energy: Float = 0
+        for sample in samples { energy += sample * sample }
+        return energy >= floor * floor * Float(samples.count)
+    }
+}
+
 public struct CallSecurePause: Sendable {
     public private(set) var isPaused = false
 
