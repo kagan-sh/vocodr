@@ -40,7 +40,8 @@
 # +1: a queued line loses its old family speaker override on engine replacement (review 1).
 # +2: a cancelled Kokoro start does not announce ready or launch buffered lines (review 2).
 # +1: the Sound page creates its MicLevel lazily when active (review 3).
-total 10945
+# +2: helper frame decoding skips MainActor hops for empty partial reads and accepts any async sequence (review 4).
+total 10947
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 file Sources/Vocodr/Dictation/Dictation.swift 381

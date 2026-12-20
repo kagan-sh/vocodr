@@ -37,14 +37,16 @@ public enum HelperEvent: Equatable, Sendable {
 
 extension HelperFrameDecoder {
     @concurrent
-    public static func events(
-        from frames: AsyncStream<Data>,
+    public static func events<Frames: AsyncSequence & Sendable>(
+        from frames: Frames,
         onEvent: @escaping @MainActor (HelperEvent) -> Void
-    ) async {
+    ) async where Frames.Element == Data, Frames.Failure == Never {
         var decoder = HelperFrameDecoder()
         for await data in frames {
             let events = decoder.decode(data)
-            await MainActor.run { events.forEach(onEvent) }
+            if !events.isEmpty {
+                await MainActor.run { events.forEach(onEvent) }
+            }
         }
     }
 }
