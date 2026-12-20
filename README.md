@@ -7,7 +7,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/github/v/release/kagan-sh/vocodr?style=flat-square&labelColor=111829&color=e2733f&label=release" alt="Latest release" />
-  <img src="https://img.shields.io/github/downloads/kagan-sh/vocodr/total?style=flat-square&labelColor=111829&color=e2733f" alt="Downloads" />
+  <img src="https://img.shields.io/github/actions/workflow/status/kagan-sh/vocodr/ci.yml?branch=main&style=flat-square&labelColor=111829&color=e2733f&label=CI" alt="CI status" />
   <img src="https://img.shields.io/github/license/kagan-sh/vocodr?style=flat-square&labelColor=111829&color=e2733f" alt="Apache 2.0" />
   <img src="https://img.shields.io/badge/macOS-26%2B%20%C2%B7%20Apple%20Silicon-efe9de?style=flat-square&labelColor=111829" alt="macOS 26 or later on Apple Silicon" />
 </p>
@@ -16,9 +16,11 @@
   <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="docs/guide.md">Guide</a>
 </p>
 
-A macOS menu-bar app that adds local voice-in and voice-out to any AI chat box or coding agent.
-Focus any chat input (Claude, ChatGPT, terminal, or IDE), hold **⌥Space** to speak, let go to send,
-and hear natural voice replies out loud with `vocodr say`. Typed messages stay silent.
+A native macOS menu-bar app that adds 100% local two-way voice to any coding agent or AI chat
+box. Focus **Claude Code, Codex, Cursor, OpenCode, Kagan**, or any terminal/chat input, hold
+**⌥Space** to talk, and hear your agent answer out loud with `vocodr say`. Typed messages stay
+silent. Tap **Tab** while talking to re-voice your take and paste an `.m4a` voice clip straight
+into Telegram or Slack.
 
 Try the interactive live demo at **[vocodr.app](https://vocodr.app/)**.
 
@@ -31,10 +33,15 @@ Requires macOS 26+ on Apple Silicon.
 **Homebrew:**
 
 ```bash
-brew tap kagan-sh/tap
-brew trust --tap kagan-sh/tap
 brew install --cask kagan-sh/tap/vocodr
 ```
+
+## What you get
+
+- **Two-way voice in any terminal or IDE:** works with every shell-capable agent without cloud lock-in or quota burn.
+- **100% on-device, both ways:** local **Parakeet TDT v3** speech recognition paired with local **Caramel-2**, **Qwen3-TTS**, or **Kokoro** voices on Apple Silicon.
+- **Dub voice clips (`Tab`) & CLI export:** tap **Tab** while listening to paste a synthesized `.m4a` voice note into chat apps, or render `.m4a`/`.wav` files with `vocodr export`.
+- **Native macOS 26 Liquid Glass pill:** non-activating panel never steals focus, blocks password fields, restores your clipboard, and updates via Sparkle.
 
 ## Quick start
 
@@ -50,6 +57,7 @@ mkdir -p ~/.claude/skills/vocodr && vocodr skill > ~/.claude/skills/vocodr/SKILL
 
 ```bash
 vocodr say "Found it. The tests pass now."       # speak out loud (--tone normal|serious|thinking|happy)
+vocodr export -o reply.m4a "Meet me in ten."     # save synthesized speech to .m4a or .wav
 vocodr stop                                      # stop immediately and clear the queue
 vocodr status                                    # JSON status for agents
 vocodr skill                                     # print the voice rules (works without the app)
@@ -69,6 +77,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/guide.md](docs/guide.md), and [SEC
 
 ## Privacy & Licence
 
-No account, no telemetry. Speech recognition and voice synthesis run locally on your Mac; the network is used only to download pinned models from Hugging Face.
+No account, no telemetry. Speech recognition and voice synthesis run locally on your Mac; the network is used only to download pinned models from Hugging Face and check for app updates via Sparkle.
 
 [Apache 2.0](LICENSE) · Third-party credits in [NOTICE](NOTICE).
