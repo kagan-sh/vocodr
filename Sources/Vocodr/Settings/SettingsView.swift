@@ -81,23 +81,6 @@ struct SettingsView: View {
     }
 }
 
-// Brings the Settings window to the Space the person is on when it opens again, instead of
-// switching to the Space where it was last closed.
-private struct JoinsActiveSpace: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView {
-        SpaceJoiningView()
-    }
-
-    func updateNSView(_ view: NSView, context: Context) {}
-
-    private final class SpaceJoiningView: NSView {
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            window?.collectionBehavior.insert(.moveToActiveSpace)
-        }
-    }
-}
-
 private struct GeneralSettings: View {
     let dictation: Dictation
     let callMode: CallModeController

@@ -56,14 +56,9 @@ struct MenuContent: View {
                 .disabled(!updater.canCheckForUpdates)
         }
         Button("Setup…") { setup.show() }
-        Button("Settings…") {
-            // A menu bar app may not take focus from the front app; a regular app may.
-            // SettingsView turns the Dock icon off again when the window closes.
-            NSApp.setActivationPolicy(.regular)
-            openWindow(id: SettingsView.windowID)
-            Task { NSApp.activate() }
-        }
-        .keyboardShortcut(",")
+        Button("Quick Guide…") { openWindow.openAndActivate(id: QuickGuideView.windowID) }
+        Button("Settings…") { openWindow.openAndActivate(id: SettingsView.windowID) }
+            .keyboardShortcut(",")
         Button("Quit Vocodr") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }

@@ -39,6 +39,56 @@ struct HatchedPaperBackground: View {
     }
 }
 
+struct SetupCardChrome<Trailing: View>: View {
+    let palette: SetupPalette
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        ZStack {
+            Text(verbatim: "vocodr")
+                .font(.system(size: 15, weight: .heavy))
+                .tracking(-0.045 * 15)
+                .foregroundStyle(palette.ink)
+                .accessibilityLabel("Vocodr")
+            HStack(spacing: 10) {
+                Spacer()
+                trailing
+            }
+        }
+        .frame(height: 44)
+        .padding(.horizontal, 20)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(palette.rule).frame(height: 1)
+        }
+    }
+}
+
+struct SetupCardIntro: View {
+    let title: String
+    let subtitle: String
+    let palette: SetupPalette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 22, weight: .bold))
+                .tracking(-0.03 * 22)
+                .foregroundStyle(palette.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(subtitle)
+                .font(.system(size: 13))
+                .foregroundStyle(palette.inkSoft)
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 20)
+        .padding(.bottom, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(palette.rule).frame(height: 1)
+        }
+    }
+}
+
 struct SetupHairlineRow<Detail: View, Action: View>: View {
     let number: String
     let title: String

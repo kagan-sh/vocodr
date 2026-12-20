@@ -28,7 +28,8 @@
 # +562: hands-free Call Mode (CallTurnDetector with post-speech echo cooldown, 1s Silero VAD tail window, speaker-ratio barge-in, emerald pill, menu bar, Settings).
 # +279: draggable pill with normalized PillPosition clamping/snapping, Preferences persistence, non-activating drag and double-click recenter, and menu reset.
 # +80: aligned 1-card setup window with dark/light hatched palette, dual-pane PermissionSidecar, uv cancel, and SetupCLI PATH verification.
-total 10570
+# +174: optional Quick Guide window (QuickGuideItem in Core, single-card QuickGuideView, shared card chrome/intro and window helpers, menu bar entry).
+total 10744
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 file Sources/Vocodr/Dictation/Dictation.swift 367
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
