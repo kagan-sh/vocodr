@@ -3,6 +3,7 @@ import VocodrCore
 
 struct AboutSettings: View {
     let catalog: Catalog
+    @Environment(\.colorScheme) private var colorScheme
     private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
 
@@ -52,7 +53,7 @@ struct AboutSettings: View {
                         .accessibilityLabel("\(name) license, \(license)")
                 }
             }
-            .foregroundStyle(Pedal.ember)
+            .foregroundStyle(colorScheme == .dark ? Pedal.ember : Pedal.inkEmber)
         }
     }
 }

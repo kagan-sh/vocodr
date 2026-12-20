@@ -1,11 +1,12 @@
 import SwiftUI
 
 /// The Settings pages. A native sidebar list always draws its selection in the system accent, so
-/// this one draws its own: an ember fill with navy text, cream icons otherwise. Up and down arrows
-/// move between pages, and VoiceOver reads each page as a selected or unselected button.
+/// this one draws its own: an ember fill with navy text, and the mode's ink for other rows. Up and
+/// down arrows move between pages, and VoiceOver reads each page as a selected or unselected button.
 struct SettingsSidebar: View {
     @Binding var page: SettingsPage
     @FocusState private var focused: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -38,11 +39,15 @@ struct SettingsSidebar: View {
         .background(NightSky(depth: .sidebar))
     }
 
+    private var ink: Color {
+        colorScheme == .dark ? Pedal.cream : Pedal.navy
+    }
+
     private func row(_ item: SettingsPage) -> some View {
         let selected = item == page
         return Label(item.title, systemImage: item.symbol)
             .font(.body.weight(selected ? .semibold : .regular))
-            .foregroundStyle(selected ? Pedal.navy : Pedal.cream)
+            .foregroundStyle(selected ? Pedal.navy : ink)
             .labelStyle(SidebarLabelStyle(selected: selected))
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -53,8 +58,7 @@ struct SettingsSidebar: View {
                         .fill(Pedal.emberGradient)
                         .overlay {
                             if focused {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(
-                                    Pedal.cream, lineWidth: 1.5)
+                                RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ink, lineWidth: 1.5)
                             }
                         }
                 }
@@ -65,11 +69,14 @@ struct SettingsSidebar: View {
 
 private struct SidebarLabelStyle: LabelStyle {
     let selected: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 8) {
             configuration.icon
-                .foregroundStyle(selected ? Pedal.navy : Pedal.cream.opacity(0.7))
+                .foregroundStyle(
+                    selected ? Pedal.navy : (colorScheme == .dark ? Pedal.cream : Pedal.navy).opacity(0.7)
+                )
                 .frame(width: 20)
             configuration.title
         }
