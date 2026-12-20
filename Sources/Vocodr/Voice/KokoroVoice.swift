@@ -15,7 +15,7 @@ final class KokoroVoice: SpeechEngine {
     private var lines: AsyncStream<(line: Int, text: String)>.Continuation?
     private var task: Task<Void, Never>?
     // The line being made now, cancelled at once when it is stopped.
-    private var current = LineTask()
+    private var current: (line: Int, task: Task<Void, Never>)?
 
     init(speaker: String, model: URL, pack: URL?) {
         self.speaker = speaker
@@ -44,9 +44,9 @@ final class KokoroVoice: SpeechEngine {
                     continue
                 }
                 let speaking = Task { await speak(line, text, with: manager, onEvent: onEvent) }
-                current.begin(line: line, task: speaking)
+                current = (line, speaking)
                 await speaking.value
-                current.end()
+                current = nil
             }
         }
     }
@@ -79,13 +79,14 @@ final class KokoroVoice: SpeechEngine {
 
     func cancel(through line: Int) {
         cancelledThrough = max(cancelledThrough, line)
-        current.cancel(through: line)
+        if let current, current.line <= line { current.task.cancel() }
     }
 
     func shutDown() {
         lines?.finish()
         task?.cancel()
-        current.cancelAll()
+        current?.task.cancel()
+        current = nil
         lines = nil
         task = nil
     }

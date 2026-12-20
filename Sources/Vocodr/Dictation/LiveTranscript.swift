@@ -20,11 +20,13 @@ final class LiveTranscript {
         task?.cancel()
         text = ""
         task = Task { [weak self] in
-            var samples = LiveSamples()
+            var lastCount = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.pause)
                 guard !Task.isCancelled else { break }
-                guard samples.hasNew(at: microphone.sampleCount) else { continue }
+                let count = microphone.sampleCount
+                guard count != lastCount else { continue }
+                lastCount = count
                 guard let heard = try? await transcriber.transcribe(microphone.recent(seconds: Self.window)),
                     !Task.isCancelled
                 else { continue }
