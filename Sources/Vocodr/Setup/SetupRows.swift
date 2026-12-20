@@ -137,7 +137,9 @@ struct SetupModelsRow: View {
         if ready { return "\(hearingName) and \(voiceName) ready on this Mac." }
         if failure != nil { return "Download interrupted. Click Download to retry." }
         let missingBytes = [hearing, voice].compactMap(\.self).reduce(Int64(0)) {
-            $0 + (setup.library.isReady($1) ? 0 : setup.library.downloadSize(of: $1))
+            $0
+                + (setup.library.isReady($1)
+                    ? 0 : setup.library.shelf.downloadSize(of: $1, catalog: setup.library.catalog))
         }
         return missingBytes > 0
             ? "\(hearingName) + \(voiceName) · \(Bytes.text(missingBytes)) local download"

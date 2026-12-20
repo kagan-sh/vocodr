@@ -21,7 +21,6 @@ Sources/Vocodr/Dictation/Transcriber.swift 4
 Sources/Vocodr/Menu/Logo.swift 7
 Sources/Vocodr/Menu/MenuBarKnob.swift 4
 Sources/Vocodr/Menu/MenuContent.swift 6
-Sources/Vocodr/Menu/StatusLine.swift 2
 Sources/Vocodr/Pedal/ChickenHead.swift 7
 Sources/Vocodr/Pedal/KnobControl.swift 4
 Sources/Vocodr/Pedal/NightSky.swift 4

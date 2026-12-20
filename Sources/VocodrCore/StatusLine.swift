@@ -1,17 +1,19 @@
-import VocodrCore
+public enum VoicePhase: Equatable, Sendable {
+    case loading
+    case ready
+    case failed(String)
+}
 
-/// The menu header's status: what Vocodr is doing now, and the colour of the dot beside it.
-struct StatusLine: Equatable {
-    enum Dot {
+public struct StatusLine: Equatable, Sendable {
+    public enum Dot: Equatable, Sendable {
         case ready
         case busy
     }
 
-    let text: String
-    let dot: Dot?
+    public let text: String
+    public let dot: Dot?
 
-    /// `notice` says why another voice than the pick speaks.
-    init(dictation: Status, voice: Voice.Phase, notice: String?, isSpeaking: Bool) {
+    public init(dictation: Status, voice: VoicePhase, notice: String?, isSpeaking: Bool) {
         switch (dictation, voice) {
         case (.failed(let message), _): (text, dot) = (message, nil)
         case (.starting, _), (.recording, _): (text, dot) = ("Listening", .busy)

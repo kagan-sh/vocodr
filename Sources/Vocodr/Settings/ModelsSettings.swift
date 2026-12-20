@@ -26,7 +26,7 @@ struct ModelsSettings: View {
                 NightHeader(text: "Voices")
             }
             Section {
-                LabeledContent("Space used", value: Bytes.text(library.spaceUsed))
+                LabeledContent("Space used", value: Bytes.text(library.shelf.spaceUsed(catalog: library.catalog)))
             }
         }
     }
@@ -94,10 +94,14 @@ private struct ModelRow: View {
         .confirmationDialog("Delete \(entry.name)?", isPresented: $confirmsDelete) {
             Button("Delete", role: .destructive) { try? library.delete(entry.id, inUse: inUse) }
         } message: {
-            Text("This frees \(Bytes.text(library.freedSize(byDeleting: entry))). You can download it again.")
+            Text(
+                "This frees \(Bytes.text(library.shelf.freedSize(byDeleting: entry, catalog: library.catalog))). You can download it again."
+            )
         }
         .confirmationDialog("\(entry.name) needs the voice helper", isPresented: $confirmsHelper) {
-            Button("Download \(Bytes.text(library.downloadSize(of: entry)))") { library.download(entry.id) }
+            Button("Download \(Bytes.text(library.shelf.downloadSize(of: entry, catalog: library.catalog)))") {
+                library.download(entry.id)
+            }
         } message: {
             if let helper = library.needsHelper(entry) {
                 Text(
@@ -118,7 +122,7 @@ private struct ModelRow: View {
     // A row that can be downloaded shows its size on the button instead.
     private func onDisk(_ state: ModelShelf.State) -> String {
         switch state {
-        case .downloaded, .active: Bytes.text(library.sizeOnDisk(of: entry))
+        case .downloaded, .active: Bytes.text(library.shelf.sizeOnDisk(of: entry, catalog: library.catalog))
         case .notDownloaded, .downloading: ""
         }
     }
@@ -159,10 +163,14 @@ private struct ModelRow: View {
             Button {
                 if library.needsHelper(entry) != nil { confirmsHelper = true } else { library.download(entry.id) }
             } label: {
-                Text("Plug in · \(Bytes.text(library.downloadSize(of: entry)))")
+                Text(
+                    "Plug in · \(Bytes.text(library.shelf.downloadSize(of: entry, catalog: library.catalog)))"
+                )
             }
             .controlSize(.small)
-            .accessibilityLabel("Download \(entry.name), \(Bytes.text(library.downloadSize(of: entry)))")
+            .accessibilityLabel(
+                "Download \(entry.name), \(Bytes.text(library.shelf.downloadSize(of: entry, catalog: library.catalog)))"
+            )
         case .downloading(let fraction):
             DownloadProgress(entry: entry, fraction: fraction, library: library)
         case .downloaded, .active:
