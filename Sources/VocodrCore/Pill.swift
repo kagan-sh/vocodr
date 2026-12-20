@@ -14,7 +14,7 @@ public enum Pill: Equatable, Sendable {
     case listening(OutputMode)
     case working(OutputMode)
     case speaking(SpeakingState)
-    case call(CallPhase)
+    case call(CallPhase, notice: String? = nil)
     case sending(Int)
     case message(String)
 
@@ -27,7 +27,8 @@ public enum Pill: Equatable, Sendable {
         outputMode: OutputMode = .text
     ) {
         if let callPhase {
-            self = .call(callPhase)
+            let notice: String? = if case .notice(let message) = status { message } else { nil }
+            self = .call(callPhase, notice: notice)
             return
         }
         if case .notice(let message) = status {
@@ -70,8 +71,8 @@ public enum Pill: Equatable, Sendable {
         case .working(.dub): "Dubbing"
         case .speaking(let state):
             Self.speakingAnnouncement(state)
-        case .call(let phase):
-            Self.callAnnouncement(phase)
+        case .call(let phase, let notice):
+            if let notice { "\(Self.callAnnouncement(phase)) \(notice)" } else { Self.callAnnouncement(phase) }
         case .sending(let left): left == SendCountdown.seconds ? "Sending in \(left). Press Escape to stop." : "\(left)"
         case .message(let message): message
         }

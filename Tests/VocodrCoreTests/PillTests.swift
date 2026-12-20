@@ -40,8 +40,9 @@ struct PillTests {
 
     @Test func callPhaseWinsOverNoticeAndKeepsEscape() {
         let pill = Pill(status: .notice("Not pasted."), isSpeaking: false, callPhase: .thinking, voiceNotice: nil)
-        #expect(pill == .call(.thinking))
+        #expect(pill == .call(.thinking, notice: "Not pasted."))
         #expect(pill.escapeModifiers(talk: .talk) == [[]])
+        #expect(pill.announcement == "Call mode, sending. Not pasted.")
     }
 
     @Test func workingAndMessagesWinOverSpeaking() {
@@ -100,7 +101,7 @@ struct PillTests {
         #expect(Pill(status: .ready, isSpeaking: false, callPhase: .listening, voiceNotice: nil) == .call(.listening))
         #expect(
             Pill(status: .notice("Mic denied."), isSpeaking: false, callPhase: .listening, voiceNotice: nil)
-                == .call(.listening))
+                == .call(.listening, notice: "Mic denied."))
         #expect(Pill.call(.listening).announcement == "Call mode active. Listening. Press Escape to end.")
         #expect(Pill.call(.speaking).announcement == "Call mode, speaking. Speak to interrupt, or press Escape to end.")
         #expect(Pill.sending(3).announcement == "Sending in 3. Press Escape to stop.")

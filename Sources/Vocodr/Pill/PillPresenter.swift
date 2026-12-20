@@ -120,7 +120,10 @@ final class PillPresenter {
             if curr.queued > prev.queued {
                 AccessibilityNotification.Announcement("\(curr.queued) waiting").post()
             }
-        } else if case .call = previous, case .call = next {
+        } else if case .call(_, let previousNotice) = previous, case .call(_, let currentNotice) = next {
+            if currentNotice != previousNotice, let currentNotice {
+                AccessibilityNotification.Announcement(currentNotice).post()
+            }
         } else if let announcement = next.announcement {
             AccessibilityNotification.Announcement(announcement).post()
         }

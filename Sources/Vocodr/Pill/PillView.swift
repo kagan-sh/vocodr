@@ -108,9 +108,9 @@ struct PillView: View {
             .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
         case .speaking(let state):
             SpeakingContent(state: state, meter: voice.meter, announcement: presenter.pill.announcement)
-        case .call(let phase):
+        case .call(let phase, let notice):
             CallContent(
-                phase: phase,
+                phase: phase, notice: notice,
                 meter: phase == .speaking ? voice.meter : dictation.meter,
                 announcement: presenter.pill.announcement)
         case .sending(let left):
@@ -184,27 +184,33 @@ private struct CallContent: View {
     private static let emerald = Color(hex: 0x34B37E)
 
     let phase: CallPhase
+    let notice: String?
     let meter: LevelMeter
     let announcement: String?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(Self.emerald)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
-            if phase == .thinking {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Wave(meter: meter, tint: Self.emerald)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(Self.emerald)
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                if phase == .thinking {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Wave(meter: meter, tint: Self.emerald)
+                }
+                Text(label)
+                    .foregroundStyle(Pedal.cream)
+                    .fixedSize()
+                Text("esc to end")
+                    .foregroundStyle(Pedal.dim)
+                    .fixedSize()
             }
-            Text(label)
-                .foregroundStyle(Pedal.cream)
-                .fixedSize()
-            Text("esc to end")
-                .foregroundStyle(Pedal.dim)
-                .fixedSize()
+            if let notice {
+                Text(notice).font(.caption).foregroundStyle(Pedal.cream.opacity(0.85)).lineLimit(2)
+            }
         }
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)
