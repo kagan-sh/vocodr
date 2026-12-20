@@ -44,7 +44,8 @@ enum Help {
         interleaved. Single Esc skips the current speaker; double Esc or `vocodr stop` clears all.
         --from: speaker badge shown on the pill; gets a deterministic accent if --color is omitted.
         --color: 6-digit hex accent for the pill, e.g. #E57D3E.
-        --voice: installed voice catalog id; falls back to the active voice with a notice if missing.
+        --voice: installed voice catalog id; switches speaker only within the same engine (Caramel, Qwen).
+        Falls back to the active voice with a notice when the voice is unknown, missing, or on another engine.
         --tone: normal (the default), serious, thinking or happy. Only Caramel changes its delivery.
         Example: vocodr say --from "Scout" --tone serious "Found it. The test used the wrong time zone."
         """
