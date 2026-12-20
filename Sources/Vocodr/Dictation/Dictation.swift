@@ -41,7 +41,7 @@ final class Dictation {
     @ObservationIgnored var onWillBeginTake: (() -> Void)?
     /// The hearing model loaded or loading now.
     private(set) var hearing: CatalogEntry?
-    private(set) var kept: KeptTake?
+    var kept: KeptTake?
     @ObservationIgnored private var gesture = HotkeyGesture()
     @ObservationIgnored private let paster = Paster()
     @ObservationIgnored private var hotkey: Hotkey?
@@ -275,8 +275,8 @@ final class Dictation {
         switch outcome {
         case .pasted: sendAfterPasting()
         case .heardNothing: show("Heard nothing.")
-        case .failed(let refusal as PasteRefusal): show("\(refusal.message) \(Self.kept)")
-        case .failed(let error): show("Transcription failed: \(error.localizedDescription). \(Self.kept)")
+        case .failed(let refusal as PasteRefusal): show("\(refusal.message) \(Self.keptNotice)")
+        case .failed(let error): show("Transcription failed: \(error.localizedDescription). \(Self.keptNotice)")
         }
     }
 
@@ -375,7 +375,7 @@ final class Dictation {
 
     private static let notSent = "Secure input is on. Return not sent."
     static let stillTranscribing = "Still transcribing…"
-    private static let kept = "Kept: Paste Last Dictation is in the menu."
+    static let keptNotice = "Kept: Paste Last Dictation is in the menu."
     private static let noHearing = "No hearing model is downloaded. Open Settings › Models."
     private static let micDenied = "Allow Vocodr in Privacy & Security > Microphone, then try again."
 }

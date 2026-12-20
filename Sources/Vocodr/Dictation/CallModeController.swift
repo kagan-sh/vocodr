@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import Carbon.HIToolbox
 import OSLog
 import Observation
 import VocodrCore
@@ -26,6 +27,7 @@ final class CallModeController {
     @ObservationIgnored private var detector = CallTurnDetector()
     @ObservationIgnored private var loopTask: Task<Void, Never>?
     @ObservationIgnored private var sessionID = 0
+    @ObservationIgnored private var securePause = CallSecurePause()
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "call")
 
     init(
@@ -111,6 +113,7 @@ final class CallModeController {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
         detector.reset()
+        securePause = CallSecurePause()
         sessionID += 1
         let session = sessionID
         phase = .listening
@@ -122,6 +125,7 @@ final class CallModeController {
         sessionID += 1
         loopTask?.cancel()
         loopTask = nil
+        securePause = CallSecurePause()
         detector.reset()
         voice.hold(false)
         microphone.dropTake()
@@ -148,6 +152,19 @@ final class CallModeController {
         while !Task.isCancelled, session == sessionID, isActive {
             try? await Task.sleep(for: Self.pollInterval)
             guard !Task.isCancelled, session == sessionID, isActive else { break }
+
+            let secureInput = IsSecureEventInputEnabled()
+            if securePause.update(secureInput: secureInput) {
+                dictation.showNotice(PasteRefusal.secureInput.message)
+            }
+            if secureInput {
+                detector.reset()
+                voice.hold(false)
+                _ = microphone.drainTake()
+                let next: CallPhase = voice.isSpeaking ? .speaking : .listening
+                if phase != next { phase = next }
+                continue
+            }
 
             let window = microphone.recent(milliseconds: Self.vadWindowMilliseconds)
             let rawSpeech = await transcriber.hasRecentSpeech(in: window)
@@ -203,11 +220,13 @@ final class CallModeController {
         }
         phase = .thinking
         let dictionary = preferences.dictionary
+        var composed: String?
         do {
             let raw = try await transcriber.transcribe(samples)
             guard session == sessionID, !Task.isCancelled, isActive else { return }
             let corrected = dictionary.apply(to: raw)
             if let text = PasteText.compose(corrected, addingVoiceLine: true) {
+                composed = text
                 try await paster.paste(text)
                 try await Task.sleep(for: Self.postPasteDelay)
                 guard session == sessionID, !Task.isCancelled, isActive else { return }
@@ -217,7 +236,12 @@ final class CallModeController {
             return
         } catch let refusal as PasteRefusal {
             guard session == sessionID, !Task.isCancelled else { return }
-            dictation.showNotice(refusal.message)
+            if let composed {
+                dictation.kept = .text(composed)
+                dictation.showNotice("\(refusal.message) \(Dictation.keptNotice)")
+            } else {
+                dictation.showNotice(refusal.message)
+            }
             if refusal == .noAccessibility {
                 stop()
                 return
