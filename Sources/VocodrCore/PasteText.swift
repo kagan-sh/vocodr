@@ -27,3 +27,65 @@ public enum PasteText {
         ]
     }
 }
+
+@MainActor
+public final class ClipboardPaste<Item> {
+    private let read: @MainActor () -> [Item]
+    private let write: @MainActor ([Item]) -> Int
+    private let changeCount: @MainActor () -> Int
+    private let sleep: @MainActor (Duration) async throws -> Void
+    private let postPaste: @MainActor () -> Void
+
+    private var saved: [Item]?
+    private var generation = 0
+    private var restoreTask: Task<Void, Never>?
+
+    public init(
+        read: @escaping @MainActor () -> [Item],
+        write: @escaping @MainActor ([Item]) -> Int,
+        changeCount: @escaping @MainActor () -> Int,
+        sleep: @escaping @MainActor (Duration) async throws -> Void,
+        postPaste: @escaping @MainActor () -> Void
+    ) {
+        self.read = read
+        self.write = write
+        self.changeCount = changeCount
+        self.sleep = sleep
+        self.postPaste = postPaste
+    }
+
+    public func paste(_ objects: [Item], restoreAfter delay: Duration) async throws {
+        generation += 1
+        let current = generation
+        restoreTask?.cancel()
+        restoreTask = nil
+        if saved == nil { saved = read() }
+        let ours = write(objects)
+        do {
+            try await sleep(.milliseconds(60))
+            try Task.checkCancellation()
+            guard current == generation else { throw CancellationError() }
+        } catch {
+            if current == generation {
+                restore(ours)
+                restoreTask = nil
+            }
+            throw error
+        }
+        postPaste()
+        restoreTask = Task { [weak self] in
+            guard let self else { return }
+            try? await self.sleep(delay)
+            guard !Task.isCancelled, current == self.generation else { return }
+            self.restore(ours)
+            self.restoreTask = nil
+        }
+    }
+
+    private func restore(_ ours: Int) {
+        let saved = saved ?? []
+        self.saved = nil
+        guard changeCount() == ours else { return }
+        _ = write(saved)
+    }
+}

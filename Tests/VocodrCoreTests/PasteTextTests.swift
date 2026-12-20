@@ -37,3 +37,79 @@ struct PasteTextTests {
         #expect(PasteText.compose(transcript, addingVoiceLine: true) == nil)
     }
 }
+
+@MainActor
+private final class PasteSleep {
+    var pending: CheckedContinuation<Void, any Error>?
+    private var calls = 0
+
+    func sleep(_ duration: Duration) async throws {
+        guard duration == .milliseconds(60) else { return }
+        calls += 1
+        if calls == 1 {
+            try await withCheckedThrowingContinuation { continuation in
+                pending = continuation
+            }
+        }
+    }
+}
+
+struct ClipboardPasteTests {
+    @Test @MainActor func cancelledPasteRestoresClipboardWithoutPosting() async {
+        var board = ["person"]
+        var changes = 0
+        var posts = 0
+        let paste = ClipboardPaste<String>(
+            read: { board },
+            write: { items in
+                board = items
+                changes += 1
+                return changes
+            },
+            changeCount: { changes },
+            sleep: { _ in throw CancellationError() },
+            postPaste: { posts += 1 }
+        )
+        await #expect(throws: CancellationError.self) {
+            try await paste.paste(["vocodr"], restoreAfter: .seconds(1))
+        }
+        #expect(posts == 0)
+        #expect(board == ["person"])
+    }
+
+    @Test @MainActor func overlappingPastePreservesThePersonsClipboard() async throws {
+        var board = ["person"]
+        var changes = 0
+        var posts = 0
+        let sleeper = PasteSleep()
+        let paste = ClipboardPaste<String>(
+            read: { board },
+            write: { items in
+                board = items
+                changes += 1
+                return changes
+            },
+            changeCount: { changes },
+            sleep: { try await sleeper.sleep($0) },
+            postPaste: { posts += 1 }
+        )
+        let first = Task { try await paste.paste(["first"], restoreAfter: .zero) }
+        var yields = 0
+        while sleeper.pending == nil, yields < 100 {
+            await Task.yield()
+            yields += 1
+        }
+        try await paste.paste(["second"], restoreAfter: .zero)
+        yields = 0
+        while board != ["person"], yields < 100 {
+            await Task.yield()
+            yields += 1
+        }
+        sleeper.pending?.resume()
+        sleeper.pending = nil
+        let outcome = await first.result
+        #expect(throws: CancellationError.self) { try outcome.get() }
+        #expect(posts == 1)
+        #expect(board == ["person"])
+    }
+}

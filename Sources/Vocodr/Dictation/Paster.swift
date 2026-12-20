@@ -24,8 +24,22 @@ final class Paster {
     private static let restoreDelay: Duration = .milliseconds(250)
 
     private static var asked = false
-    // The person's clipboard while ours is on it, until it is put back.
-    private var restore: (saved: [NSPasteboardItem], task: Task<Void, Never>)?
+    private let clipboard: ClipboardPaste<NSPasteboardItem>
+
+    init() {
+        let board = NSPasteboard.general
+        clipboard = ClipboardPaste(
+            read: { board.pasteboardItems?.map(Self.copy) ?? [] },
+            write: { items in
+                board.clearContents()
+                if !items.isEmpty { board.writeObjects(items) }
+                return board.changeCount
+            },
+            changeCount: { board.changeCount },
+            sleep: { try await Task.sleep(for: $0) },
+            postPaste: { Self.post(kVK_ANSI_V, flags: .maskCommand) }
+        )
+    }
 
     /// Asks for Accessibility once; after that only checks, so a missing grant does not pop the
     /// system dialog on every press. The first ask puts Vocodr in the list in System Settings.
@@ -58,39 +72,11 @@ final class Paster {
         try await pasteObjects([item], restoreAfter: .milliseconds(500))
     }
 
-    private func pasteObjects(_ objects: [any NSPasteboardWriting], restoreAfter delay: Duration)
+    private func pasteObjects(_ objects: [NSPasteboardItem], restoreAfter delay: Duration)
         async throws
     {
         try checkReady()
-        let board = NSPasteboard.general
-        let saved = restore?.saved ?? board.pasteboardItems?.map(Self.copy) ?? []
-        restore?.task.cancel()
-        restore = nil
-        board.clearContents()
-        board.writeObjects(objects)
-        let ours = board.changeCount
-        do {
-            try await Task.sleep(for: .milliseconds(60))
-            try Task.checkCancellation()
-        } catch {
-            if board.changeCount == ours {
-                board.clearContents()
-                board.writeObjects(saved)
-            }
-            throw error
-        }
-        Self.post(kVK_ANSI_V, flags: .maskCommand)
-        restore = (
-            saved,
-            Task { [weak self] in
-                try? await Task.sleep(for: delay)
-                guard !Task.isCancelled else { return }
-                self?.restore = nil
-                guard board.changeCount == ours else { return }
-                board.clearContents()
-                board.writeObjects(saved)
-            }
-        )
+        try await clipboard.paste(objects, restoreAfter: delay)
     }
 
     private static func copy(_ item: NSPasteboardItem) -> NSPasteboardItem {

@@ -37,7 +37,8 @@
 # +10: Paster restores the clipboard and stops without posting Cmd-V when its paste task is cancelled.
 # +13: the pill retakes Escape and Tab when the talk shortcut changes mid-take.
 # +10: the active call pill carries its notice and announces changes without losing Escape.
-total 10901
+# +48: ClipboardPaste keeps the saved clipboard across the pre-post delay and supersedes overlapping pastes.
+total 10949
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 file Sources/Vocodr/Dictation/Dictation.swift 381
