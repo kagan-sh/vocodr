@@ -1,29 +1,38 @@
 import AVFoundation
 import AppKit
+import Observation
 import SwiftUI
 import VocodrCore
 
-/// The first-run setup window and the helper panel beside System Settings. It opens by itself at
-/// launch while the talk key lacks something it needs, and from the menu at any time.
+/// The setup window and helper panel beside System Settings. Opens at launch only while an
+/// essential is missing, and from the menu bar at any time.
 @MainActor
+@Observable
 final class SetupPresenter: NSObject, NSWindowDelegate {
     static let windowID = NSUserInterfaceItemIdentifier("setup")
 
-    let dictation: Dictation
-    let voice: Voice
-    let preferences: Preferences
-    let library: ModelLibrary
-    let loginItem: LoginItem
-    let permissions = Permissions()
-    let uv = UVInstall()
-    private let devices: AudioDevices
-    private let microphone: Microphone
-    private var window: NSWindow?
-    private var sidecar: PermissionSidecar?
+    @ObservationIgnored let dictation: Dictation
+    @ObservationIgnored let voice: Voice
+    @ObservationIgnored let preferences: Preferences
+    @ObservationIgnored let library: ModelLibrary
+    @ObservationIgnored let devices: AudioDevices
+    @ObservationIgnored let permissions = Permissions()
+    @ObservationIgnored let uv = UVInstall()
+    @ObservationIgnored let micLevel: MicLevel
+    @ObservationIgnored var onOpenSettings: (@MainActor () -> Void)?
+
+    private(set) var cliCommand = "vocodr"
+    private(set) var cliInstalledOnPath = false
+    private(set) var cliMessage: String?
+    private(set) var pendingVoiceDownload = false
+
+    @ObservationIgnored private let microphone: Microphone
+    @ObservationIgnored private var window: NSWindow?
+    @ObservationIgnored private var sidecar: PermissionSidecar?
 
     init(
         dictation: Dictation, voice: Voice, preferences: Preferences, library: ModelLibrary, devices: AudioDevices,
-        microphone: Microphone, loginItem: LoginItem
+        microphone: Microphone
     ) {
         self.dictation = dictation
         self.voice = voice
@@ -31,14 +40,54 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
         self.library = library
         self.devices = devices
         self.microphone = microphone
-        self.loginItem = loginItem
+        self.micLevel = MicLevel(microphone: microphone)
     }
+
+    var currentMicrophoneName: String? { devices.microphones.current?.name }
 
     var state: SetupState {
         SetupState(
-            microphone: permissions.microphone, canPaste: permissions.canPaste,
+            microphone: permissions.microphone,
+            canPaste: permissions.canPaste,
             hasHearing: library.catalog.entries(of: .hearing).contains(where: library.isReady),
-            hasVoice: library.catalog.entries(of: .voice).contains(where: library.isReady))
+            hasVoice: library.catalog.entries(of: .voice).contains(where: library.isReady),
+            hasCLI: cliInstalledOnPath)
+    }
+
+    var activeModelsProgress: SetupModelsProgress? {
+        let inUse = Set([dictation.hearing?.id, voice.pick?.speaking].compactMap(\.self))
+        if let hearing = library.catalog.entry(preferences.hearingModel),
+            case .downloading(let fraction) = library.state(of: hearing, inUse: inUse)
+        {
+            return SetupModelsProgress(label: hearing.name, fraction: fraction, timeLeft: library.timeLeft[hearing.id])
+        }
+        if case .installing(let fraction) = uv.state {
+            return SetupModelsProgress(label: "Installing uv", fraction: fraction)
+        }
+        if let voiceEntry = library.catalog.entry(preferences.voiceModel),
+            case .downloading(let fraction) = library.state(of: voiceEntry, inUse: inUse)
+        {
+            return SetupModelsProgress(
+                label: voiceEntry.name, fraction: fraction, timeLeft: library.timeLeft[voiceEntry.id])
+        }
+        return nil
+    }
+
+    var modelsFailure: String? {
+        if let hearing = library.catalog.entry(preferences.hearingModel),
+            let error = library.shelf.failure(of: hearing.id)
+        {
+            return error
+        }
+        if case .failed(let reason) = uv.state {
+            return "\(reason) Or install it in Terminal: brew install uv"
+        }
+        if let voiceEntry = library.catalog.entry(preferences.voiceModel),
+            let error = library.shelf.failure(of: voiceEntry.id)
+        {
+            return error
+        }
+        return nil
     }
 
     /// After the models on disk are known.
@@ -56,48 +105,127 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
         NSApp.activate()
     }
 
-    /// Esc and the close button keep the step for next time; "Not now" and Done also stop it opening by itself.
     func close(dismissing: Bool = false) {
         if dismissing { preferences.dismissedSetup = true }
         window?.close()
     }
 
-    func finish() {
-        preferences.setupStep = .welcome
-        close(dismissing: true)
+    func finish() { close(dismissing: true) }
+    func stopLiveMeter() { micLevel.stop() }
+
+    func openSettings() {
+        NSApp.setActivationPolicy(.regular)
+        onOpenSettings?()
+        Task { NSApp.activate() }
     }
 
     func windowWillClose(_ notification: Notification) {
+        stopLiveMeter()
         closeSidecar()
         NSApp.demoteIfNoWindows(excluding: window)
+    }
+
+    func startLiveMeter() {
+        guard permissions.microphone == .allowed else { return }
+        micLevel.start()
     }
 
     func allowMicrophone() async {
         if await AVCaptureDevice.requestAccess(for: .audio) { microphone.use(devices.microphones.current?.id) }
         permissions.refresh()
+        startLiveMeter()
     }
 
     func openMicrophoneSettings() {
         open(pane: "Privacy_Microphone")
+        showSidecar(kind: .microphone)
     }
 
-    /// The first ask puts Vocodr in the Accessibility list, switched off, so the sidecar can say
-    /// "turn it on"; the system's own alert opens the same pane.
+    /// Prompts macOS to add Vocodr to the list so the sidecar can guide turning it on.
     func openPasteSettings() {
         Paster.askForAccessibility()
         open(pane: "Privacy_Accessibility")
-        let sidecar = sidecar ?? PermissionSidecar(permissions: permissions) { [weak self] in self?.backToSetup() }
-        self.sidecar = sidecar
-        sidecar.show()
+        showSidecar(kind: .paste)
     }
 
-    /// The person turned Vocodr on: the sidecar says so for a moment, then setup comes back.
-    func pasteAllowed() {
-        guard sidecar != nil else { return }
+    func permissionAllowed(_ kind: PermissionSidecar.Kind) {
+        guard sidecar?.kind == kind else { return }
         Task {
             try? await Task.sleep(for: .seconds(1))
             backToSetup()
         }
+    }
+
+    func downloadModels() {
+        if let hearing = library.catalog.entry(preferences.hearingModel), !library.isReady(hearing) {
+            library.download(hearing.id)
+        }
+        if let voiceEntry = library.catalog.entry(preferences.voiceModel), !library.isReady(voiceEntry) {
+            if library.needsHelper(voiceEntry) != nil && uv.state != .found {
+                pendingVoiceDownload = true
+                uv.install()
+            } else {
+                library.download(voiceEntry.id)
+            }
+        }
+    }
+
+    func completePendingVoiceDownloadIfNeeded() {
+        guard pendingVoiceDownload, uv.state == .found else { return }
+        pendingVoiceDownload = false
+        if let voiceEntry = library.catalog.entry(preferences.voiceModel), !library.isReady(voiceEntry) {
+            library.download(voiceEntry.id)
+        }
+    }
+
+    func cancelModelsDownload() {
+        pendingVoiceDownload = false
+        library.cancel(preferences.hearingModel)
+        library.cancel(preferences.voiceModel)
+    }
+
+    func refreshCLI() async {
+        let found = await Self.findCLI()
+        cliCommand = found
+        cliInstalledOnPath = found == "vocodr"
+    }
+
+    func installCLI() {
+        let source = Bundle.main.bundleURL.appending(path: "Contents/Helpers/vocodr")
+        let files = FileManager.default
+        let candidates = [
+            URL(filePath: "/opt/homebrew/bin/vocodr"),
+            URL(filePath: "/usr/local/bin/vocodr"),
+            files.homeDirectoryForCurrentUser.appending(path: ".local/bin/vocodr"),
+        ]
+        for destination in candidates {
+            let folder = destination.deletingLastPathComponent()
+            if destination.path.hasPrefix(files.homeDirectoryForCurrentUser.path) {
+                try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+            }
+            guard files.isWritableFile(atPath: folder.path(percentEncoded: false)) else { continue }
+            try? files.removeItem(at: destination)
+            do {
+                try files.createSymbolicLink(at: destination, withDestinationURL: source)
+                cliCommand = "vocodr"
+                cliInstalledOnPath = true
+                cliMessage = nil
+                return
+            } catch {
+                continue
+            }
+        }
+        cliMessage = "Could not link automatically. Link Contents/Helpers/vocodr into your PATH."
+    }
+
+    private func showSidecar(kind: PermissionSidecar.Kind) {
+        if sidecar?.kind != kind {
+            closeSidecar()
+            sidecar = PermissionSidecar(kind: kind, permissions: permissions) { [weak self] in
+                self?.backToSetup()
+            }
+        }
+        sidecar?.show()
     }
 
     private func backToSetup() {
@@ -118,7 +246,9 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: SetupView(setup: self)))
+        let controller = NSHostingController(rootView: SetupView(setup: self))
+        controller.sizingOptions = [.preferredContentSize]
+        let window = NSWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
@@ -129,5 +259,21 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
         window.delegate = self
         window.center()
         return window
+    }
+
+    // Login shell lookup checks the user's real PATH rather than launchd's minimal PATH.
+    private static func findCLI() async -> String {
+        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
+        let lookup = Task {
+            try await ChildProcess.run(
+                URL(filePath: shell), ["-ilc", "command -v vocodr"], output: FileHandle.nullDevice)
+        }
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(3))
+            lookup.cancel()
+        }
+        defer { timeout.cancel() }
+        if (try? await lookup.value) == 0 { return "vocodr" }
+        return Bundle.main.bundleURL.appending(path: "Contents/Helpers/vocodr").path(percentEncoded: false)
     }
 }

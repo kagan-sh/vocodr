@@ -1,16 +1,23 @@
 import AppKit
 import SwiftUI
+import VocodrCore
 
-/// A small panel docked to the right of System Settings while the person turns on paste access. It
-/// never takes focus, follows the Settings window, and hides when that window goes away.
+/// A floating panel docked beside System Settings while the user turns on Microphone or paste access.
 @MainActor
 final class PermissionSidecar {
+    enum Kind: Equatable {
+        case microphone
+        case paste
+    }
+
     private static let width: CGFloat = 260
+    let kind: Kind
     private let panel: NSPanel
     private let permissions: Permissions
     private var follow: Task<Void, Never>?
 
-    init(permissions: Permissions, back: @escaping @MainActor () -> Void) {
+    init(kind: Kind, permissions: Permissions, back: @escaping @MainActor () -> Void) {
+        self.kind = kind
         self.permissions = permissions
         panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 300),
@@ -22,7 +29,7 @@ final class PermissionSidecar {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        let host = NSHostingView(rootView: SidecarView(permissions: permissions, back: back))
+        let host = NSHostingView(rootView: SidecarView(kind: kind, permissions: permissions, back: back))
         host.sizingOptions = [.preferredContentSize]
         panel.contentView = host
     }
@@ -60,9 +67,7 @@ final class PermissionSidecar {
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
-    // The System Settings window, and whether the system's own Accessibility alert is up, which the
-    // panel must not cover. Window bounds and owners need no permission. The list measures from the
-    // top left of the main screen; AppKit from the bottom left.
+    // Reads on-screen System Settings bounds without needing Screen Recording permission.
     private static func windows() -> (settings: NSRect?, alert: Bool) {
         let settingsApp = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences")
             .first?.processIdentifier
@@ -81,64 +86,68 @@ final class PermissionSidecar {
 }
 
 private struct SidecarView: View {
+    let kind: PermissionSidecar.Kind
     let permissions: Permissions
     let back: @MainActor () -> Void
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var nudged = false
 
     var body: some View {
-        let allowed = permissions.canPaste
+        let palette = SetupPalette(colorScheme: colorScheme)
+        let allowed = kind == .microphone ? permissions.microphone == .allowed : permissions.canPaste
+        let pane =
+            kind == .microphone
+            ? "Microphone"
+            : SetupState.pastePaneName(macOSMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(alignment: .leading, spacing: 12) {
-            NightHeader(text: "Vocodr setup · paste access")
+            Text(kind == .microphone ? "VOCODR · MICROPHONE" : "VOCODR · \(pane.uppercased())")
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .foregroundStyle(palette.inkSoft)
             Text(allowed ? "All set" : "Switch on Vocodr")
-                .font(.title3.bold())
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 12) {
-                Image(nsImage: NSApp.applicationIconImage)
-                    .resizable()
-                    .frame(width: 56, height: 56)
-                    .offset(x: nudged ? -10 : 0)
-                    .onDrag { NSItemProvider(object: Bundle.main.bundleURL as NSURL) }
-                    .accessibilityLabel("Vocodr app icon, drag it into the list")
-                Text("**Drag me** into the list if Vocodr is not there.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 12).strokeBorder(.secondary.opacity(0.5), style: .init(dash: [4, 3])))
+            if kind == .paste { dragHint(palette: palette) }
             VStack(alignment: .leading, spacing: 4) {
-                Text("1. Find **Vocodr** in the list.")
-                Text("2. Turn its switch on. macOS may ask for your password.")
+                Text("1. Find **Vocodr** in the \(pane) list.")
+                Text(
+                    kind == .microphone
+                        ? "2. Turn its switch on."
+                        : "2. Turn its switch on. macOS may ask for your password."
+                )
             }
             .font(.callout)
-            if !allowed {
-                Text("Already on? Switch it off, remove it with **−**, then drag Vocodr back in.")
+            .foregroundStyle(palette.ink)
+            if kind == .paste && !allowed {
+                Text("Already on? Switch it off, remove it with **-**, then drag Vocodr back in.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(
                         "Already on? Switch it off, remove it with the minus button, then drag Vocodr back in.")
             }
             HStack(spacing: 8) {
-                StatusLight(state: allowed ? .on : .blinking)
-                Text(allowed ? "Allowed. You can close System Settings." : "Waiting for the switch…")
+                Circle()
+                    .fill(allowed ? palette.ready : palette.accent)
+                    .frame(width: 7, height: 7)
+                Text(allowed ? "Allowed. You can close System Settings." : "Waiting for the switch...")
                     .font(.callout.weight(.semibold))
+                    .foregroundStyle(allowed ? palette.ready : palette.ink)
             }
             .accessibilityElement(children: .combine)
             Button("Back to Setup", action: back)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(SetupPrimaryButtonStyle(palette: palette))
         }
         .padding(18)
         .frame(width: 260)
-        .background(NightSky())
+        .background(HatchedPaperBackground(palette: palette))
         .clipShape(shape)
-        .overlay(shape.strokeBorder(.white.opacity(0.15), lineWidth: 1))
-        .tint(Pedal.ember)
+        .overlay(shape.strokeBorder(palette.ruleStrong, lineWidth: 1))
+        .tint(palette.accent)
         .task {
-            guard !reduceMotion else { return }
+            guard kind == .paste, !reduceMotion else { return }
             for _ in 0..<2 {
                 withAnimation(.easeInOut(duration: 0.3)) { nudged = true }
                 try? await Task.sleep(for: .milliseconds(350))
@@ -146,5 +155,25 @@ private struct SidecarView: View {
                 try? await Task.sleep(for: .milliseconds(450))
             }
         }
+    }
+
+    private func dragHint(palette: SetupPalette) -> some View {
+        HStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 52, height: 52)
+                .offset(x: nudged ? -8 : 0)
+                .onDrag { NSItemProvider(object: Bundle.main.bundleURL as NSURL) }
+                .accessibilityLabel("Vocodr app icon, drag it into the list")
+            Text("**Drag me** into the list if Vocodr is not there.")
+                .font(.caption)
+                .foregroundStyle(palette.inkSoft)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(palette.ruleStrong, style: .init(dash: [4, 3]))
+        )
     }
 }

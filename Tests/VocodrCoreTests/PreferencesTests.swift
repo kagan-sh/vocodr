@@ -25,7 +25,6 @@ struct PreferencesTests {
         #expect(preferences.pace == .normal)
         #expect(preferences.hearingModel == "parakeet-tdt-v3")
         #expect(preferences.voiceModel == "caramel-2-male")
-        #expect(preferences.setupStep == .welcome)
         #expect(!preferences.dismissedSetup)
         #expect(preferences.dictionary.entries.isEmpty)
     }
@@ -43,7 +42,6 @@ struct PreferencesTests {
         preferences.pace = .quick
         preferences.hearingModel = "parakeet-tdt-v2"
         preferences.voiceModel = "kokoro-heart"
-        preferences.setupStep = .models
         preferences.dismissedSetup = true
         var dictionary = CustomDictionary()
         try dictionary.add(aliases: ["vocoder", "vocal"], replacement: "Vocodr")
@@ -60,7 +58,6 @@ struct PreferencesTests {
         #expect(again.pace == .quick)
         #expect(again.hearingModel == "parakeet-tdt-v2")
         #expect(again.voiceModel == "kokoro-heart")
-        #expect(again.setupStep == .models)
         #expect(again.dismissedSetup)
         #expect(again.dictionary == dictionary)
     }

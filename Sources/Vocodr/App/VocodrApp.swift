@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var knob = MenuBarKnob(dictation: dictation, voice: voice, callMode: callMode)
     lazy var setup = SetupPresenter(
         dictation: dictation, voice: voice, preferences: preferences, library: library, devices: devices,
-        microphone: microphone, loginItem: loginItem
+        microphone: microphone
     )
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -107,7 +107,7 @@ struct VocodrApp: App {
         } label: {
             MenuBarLabel(
                 knob: delegate.knob, isListening: delegate.dictation.status.isListening || delegate.callMode.isActive,
-                isSpeaking: delegate.voice.isSpeaking)
+                isSpeaking: delegate.voice.isSpeaking, setup: delegate.setup)
         }
         Window("Vocodr Settings", id: SettingsView.windowID) {
             SettingsView(
