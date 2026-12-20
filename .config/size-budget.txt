@@ -57,12 +57,13 @@
 # +2: dictation rebind clears only the taken-shortcut failure it showed.
 # +7: Call Mode keeps its secure-input notice and reports a refused Return separately from a refused paste.
 # +6: a dictation take is capped and finishes itself when it reaches the length limit.
-total 11376
+# +14: audit B4 shared microphone and transcription helpers and moved status and size logic to Core.
+total 11390
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.
-file Sources/Vocodr/Dictation/Dictation.swift 384
+file Sources/Vocodr/Dictation/Dictation.swift 383
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
-file Sources/Vocodr/Voice/Voice.swift 332
+file Sources/Vocodr/Voice/Voice.swift 326
 # +6: the call pill shows its notice, and the pill reports its measured capsule size for edge clamping.
 file Sources/Vocodr/Pill/PillView.swift 306
