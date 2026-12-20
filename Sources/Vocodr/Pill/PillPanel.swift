@@ -24,6 +24,7 @@ final class PillPanel: NSPanel {
     private var dragAnchor: DragAnchor?
     private var didDrag = false
     private var pillSize = CGSize.zero
+    private var pendingPosition: (position: PillPosition, visibleFrame: NSRect)?
 
     init(content: some View) {
         super.init(
@@ -50,28 +51,55 @@ final class PillPanel: NSPanel {
     func show(at position: PillPosition?) {
         dragAnchor = nil
         didDrag = false
+        pendingPosition = nil
         if let screen = FrontScreen.find()?.visibleFrame {
-            let pill = PillPosition.resolvedOrigin(for: position, in: screen, pillSize: pillSize)
-            setFrameOrigin(panelOrigin(forPillOrigin: pill))
+            setFrameOrigin(
+                PillPosition.resolvedPanelOrigin(
+                    for: position, in: screen, panelSize: frame.size, pillSize: pillSize,
+                    bottomInset: PillView.inset)
+            )
+            if pillSize == .zero, let position {
+                pendingPosition = (position, screen)
+            }
         }
         orderFrontRegardless()
     }
 
     func recenter(animated: Bool) {
         guard let visibleFrame = (screen ?? FrontScreen.find())?.visibleFrame else { return }
-        let target = PillPosition.defaultOrigin(in: visibleFrame, pillSize: pillSize)
-        move(to: panelOrigin(forPillOrigin: target), animated: animated)
+        let target = PillPosition.resolvedPanelOrigin(
+            for: nil, in: visibleFrame, panelSize: frame.size, pillSize: pillSize, bottomInset: PillView.inset)
+        move(to: target, animated: animated)
     }
 
     func updatePillSize(_ size: CGSize) {
         guard size.width > 0, size.height > 0, size != pillSize else { return }
-        let pill = pillOrigin(forPanelOrigin: frame.origin)
+        let firstSize = pillSize == .zero
         pillSize = size
-        clampOrigin(pill)
+        if firstSize, let pending = pendingPosition {
+            pendingPosition = nil
+            setFrameOrigin(
+                PillPosition.resolvedPanelOrigin(
+                    for: pending.position, in: pending.visibleFrame, panelSize: frame.size, pillSize: pillSize,
+                    bottomInset: PillView.inset)
+            )
+            return
+        }
+        guard isVisible, !isDragging, let visibleFrame = currentVisibleFrame() else { return }
+        setFrameOrigin(
+            PillPosition.clampedPanelOrigin(
+                frame.origin, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
+                bottomInset: PillView.inset)
+        )
     }
 
     func reclampToScreen() {
-        clampOrigin(pillOrigin(forPanelOrigin: frame.origin))
+        guard isVisible, !isDragging, let visibleFrame = currentVisibleFrame() else { return }
+        setFrameOrigin(
+            PillPosition.clampedPanelOrigin(
+                frame.origin, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
+                bottomInset: PillView.inset)
+        )
     }
 
     override func sendEvent(_ event: NSEvent) {
@@ -99,9 +127,11 @@ final class PillPanel: NSPanel {
             }
             let candidate = NSPoint(x: anchor.origin.x + dx, y: anchor.origin.y + dy)
             if let visibleFrame = activeVisibleFrame(for: pointer) {
-                let pill = pillOrigin(forPanelOrigin: candidate)
-                let clamped = PillPosition.clampedOrigin(pill, in: visibleFrame, pillSize: pillSize)
-                setFrameOrigin(panelOrigin(forPillOrigin: clamped))
+                setFrameOrigin(
+                    PillPosition.clampedPanelOrigin(
+                        candidate, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
+                        bottomInset: PillView.inset)
+                )
             } else {
                 setFrameOrigin(candidate)
             }
@@ -114,14 +144,14 @@ final class PillPanel: NSPanel {
             let moved = didDrag
             didDrag = false
             if moved, let visibleFrame = activeVisibleFrame(for: NSEvent.mouseLocation) {
-                let pill = pillOrigin(forPanelOrigin: frame.origin)
-                let saved = PillPosition.from(origin: pill, in: visibleFrame, pillSize: pillSize)
+                let saved = PillPosition.from(
+                    panelOrigin: frame.origin, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
+                    bottomInset: PillView.inset)
                 if saved == nil {
-                    let target = PillPosition.defaultOrigin(in: visibleFrame, pillSize: pillSize)
-                    move(
-                        to: panelOrigin(forPillOrigin: target),
-                        animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-                    )
+                    let target = PillPosition.resolvedPanelOrigin(
+                        for: nil, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
+                        bottomInset: PillView.inset)
+                    move(to: target, animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
                 }
                 onMove?(saved)
             }
@@ -131,30 +161,20 @@ final class PillPanel: NSPanel {
         }
     }
 
-    private var pillOffset: CGPoint {
-        CGPoint(x: (frame.width - pillSize.width) / 2, y: PillView.inset)
-    }
-
-    private func pillOrigin(forPanelOrigin origin: NSPoint) -> NSPoint {
-        NSPoint(x: origin.x + pillOffset.x, y: origin.y + pillOffset.y)
-    }
-
-    private func panelOrigin(forPillOrigin origin: NSPoint) -> NSPoint {
-        NSPoint(x: origin.x - pillOffset.x, y: origin.y - pillOffset.y)
-    }
-
     private func activeVisibleFrame(for pointer: NSPoint) -> NSRect? {
         (NSScreen.screens.first { $0.frame.contains(pointer) } ?? screen ?? FrontScreen.find())?.visibleFrame
     }
 
     private func currentVisibleFrame() -> NSRect? {
-        (NSScreen.screens.first { $0.frame.intersects(frame) } ?? screen ?? FrontScreen.find())?.visibleFrame
-    }
-
-    private func clampOrigin(_ pill: NSPoint) {
-        guard isVisible, !isDragging, let visibleFrame = currentVisibleFrame() else { return }
-        let clamped = PillPosition.clampedOrigin(pill, in: visibleFrame, pillSize: pillSize)
-        setFrameOrigin(panelOrigin(forPillOrigin: clamped))
+        let probe: NSRect
+        if pillSize == .zero {
+            probe = frame
+        } else {
+            let origin = PillPosition.pillOrigin(
+                forPanelOrigin: frame.origin, panelSize: frame.size, pillSize: pillSize, bottomInset: PillView.inset)
+            probe = NSRect(origin: origin, size: pillSize)
+        }
+        return (NSScreen.screens.first { $0.frame.intersects(probe) } ?? screen ?? FrontScreen.find())?.visibleFrame
     }
 
     private func move(to target: NSPoint, animated: Bool) {

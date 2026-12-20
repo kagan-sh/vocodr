@@ -66,6 +66,67 @@ public struct PillPosition: Codable, Equatable, Sendable {
         return defaultOrigin(in: visibleFrame, pillSize: pillSize, margin: margin)
     }
 
+    public static func pillOrigin(
+        forPanelOrigin origin: CGPoint,
+        panelSize: CGSize,
+        pillSize: CGSize,
+        bottomInset: Double
+    ) -> CGPoint {
+        let offset = pillOffset(panelSize: panelSize, pillSize: pillSize, bottomInset: bottomInset)
+        return CGPoint(x: Double(origin.x) + Double(offset.x), y: Double(origin.y) + Double(offset.y))
+    }
+
+    public static func panelOrigin(
+        forPillOrigin origin: CGPoint,
+        panelSize: CGSize,
+        pillSize: CGSize,
+        bottomInset: Double
+    ) -> CGPoint {
+        let offset = pillOffset(panelSize: panelSize, pillSize: pillSize, bottomInset: bottomInset)
+        return CGPoint(x: Double(origin.x) - Double(offset.x), y: Double(origin.y) - Double(offset.y))
+    }
+
+    public static func clampedPanelOrigin(
+        _ origin: CGPoint,
+        in visibleFrame: CGRect,
+        panelSize: CGSize,
+        pillSize: CGSize,
+        bottomInset: Double,
+        margin: Double = defaultMargin
+    ) -> CGPoint {
+        let pill = pillOrigin(
+            forPanelOrigin: origin, panelSize: panelSize, pillSize: pillSize, bottomInset: bottomInset)
+        let clamped = clampedOrigin(pill, in: visibleFrame, pillSize: pillSize, margin: margin)
+        return panelOrigin(
+            forPillOrigin: clamped, panelSize: panelSize, pillSize: pillSize, bottomInset: bottomInset)
+    }
+
+    public static func resolvedPanelOrigin(
+        for position: PillPosition?,
+        in visibleFrame: CGRect,
+        panelSize: CGSize,
+        pillSize: CGSize,
+        bottomInset: Double,
+        margin: Double = defaultMargin
+    ) -> CGPoint {
+        let pill = resolvedOrigin(for: position, in: visibleFrame, pillSize: pillSize, margin: margin)
+        return panelOrigin(forPillOrigin: pill, panelSize: panelSize, pillSize: pillSize, bottomInset: bottomInset)
+    }
+
+    public static func from(
+        panelOrigin: CGPoint,
+        in visibleFrame: CGRect,
+        panelSize: CGSize,
+        pillSize: CGSize,
+        bottomInset: Double,
+        margin: Double = defaultMargin,
+        snapThreshold: Double = defaultSnapThreshold
+    ) -> PillPosition? {
+        let pill = pillOrigin(
+            forPanelOrigin: panelOrigin, panelSize: panelSize, pillSize: pillSize, bottomInset: bottomInset)
+        return from(origin: pill, in: visibleFrame, pillSize: pillSize, margin: margin, snapThreshold: snapThreshold)
+    }
+
     public static func from(
         origin: CGPoint,
         in visibleFrame: CGRect,
@@ -119,6 +180,10 @@ public struct PillPosition: Codable, Equatable, Sendable {
             maxY = minY
         }
         return Bounds(minX: minX, maxX: maxX, minY: minY, maxY: maxY)
+    }
+
+    private static func pillOffset(panelSize: CGSize, pillSize: CGSize, bottomInset: Double) -> CGPoint {
+        CGPoint(x: Double(panelSize.width - pillSize.width) / 2, y: bottomInset)
     }
 
     private static func unit(_ value: Double) -> Double {

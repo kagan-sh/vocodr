@@ -6,6 +6,8 @@ import VocodrCore
 struct PillPositionTests {
     private static let laptopFrame = CGRect(x: 0, y: 40, width: 1440, height: 835)
     private static let pillSize = CGSize(width: 220, height: 44)
+    private static let panelSize = CGSize(width: 560, height: 96)
+    private static let bottomInset = 12.0
 
     @Test(arguments: [
         CGRect(x: 0, y: 0, width: 1440, height: 900),
@@ -58,6 +60,55 @@ struct PillPositionTests {
         #expect(Double(left.x) == Double(Self.laptopFrame.minX) + PillPosition.defaultMargin)
         #expect(Double(right.x) == Double(Self.laptopFrame.maxX - capsule.width) - PillPosition.defaultMargin)
         #expect(Double(right.x) > 1000)
+    }
+
+    @Test func clampsA180CapsuleInA560PanelToBothScreenEdges() {
+        let capsule = CGSize(width: 180, height: 44)
+        let offsetX = Double(Self.panelSize.width - capsule.width) / 2
+        let left = PillPosition.clampedPanelOrigin(
+            CGPoint(x: -1000, y: 300), in: Self.laptopFrame, panelSize: Self.panelSize, pillSize: capsule,
+            bottomInset: Self.bottomInset)
+        let right = PillPosition.clampedPanelOrigin(
+            CGPoint(x: 5000, y: 300), in: Self.laptopFrame, panelSize: Self.panelSize, pillSize: capsule,
+            bottomInset: Self.bottomInset)
+        #expect(Double(left.x) == Double(Self.laptopFrame.minX) + PillPosition.defaultMargin - offsetX)
+        #expect(
+            Double(right.x) == Double(Self.laptopFrame.maxX - capsule.width) - PillPosition.defaultMargin - offsetX)
+        #expect(Double(right.x) > 900)
+    }
+
+    @Test func resizingTheCapsuleKeepsItsCenterWithoutDrift() {
+        let start = PillPosition.resolvedPanelOrigin(
+            for: nil, in: Self.laptopFrame, panelSize: Self.panelSize, pillSize: .zero,
+            bottomInset: Self.bottomInset)
+        for size in [
+            CGSize(width: 220, height: 44), CGSize(width: 380, height: 44), CGSize(width: 44, height: 44),
+        ] {
+            let origin = PillPosition.clampedPanelOrigin(
+                start, in: Self.laptopFrame, panelSize: Self.panelSize, pillSize: size,
+                bottomInset: Self.bottomInset)
+            let pill = PillPosition.pillOrigin(
+                forPanelOrigin: origin, panelSize: Self.panelSize, pillSize: size, bottomInset: Self.bottomInset)
+            #expect(origin == start)
+            #expect(abs(Double(pill.x + size.width / 2) - Double(Self.laptopFrame.midX)) < 0.001)
+        }
+    }
+
+    @Test func resolvesSavedPanelPositionUsingTheCapsuleSize() throws {
+        let saved = PillPosition(x: 0.25, y: 0.0)
+        let panel = PillPosition.resolvedPanelOrigin(
+            for: saved, in: Self.laptopFrame, panelSize: Self.panelSize, pillSize: Self.pillSize,
+            bottomInset: Self.bottomInset)
+        let pill = PillPosition.pillOrigin(
+            forPanelOrigin: panel, panelSize: Self.panelSize, pillSize: Self.pillSize, bottomInset: Self.bottomInset)
+        #expect(abs(Double(pill.x) - 317) < 0.001)
+        #expect(abs(Double(pill.y) - 64) < 0.001)
+        let recovered = try #require(
+            PillPosition.from(
+                panelOrigin: panel, in: Self.laptopFrame, panelSize: Self.panelSize, pillSize: Self.pillSize,
+                bottomInset: Self.bottomInset))
+        #expect(abs(recovered.x - saved.x) < 0.0001)
+        #expect(abs(recovered.y - saved.y) < 0.0001)
     }
 
     @Test(arguments: [
