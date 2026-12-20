@@ -112,6 +112,8 @@ struct SpokenTextTests {
         ("Set two env vars.", "Set two environment variables."),
         ("Clone the repo.", "Clone the repository."),
         ("Repos are synced.", "Repositories are synced."),
+        ("Hi, I'm Vocodr.", "Hi, I'm Vocoder."),
+        ("Install vocodr now.", "Install vocoder now."),
     ])
     func expandsJargon(_ text: String, _ expected: String) {
         #expect(SpokenText.from(text) == expected)

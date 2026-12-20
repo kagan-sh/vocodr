@@ -28,6 +28,7 @@ public enum SpokenText {
         Rule(#"\b([Ee])nv var(s?)\b"#) { "\($0[1])nvironment variable\($0[2])" },
         Rule(#"\bPR(s?)\b"#) { "pull request\($0[1])" },
         Rule(#"\b([Rr])epo(s?)\b"#) { "\($0[1])epositor\($0[2].isEmpty ? "y" : "ies")" },
+        Rule(#"\b([Vv])ocodr\b"#) { "\($0[1])ocoder" },
         Rule(#"\b(TODO|FIXME|OK|NOT|ALL|AND|THE|NEW|NOW|YES|NO|DONE|NOTE|STOP)\b"#) {
             plainWords[$0[1], default: $0[1]]
         },
