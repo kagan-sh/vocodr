@@ -17,7 +17,7 @@ enum Help {
         vocodr: speak out loud on this Mac, in your picked local voice.
 
           vocodr skill          print how to speak in voice mode (read it once)
-          vocodr say "<text>"   speak the text; returns at once (--tone to set the tone)
+          vocodr say "<text>"   speak the text; returns at once (--from, --color, --voice, --tone)
           vocodr export -o <f>  save synthesized speech to an audio file (.m4a or .wav)
           vocodr stop           stop speaking now and drop what is waiting
           vocodr status         print the voice state as JSON
@@ -37,13 +37,16 @@ enum Help {
         """
 
     private static let say = """
-        vocodr say [--tone <tone>] "<text>"
-        echo "<text>" | vocodr say [--tone <tone>]
+        vocodr say [--from <name>] [--color <#hex>] [--voice <id>] [--tone <tone>] "<text>"
+        echo "<text>" | vocodr say [--from <name>] [--color <#hex>] [--voice <id>] [--tone <tone>]
 
-        Queues the text to be spoken and returns at once (exit 0). Lines play in order, after
-        anything already queued. Write a few short, plain sentences, the way you would say them.
+        Queues the text to be spoken and returns at once (exit 0). Utterances play in order, never
+        interleaved. Single Esc skips the current speaker; double Esc or `vocodr stop` clears all.
+        --from: speaker badge shown on the pill; gets a deterministic accent if --color is omitted.
+        --color: 6-digit hex accent for the pill, e.g. #E57D3E.
+        --voice: installed voice catalog id; falls back to the active voice with a notice if missing.
         --tone: normal (the default), serious, thinking or happy. Only Caramel changes its delivery.
-        Example: vocodr say --tone serious "Found it. The test used the wrong time zone."
+        Example: vocodr say --from "Scout" --tone serious "Found it. The test used the wrong time zone."
         """
 
     private static let export = """

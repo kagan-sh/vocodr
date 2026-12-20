@@ -2,7 +2,7 @@ import Foundation
 
 /// One request per connection from the `vocodr` CLI to the app, as one JSON line.
 public enum Request: Codable, Equatable, Sendable {
-    case say(text: String, tone: Tone)
+    case say(text: String, tone: Tone, from: String? = nil, color: HexColor? = nil, voice: String? = nil)
     case export(text: String, tone: Tone, path: String)
     case stop
     case status
@@ -18,9 +18,24 @@ public enum Request: Codable, Equatable, Sendable {
     }
 
     /// A `say` of the text without its outer blank space; nil when nothing is left to say.
-    public static func say(_ text: String, tone: Tone) -> Request? {
+    public static func say(
+        _ text: String,
+        tone: Tone,
+        from: String? = nil,
+        color: HexColor? = nil,
+        voice: String? = nil
+    ) -> Request? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : .say(text: trimmed, tone: tone)
+        guard !trimmed.isEmpty else { return nil }
+        let cleanFrom = from?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanVoice = voice?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return .say(
+            text: trimmed,
+            tone: tone,
+            from: cleanFrom?.isEmpty == true ? nil : cleanFrom,
+            color: color,
+            voice: cleanVoice?.isEmpty == true ? nil : cleanVoice
+        )
     }
 
     public static func export(_ text: String, tone: Tone, to path: String) -> Request? {
@@ -40,6 +55,7 @@ public enum Tone: String, Codable, CaseIterable, Sendable {
 
 public enum Response: Codable, Equatable, Sendable {
     case done
+    case notice(String)
     case exported(String)
     case status(VoiceStatus)
     case dictionary([DictionaryEntry])

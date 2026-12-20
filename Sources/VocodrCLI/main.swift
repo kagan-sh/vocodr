@@ -27,6 +27,8 @@ case .request(let request):
     switch AppConnection.send(request) {
     case .done:
         break
+    case .notice(let message):
+        FileHandle.standardError.write(Data("vocodr: \(message)\n".utf8))
     case .exported(let path):
         print(path)
     case .status(let status):

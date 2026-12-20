@@ -33,11 +33,15 @@ final class Voice {
     /// Changes only when speech starts or ends: the queue itself changes with every chunk, and what
     /// watches this (the menu bar) should not redraw that often.
     private(set) var isSpeaking = false
+    private(set) var speakingState: SpeakingState?
     @ObservationIgnored private var queue = SpeechQueue() {
         didSet {
             if queue.isSpeaking != isSpeaking {
                 isSpeaking = queue.isSpeaking
                 if isSpeaking { watchForStalls() }
+            }
+            if queue.speakingState != speakingState {
+                speakingState = queue.speakingState
             }
         }
     }
@@ -99,7 +103,10 @@ final class Voice {
     /// The voice that speaks plays its sample in its queue, after what agents asked it to say. Another
     /// voice plays it on its own engine, so the voice that speaks keeps its place.
     func playSample(of entry: CatalogEntry) {
-        guard entry != speaking else { return say(Self.sample, tone: .normal) }
+        guard entry != speaking else {
+            say(Self.sample, tone: .normal)
+            return
+        }
         audition?.end()
         audition = Audition(
             of: entry, in: library.catalog, steps: preferences.voiceSteps, pace: preferences.pace, on: speaker
@@ -110,9 +117,35 @@ final class Voice {
         }
     }
 
-    func say(_ text: String, tone: Tone) {
+    @discardableResult
+    func say(
+        _ text: String,
+        tone: Tone,
+        identity: SpeakerIdentity = SpeakerIdentity(),
+        requestedVoice: String? = nil
+    ) -> String? {
         logger.info("say: \(text.count) characters, \(tone.rawValue, privacy: .public)")
-        apply(queue.enqueue(text, tone: tone))
+        let resolution = VoiceResolution.resolve(
+            requested: requestedVoice, active: speaking, catalog: library.catalog, isReady: library.isReady)
+        let speaker: String?
+        let fallbackNotice: String?
+        switch resolution {
+        case .active:
+            speaker = nil
+            fallbackNotice = nil
+        case .speaker(let override):
+            speaker = override
+            fallbackNotice = nil
+        case .fallback(let notice):
+            speaker = nil
+            fallbackNotice = notice
+        }
+        apply(queue.enqueue(text, tone: tone, identity: identity, speaker: speaker))
+        return fallbackNotice
+    }
+
+    func skipCurrent() {
+        apply(queue.skipCurrent())
     }
 
     func stop() {
@@ -261,8 +294,8 @@ final class Voice {
     private func apply(_ effects: [SpeechQueue.Effect]) {
         for effect in effects {
             switch effect {
-            case .make(let line, let text, let tone):
-                engine?.make(line: line, text: text, steps: preferences.voiceSteps, tone: tone)
+            case .make(let line, let text, let tone, let speaker):
+                engine?.make(line: line, text: text, steps: preferences.voiceSteps, tone: tone, speaker: speaker)
             case .cancel(let line): engine?.cancel(through: line)
             case .flushPlayer: player.flush()
             case .restartHelper:

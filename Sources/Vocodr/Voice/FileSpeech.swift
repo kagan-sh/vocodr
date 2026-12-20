@@ -27,7 +27,7 @@ enum FileSpeech {
         var resumed = false
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
             @MainActor func make(_ effects: [SpeechQueue.Effect]) {
-                for case .make(let line, let text, let tone) in effects {
+                for case .make(let line, let text, let tone, _) in effects {
                     engine.make(line: line, text: text, steps: steps, tone: tone)
                 }
                 guard !queue.isSpeaking, !resumed else { return }

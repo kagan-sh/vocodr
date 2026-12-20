@@ -43,11 +43,17 @@ struct PillView: View {
                 .clipShape(.capsule)
                 .overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.75))
         case .speaking, .sending:
+            let border: Color =
+                if case .speaking(let state) = presenter.pill, let hex = state.speaker.resolvedColor {
+                    Color(hex: hex.rgb).opacity(0.45)
+                } else {
+                    .white.opacity(0.12)
+                }
             Capsule()
                 .fill(
                     LinearGradient(colors: [Color(hex: 0x1C2338), Pedal.deepNavy], startPoint: .top, endPoint: .bottom)
                 )
-                .overlay(Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 0.75))
+                .overlay(Capsule().strokeBorder(border, lineWidth: 0.75))
         case .idle, .working, .message:
             EmptyView()
         }
@@ -93,16 +99,8 @@ struct PillView: View {
                 }
             }
             .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
-        case .speaking:
-            HStack(spacing: 10) {
-                Wave(meter: voice.meter, tint: Pedal.ember)
-                Text("Speaking")
-                    .foregroundStyle(Pedal.cream)
-                Text("esc to stop")
-                    .foregroundStyle(Pedal.dim)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Speaking. Press Escape to stop.")
+        case .speaking(let state):
+            speakingContent(state)
         case .sending(let left):
             HStack(spacing: 10) {
                 CountdownRing(left: left)
@@ -121,6 +119,42 @@ struct PillView: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func speakingContent(_ state: SpeakingState) -> some View {
+        let accent = state.speaker.resolvedColor.map { Color(hex: $0.rgb) } ?? Pedal.ember
+        return HStack(spacing: 10) {
+            Wave(meter: voice.meter, tint: accent)
+            if let name = state.speaker.from {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(accent)
+                        .frame(width: 7, height: 7)
+                    Text(name)
+                        .foregroundStyle(Pedal.cream)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(accent.opacity(0.16), in: Capsule())
+                .overlay(Capsule().strokeBorder(accent.opacity(0.35), lineWidth: 0.75))
+            } else {
+                Text("Speaking")
+                    .foregroundStyle(Pedal.cream)
+            }
+            if state.queued > 0 {
+                Text("+\(state.queued)")
+                    .font(.caption.bold().monospacedDigit())
+                    .foregroundStyle(Pedal.cream)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.white.opacity(0.12), in: Capsule())
+            }
+            Text(state.queued > 0 ? "esc skip · 2x stop" : "esc to stop")
+                .foregroundStyle(Pedal.dim)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(presenter.pill.announcement ?? "Speaking")
     }
 }
 

@@ -42,8 +42,27 @@ struct InvocationTests {
             try parse(["say", "It failed.", "--tone", "serious"]) == .request(.say(text: "It failed.", tone: .serious)))
     }
 
-    @Test(arguments: [["say", "--tone", "excited", "Hi."], ["say", "--tone"], ["say", "--tone", "Hi."]])
-    func refusesAnUnknownOrMissingTone(_ arguments: [String]) {
+    @Test func saySupportsIdentityColorVoiceAndLiteralSeparator() throws {
+        #expect(
+            try parse([
+                "say", "--from", "Scout", "--color", "#34B37E", "--voice", "caramel-2-female", "--tone", "happy",
+                "--", "--from", "literal",
+            ])
+                == .request(
+                    .say(
+                        text: "--from literal", tone: .happy, from: "Scout", color: HexColor(rgb: 0x34B37E),
+                        voice: "caramel-2-female")))
+    }
+
+    @Test(arguments: [
+        ["say", "--tone", "excited", "Hi."], ["say", "--tone"], ["say", "--tone", "Hi."],
+        ["say", "--from"], ["say", "--from", "  ", "Hi."], ["say", "--from", "A", "--from", "B", "Hi."],
+        ["say", "--color"], ["say", "--color", "not-hex", "Hi."],
+        ["say", "--color", "#112233", "--color", "#445566", "Hi."],
+        ["say", "--voice"], ["say", "--voice", "  ", "Hi."],
+        ["say", "--voice", "a", "--voice", "b", "Hi."],
+    ])
+    func refusesInvalidSayFlags(_ arguments: [String]) {
         #expect(throws: UsageError.self) { try parse(arguments) }
     }
 

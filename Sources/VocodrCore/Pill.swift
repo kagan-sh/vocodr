@@ -13,18 +13,24 @@ public enum Pill: Equatable, Sendable {
     case idle
     case listening(OutputMode)
     case working(OutputMode)
-    case speaking
+    case speaking(SpeakingState)
     case sending(Int)
     case message(String)
 
-    public init(status: Status, isSpeaking: Bool, voiceNotice: String?, outputMode: OutputMode = .text) {
+    public init(
+        status: Status,
+        isSpeaking: Bool,
+        speaking: SpeakingState? = nil,
+        voiceNotice: String?,
+        outputMode: OutputMode = .text
+    ) {
         switch status {
         case .starting, .recording: self = .listening(outputMode)
         case .transcribing: self = .working(outputMode)
         case .sending(let left): self = .sending(left)
         case .notice(let message): self = .message(message)
         case .loading, .ready, .failed:
-            self = voiceNotice.map { .message($0) } ?? (isSpeaking ? .speaking : .idle)
+            self = voiceNotice.map { .message($0) } ?? (isSpeaking ? .speaking(speaking ?? SpeakingState()) : .idle)
         }
     }
 
@@ -52,9 +58,18 @@ public enum Pill: Equatable, Sendable {
         case .listening(.dub): "Listening, Dub mode"
         case .working(.text): "Transcribing"
         case .working(.dub): "Dubbing"
-        case .speaking: "Speaking. Press Escape to stop."
+        case .speaking(let state):
+            Self.speakingAnnouncement(state)
         case .sending(let left): left == SendCountdown.seconds ? "Sending in \(left). Press Escape to stop." : "\(left)"
         case .message(let message): message
         }
+    }
+
+    private static func speakingAnnouncement(_ state: SpeakingState) -> String {
+        let subject = state.speaker.from.map { "Speaking from \($0)" } ?? "Speaking"
+        if state.queued > 0 {
+            return "\(subject), \(state.queued) waiting. Press Escape to skip, double Escape to stop all."
+        }
+        return "\(subject). Press Escape to stop."
     }
 }

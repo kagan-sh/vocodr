@@ -6,7 +6,7 @@ public struct SpeechQueue: Sendable {
     public static let stallLimit: Duration = .seconds(10)
 
     public enum Effect: Equatable, Sendable {
-        case make(line: Int, text: String, tone: Tone)
+        case make(line: Int, text: String, tone: Tone, speaker: String? = nil)
         case cancel(through: Int)
         case flushPlayer
         case restartHelper
@@ -14,8 +14,11 @@ public struct SpeechQueue: Sendable {
 
     private struct Line {
         let id: Int
+        let utteranceID: Int
         let text: String
         let tone: Tone
+        let identity: SpeakerIdentity
+        let speaker: String?
         var sent = false
         var made = false
         var unplayedChunks = 0
@@ -23,6 +26,7 @@ public struct SpeechQueue: Sendable {
 
     private var lines: [Line] = []
     private var lastID = 0
+    private var lastUtteranceID = 0
     private var helperReady = false
     private var held = false
     private var progressAt: ContinuousClock.Instant?
@@ -36,10 +40,34 @@ public struct SpeechQueue: Sendable {
     /// Lines waiting behind the one being spoken.
     public var queued: Int { max(lines.count - 1, 0) }
 
-    public mutating func enqueue(_ text: String, tone: Tone) -> [Effect] {
-        for sentence in Sentences.split(text) {
+    public var queuedUtterances: Int {
+        guard let first = lines.first?.utteranceID else { return 0 }
+        var seen: Set<Int> = [first]
+        for line in lines where seen.insert(line.utteranceID).inserted {}
+        return max(seen.count - 1, 0)
+    }
+
+    public var speakingState: SpeakingState? {
+        guard let first = lines.first else { return nil }
+        return SpeakingState(speaker: first.identity, queued: queuedUtterances)
+    }
+
+    public mutating func enqueue(
+        _ text: String,
+        tone: Tone,
+        identity: SpeakerIdentity = SpeakerIdentity(),
+        speaker: String? = nil
+    ) -> [Effect] {
+        let sentences = Sentences.split(text)
+        guard !sentences.isEmpty else { return [] }
+        lastUtteranceID += 1
+        let utteranceID = lastUtteranceID
+        for sentence in sentences {
             lastID += 1
-            lines.append(Line(id: lastID, text: sentence, tone: tone))
+            lines.append(
+                Line(
+                    id: lastID, utteranceID: utteranceID, text: sentence, tone: tone,
+                    identity: identity, speaker: speaker))
         }
         return sendWaiting()
     }
@@ -110,6 +138,15 @@ public struct SpeechQueue: Sendable {
         clear(cancelHelper: true)
     }
 
+    public mutating func skipCurrent() -> [Effect] {
+        guard let currentUtterance = lines.first?.utteranceID else { return [] }
+        let cancelThrough = lines.last(where: { $0.utteranceID == currentUtterance && $0.sent })?.id
+        lines.removeAll { $0.utteranceID == currentUtterance }
+        progressAt = nil
+        let cancel: [Effect] = cancelThrough.map { [.cancel(through: $0)] } ?? []
+        return cancel + [.flushPlayer] + sendWaiting()
+    }
+
     private mutating func clear(cancelHelper: Bool) -> [Effect] {
         guard !lines.isEmpty else { return [] }
         let sent = lines.contains(where: \.sent)
@@ -124,7 +161,13 @@ public struct SpeechQueue: Sendable {
         while let index = lines.firstIndex(where: { !$0.sent }) {
             lines[index].sent = true
             let spoken = SpokenText.from(lines[index].text)
-            guard spoken.isEmpty else { return [.make(line: lines[index].id, text: spoken, tone: lines[index].tone)] }
+            guard spoken.isEmpty else {
+                return [
+                    .make(
+                        line: lines[index].id, text: spoken, tone: lines[index].tone,
+                        speaker: lines[index].speaker)
+                ]
+            }
             lines[index].made = true
         }
         dropSpoken()

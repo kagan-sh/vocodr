@@ -24,6 +24,9 @@
 # +7: restore moved-device guard in MicrophoneCapture.configurationChanged to prevent infinite rebuild loop after setDeviceID.
 # +18: macOS 27 paste-pane name in Setup and Paster plus stale-toggle recovery hint in PermissionSidecar.
 # +372: custom word dictionary in Core, `vocodr dict` CLI/socket, dictation/live-transcript rewrite, and Settings page.
-total 9248
+# +363: parallel chat identity flags (--from/--color/--voice), utterance queue skip/stop, voice fallback, and badged pill.
+total 9611
 # +51: Dictation toggles Text/Dub mode while listening, exports+pastes dubbed audio, and applies CustomDictionary.
 file Sources/Vocodr/Dictation/Dictation.swift 360
+# +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
+file Sources/Vocodr/Voice/Voice.swift 332

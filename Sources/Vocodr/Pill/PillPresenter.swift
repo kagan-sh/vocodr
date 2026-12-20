@@ -18,13 +18,19 @@ final class PillPresenter {
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private lazy var panel = makePanel()
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
-    @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge, _ in
+    @ObservationIgnored private var escapeGesture = EscapeGesture()
+    @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge, time in
         guard edge == .press, let self else { return }
         switch pill {
         case .listening:
             if dictation.cancelTake() { AccessibilityNotification.Announcement("Cancelled").post() }
         case .sending: dictation.cancelSend()
-        case .idle, .working, .speaking, .message: voice.stop()
+        case .speaking:
+            switch escapeGesture.press(at: time) {
+            case .skipCurrent: voice.skipCurrent()
+            case .stopAll: voice.stop()
+            }
+        case .idle, .working, .message: voice.stop()
         }
     }
     @ObservationIgnored private lazy var tab = Hotkey(id: 3) { [weak self] edge, _ in
@@ -54,8 +60,8 @@ final class PillPresenter {
     private func follow() {
         let next = withObservationTracking {
             Pill(
-                status: dictation.status, isSpeaking: voice.isSpeaking, voiceNotice: voice.stallNotice,
-                outputMode: dictation.outputMode)
+                status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
+                voiceNotice: voice.stallNotice, outputMode: dictation.outputMode)
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
@@ -65,6 +71,7 @@ final class PillPresenter {
         if escapes != pill.escapeModifiers(talk: talk) { takeEscape(escapes) }
         let tabs = next.tabModifiers(talk: talk)
         if tabs != pill.tabModifiers(talk: talk) { takeTab(tabs) }
+        if case .speaking = next {} else { escapeGesture.reset() }
         let wasListening = if case .listening = pill { true } else { false }
         pill = next
         if case .listening(let mode) = next, wasListening {

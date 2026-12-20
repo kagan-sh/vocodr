@@ -71,7 +71,7 @@ final class KokoroVoice: SpeechEngine {
         try KokoroAneVoicePack.load(fromJSON: Data(contentsOf: pack)).binaryData.write(to: bin, options: .atomic)
     }
 
-    func make(line: Int, text: String, steps: Int, tone: Tone) {
+    func make(line: Int, text: String, steps: Int, tone: Tone, speaker: String?) {
         lines?.yield((line, text))
     }
 
