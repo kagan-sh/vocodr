@@ -97,7 +97,7 @@ struct PillView: View {
                 } else if dictation.transcript.text.isEmpty {
                     Text("tab · dub")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(Pedal.navy.opacity(0.55))
+                        .foregroundStyle(Pedal.navy)
                         .accessibilityHidden(true)
                 }
             }
