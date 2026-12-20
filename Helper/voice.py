@@ -2,7 +2,7 @@
 
 Usage: python voice.py <family> <speaker> <model dir>
 The family is the catalog engine (caramel-2, qwen3-tts); the model dir holds its shared weights.
-stdin: one JSON object per line, {"id": 3, "text": "...", "steps": 12, "tone": "serious"} to make a line, {"cancel": 3} to drop lines up to 3.
+stdin: one JSON object per line, {"id": 3, "text": "...", "steps": 12, "tone": "serious", "speaker": "female"} to make a line (speaker optional), {"cancel": 3} to drop lines up to 3.
 The tone is one of Caramel's styles (normal, serious, thinking, happy); other voices ignore it.
 stdout: frames of 48 kHz audio, as HelperFrameDecoder in VocodrCore reads them. Logs go to stderr.
 Exits when stdin closes.
@@ -49,10 +49,11 @@ def load_caramel(folder: Path, speaker: str):
     # natural in a blind listening test.
     caramel.SCHEDULES["cosine180_260"] = ("cosine", 1.80, 2.60)
 
-    def stream(text: str, steps: int, tone: str):
+    def stream(text: str, steps: int, tone: str, speaker_override: str | None = None):
         state = {}
         pending = []
-        for patch in engine._patches(text, speaker, 697, steps, tone, "cosine180_260"):
+        active_speaker = speaker_override or speaker
+        for patch in engine._patches(text, active_speaker, 697, steps, tone, "cosine180_260"):
             pending.append(patch)
             if len(pending) == 2:
                 yield np.asarray(engine.vocoder.decode(mx.concatenate(pending, axis=1), state))
@@ -84,9 +85,10 @@ def load_qwen3(folder: Path, speaker: str):
     model = load_model(str(folder))
     assert model.sample_rate * 2 == RATE
 
-    def stream(text: str, steps: int, tone: str):
+    def stream(text: str, steps: int, tone: str, speaker_override: str | None = None):
         upsample = Upsample()
-        for result in model.generate(text=text, voice=speaker, lang_code="english", stream=True, streaming_interval=0.3):
+        active_speaker = speaker_override or speaker
+        for result in model.generate(text=text, voice=active_speaker, lang_code="english", stream=True, streaming_interval=0.3):
             yield upsample(np.asarray(result.audio, dtype=np.float32))
 
     return stream
@@ -110,7 +112,14 @@ class Requests:
                 self.cancelled_through = max(self.cancelled_through, int(message["cancel"]))
             else:
                 steps = min(max(int(message.get("steps", DEFAULT_STEPS)), 1), 32)
-                self.lines.put((int(message["id"]), str(message["text"]), steps, str(message.get("tone", "normal"))))
+                speaker_override = message.get("speaker")
+                self.lines.put((
+                    int(message["id"]),
+                    str(message["text"]),
+                    steps,
+                    str(message.get("tone", "normal")),
+                    str(speaker_override) if speaker_override else None,
+                ))
         self.cancelled_through = sys.maxsize
         self.lines.put(None)
 
@@ -127,12 +136,12 @@ def main() -> None:
     threading.Thread(target=requests.read, daemon=True).start()
     write_frame(0)
     while (request := requests.lines.get()) is not None:
-        line, text, steps, tone = request
+        line, text, steps, tone, speaker_override = request
         if line > requests.cancelled_through:
             started = time.monotonic()
             made = 0
             try:
-                for chunk in stream(text, steps, tone):
+                for chunk in stream(text, steps, tone, speaker_override):
                     if line <= requests.cancelled_through:
                         break
                     write_frame(line, chunk)
@@ -141,7 +150,8 @@ def main() -> None:
                 print(f"line {line} failed: {error!r}", file=sys.stderr, flush=True)
             took = time.monotonic() - started
             seconds = made / RATE
-            print(f"line {line}: {seconds:.2f}s of audio in {took:.2f}s at {steps} steps, {tone}", file=sys.stderr, flush=True)
+            active = speaker_override or voice
+            print(f"line {line}: {seconds:.2f}s of audio in {took:.2f}s at {steps} steps, {tone}, {active}", file=sys.stderr, flush=True)
         write_frame(line)
 
 

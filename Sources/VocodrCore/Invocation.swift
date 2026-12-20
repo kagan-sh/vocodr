@@ -33,10 +33,12 @@ public enum Invocation: Equatable, Sendable {
             return .skill
         case "say":
             if asksHelp { return .help(.say) }
-            var words = rest
-            let tone = try extractTone(from: &words)
-            let text = words.isEmpty ? standardInput() ?? "" : words.joined(separator: " ")
-            guard let say = Request.say(text, tone: tone) else {
+            let parsed = try parseSay(rest)
+            let text = parsed.words.isEmpty ? standardInput() ?? "" : parsed.words.joined(separator: " ")
+            guard
+                let say = Request.say(
+                    text, tone: parsed.tone, from: parsed.from, color: parsed.color, voice: parsed.voice)
+            else {
                 throw UsageError("nothing to say. Example: vocodr say \"Done. All tests pass.\"")
             }
             return .request(say)
@@ -63,14 +65,79 @@ public enum Invocation: Equatable, Sendable {
         }
     }
 
-    private static func extractTone(from words: inout [String]) throws(UsageError) -> Tone {
-        guard let flag = words.firstIndex(of: "--tone") else { return .normal }
+    private static func readNonEmptyOption(
+        _ flag: String, from arguments: [String], at index: inout Int, label: String, current: String?
+    ) throws(UsageError) -> String {
+        guard current == nil else { throw UsageError("\(flag) may only be given once.") }
+        guard index + 1 < arguments.count else { throw UsageError("\(flag) requires \(label).") }
+        let trimmed = arguments[index + 1].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw UsageError("\(flag) requires a non-empty \(label).") }
+        index += 2
+        return trimmed
+    }
+
+    private static func readTone(from arguments: [String], at index: inout Int, current: Tone?) throws(UsageError)
+        -> Tone
+    {
+        guard current == nil else { throw UsageError("--tone may only be given once.") }
         let choices = Tone.allCases.map(\.rawValue).joined(separator: ", ")
-        guard flag + 1 < words.count, let picked = Tone(rawValue: words[flag + 1]) else {
+        guard index + 1 < arguments.count, let picked = Tone(rawValue: arguments[index + 1]) else {
             throw UsageError("--tone takes one of: \(choices).")
         }
-        words.removeSubrange(flag...(flag + 1))
+        index += 2
         return picked
+    }
+
+    private static func scanWords(
+        _ arguments: [String],
+        handleFlag: (String, inout Int) throws(UsageError) -> Bool
+    ) throws(UsageError) -> [String] {
+        var words: [String] = []
+        var index = 0
+        while index < arguments.count {
+            let arg = arguments[index]
+            if arg == "--" {
+                words.append(contentsOf: arguments[(index + 1)...])
+                break
+            }
+            if try handleFlag(arg, &index) { continue }
+            words.append(arg)
+            index += 1
+        }
+        return words
+    }
+
+    private static func parseSay(_ arguments: [String]) throws(UsageError) -> (
+        tone: Tone, from: String?, color: HexColor?, voice: String?, words: [String]
+    ) {
+        var tone: Tone?
+        var from: String?
+        var color: HexColor?
+        var voice: String?
+        let words = try scanWords(arguments) { arg, index throws(UsageError) in
+            switch arg {
+            case "--tone":
+                tone = try readTone(from: arguments, at: &index, current: tone)
+                return true
+            case "--from":
+                from = try readNonEmptyOption(arg, from: arguments, at: &index, label: "speaker name", current: from)
+                return true
+            case "--color":
+                guard color == nil else { throw UsageError("--color may only be given once.") }
+                guard index + 1 < arguments.count, let parsed = HexColor(parsing: arguments[index + 1]) else {
+                    throw UsageError("--color takes a 6-digit hex color, e.g. #E57D3E.")
+                }
+                color = parsed
+                index += 2
+                return true
+            case "--voice":
+                voice = try readNonEmptyOption(arg, from: arguments, at: &index, label: "voice id", current: voice)
+                return true
+            default:
+                return false
+            }
+        }
+        return (tone ?? .normal, from, color, voice, words)
     }
 
     private static func parseExport(_ arguments: [String], currentDirectory: String)
@@ -78,42 +145,17 @@ public enum Invocation: Equatable, Sendable {
     {
         var tone: Tone?
         var rawPath: String?
-        var words: [String] = []
-        var index = 0
-        var literal = false
-        let choices = Tone.allCases.map(\.rawValue).joined(separator: ", ")
-        while index < arguments.count {
-            let arg = arguments[index]
-            if literal {
-                words.append(arg)
-                index += 1
-                continue
+        let words = try scanWords(arguments) { arg, index throws(UsageError) in
+            if arg == "--tone" {
+                tone = try readTone(from: arguments, at: &index, current: tone)
+                return true
             }
-            if arg == "--" {
-                literal = true
-                index += 1
-            } else if arg == "--tone" {
-                guard tone == nil else { throw UsageError("--tone may only be given once.") }
-                guard index + 1 < arguments.count, let picked = Tone(rawValue: arguments[index + 1]) else {
-                    throw UsageError("--tone takes one of: \(choices).")
-                }
-                tone = picked
-                index += 2
-            } else if arg == "--out" || arg == "-o" {
-                guard rawPath == nil else { throw UsageError("\(arg) may only be given once.") }
-                guard index + 1 < arguments.count else {
-                    throw UsageError("\(arg) requires a destination file path.")
-                }
-                let trimmed = arguments[index + 1].trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmed.isEmpty else {
-                    throw UsageError("\(arg) requires a non-empty file path.")
-                }
-                rawPath = trimmed
-                index += 2
-            } else {
-                words.append(arg)
-                index += 1
+            if arg == "--out" || arg == "-o" {
+                rawPath = try readNonEmptyOption(
+                    arg, from: arguments, at: &index, label: "destination file path", current: rawPath)
+                return true
             }
+            return false
         }
         guard let rawPath else {
             throw UsageError("export needs --out <path>. Example: vocodr export --out reply.m4a \"All set.\"")

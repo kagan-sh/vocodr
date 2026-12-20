@@ -61,8 +61,8 @@ final class HelperVoice: SpeechEngine {
         }
     }
 
-    func make(line: Int, text: String, steps: Int, tone: Tone) {
-        send(.make(line: line, text: text, steps: steps, tone: tone))
+    func make(line: Int, text: String, steps: Int, tone: Tone, speaker: String?) {
+        send(.make(line: line, text: text, steps: steps, tone: tone, speaker: speaker))
     }
 
     func cancel(through line: Int) {

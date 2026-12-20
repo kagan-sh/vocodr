@@ -44,6 +44,10 @@ struct HelperRequestTests {
             HelperRequest.make(line: 3, text: "Hi \"there\".", steps: 12, tone: .thinking),
             #"{"id":3,"steps":12,"text":"Hi \"there\".","tone":"thinking"}"#
         ),
+        (
+            HelperRequest.make(line: 4, text: "Done.", steps: 12, tone: .happy, speaker: "female"),
+            #"{"id":4,"speaker":"female","steps":12,"text":"Done.","tone":"happy"}"#
+        ),
         (.cancel(through: 7), #"{"cancel":7}"#),
     ])
     func oneJSONObjectPerLine(_ request: HelperRequest, _ json: String) {

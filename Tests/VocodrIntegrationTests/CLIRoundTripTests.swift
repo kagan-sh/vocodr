@@ -5,6 +5,7 @@ import VocodrCore
 // Stands in for the app's voice: keeps what it was asked to say instead of speaking it.
 private actor FakeVoice {
     private(set) var spoken: [String] = []
+    private(set) var spokenRequests: [(text: String, from: String?, color: HexColor?, voice: String?)] = []
     private(set) var exported: [(text: String, tone: Tone, path: String)] = []
     private(set) var stops = 0
     private(set) var dictionary = CustomDictionary()
@@ -16,9 +17,13 @@ private actor FakeVoice {
 
     func respond(to request: Request) -> Response {
         switch request {
-        case .say(let text, _):
+        case .say(let text, _, let from, let color, let voice):
             if let refusal { return .refused(refusal) }
             spoken.append(text)
+            spokenRequests.append((text, from, color, voice))
+            if voice == "missing-voice" {
+                return .notice("Voice 'missing-voice' is not downloaded; spoke with fake instead.")
+            }
             return .done
         case .export(let text, let tone, let path):
             if let refusal { return .refused(refusal) }
@@ -170,5 +175,23 @@ struct CLIRoundTripTests {
         let missing = try await vocodr("dict", "remove", "unknown")
         #expect(missing.status == 1)
         #expect(missing.error.contains("No dictionary entry matched"))
+    }
+
+    @Test func sayPassesIdentityFlagsAndPrintsFallbackNoticeWithoutFailing() async throws {
+        let voice = FakeVoice()
+        try listen(voice)
+
+        let run = try await vocodr(
+            "say", "--from", "Scout", "--color", "#34B37E", "--voice", "missing-voice", "Tests pass.")
+        #expect(run.status == 0)
+        #expect(run.output.isEmpty)
+        #expect(run.error.contains("Voice 'missing-voice' is not downloaded"))
+
+        let recorded = await voice.spokenRequests
+        #expect(recorded.count == 1)
+        #expect(recorded.first?.text == "Tests pass.")
+        #expect(recorded.first?.from == "Scout")
+        #expect(recorded.first?.color == HexColor(rgb: 0x34B37E))
+        #expect(recorded.first?.voice == "missing-voice")
     }
 }

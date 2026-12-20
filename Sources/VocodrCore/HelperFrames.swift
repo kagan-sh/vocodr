@@ -2,15 +2,21 @@ import Foundation
 
 /// What Vocodr writes on the voice helper's stdin, one JSON object per line.
 public enum HelperRequest: Equatable, Sendable {
-    case make(line: Int, text: String, steps: Int, tone: Tone)
+    case make(line: Int, text: String, steps: Int, tone: Tone, speaker: String? = nil)
     /// Drops every line up to and including this one.
     case cancel(through: Int)
 
     public var jsonLine: Data {
         let object: [String: any Sendable] =
             switch self {
-            case .make(let line, let text, let steps, let tone):
-                ["id": line, "text": text, "steps": steps, "tone": tone.rawValue]
+            case .make(let line, let text, let steps, let tone, let speaker):
+                {
+                    var dict: [String: any Sendable] = [
+                        "id": line, "text": text, "steps": steps, "tone": tone.rawValue,
+                    ]
+                    if let speaker { dict["speaker"] = speaker }
+                    return dict
+                }()
             case .cancel(let line): ["cancel": line]
             }
         let json = (try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys)) ?? Data()

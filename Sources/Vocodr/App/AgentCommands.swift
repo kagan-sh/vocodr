@@ -8,16 +8,25 @@ struct AgentCommands {
     let dictation: Dictation
     let preferences: Preferences
 
-    func say(_ text: String, tone: Tone) -> Response {
+    func say(
+        _ text: String,
+        tone: Tone,
+        from: String? = nil,
+        color: HexColor? = nil,
+        voice requestedVoice: String? = nil
+    ) -> Response {
         if case .failed(let reason) = voice.phase { return .refused(reason) }
-        voice.say(text, tone: tone)
+        let identity = SpeakerIdentity(from: from, color: color)
+        if let notice = voice.say(text, tone: tone, identity: identity, requestedVoice: requestedVoice) {
+            return .notice(notice)
+        }
         return .done
     }
 
     func respond(to request: Request) async -> Response {
         switch request {
-        case .say(let text, let tone):
-            return say(text, tone: tone)
+        case .say(let text, let tone, let from, let color, let requestedVoice):
+            return say(text, tone: tone, from: from, color: color, voice: requestedVoice)
         case .export(let text, let tone, let path):
             do {
                 let url = URL(filePath: path)

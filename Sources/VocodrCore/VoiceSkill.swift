@@ -56,6 +56,10 @@ public enum VoiceSkill {
           question the person must answer (a choice, a go). `--tone thinking`: a problem, or
           something the person must do. `--tone happy`: good news, or a short acknowledgement,
           which is never serious. The tone changes how you sound, never whether you speak.
+        - Identity and voice: when working in parallel chats, pass `--from "<name>"` (and optionally
+          `--color "#RRGGBB"` or `--voice <id>`) so the pill labels who is speaking. If `--voice`
+          falls back because that voice is not downloaded, tell the person in the fallback voice and
+          offer to help them install it in Settings.
 
         ## Dictation is messy
 

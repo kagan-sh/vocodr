@@ -25,7 +25,7 @@ struct SocketTests {
         defer { unlink(path) }
         try SocketServer.listen(at: path) { request in
             switch request {
-            case .say(let text, let tone): .refused("heard \(text) \(tone.rawValue)")
+            case .say(let text, let tone, _, _, _): .refused("heard \(text) \(tone.rawValue)")
             case .export(_, _, let path): .exported(path)
             case .stop: .done
             case .status: .status(VoiceStatus(state: .speaking, voice: "caramel-2-male", queued: 2))
