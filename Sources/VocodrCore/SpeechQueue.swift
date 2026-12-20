@@ -17,7 +17,7 @@ public struct SpeechQueue: Sendable {
         let text: String
         let tone: Tone
         let identity: SpeakerIdentity
-        let speaker: String?
+        var speaker: String?
         var sent = false
         var made = false
         var unplayedChunks = 0
@@ -87,6 +87,7 @@ public struct SpeechQueue: Sendable {
         helperReady = false
         let sent = lines.contains(where: \.sent)
         lines.removeAll(where: \.sent)
+        for index in lines.indices { lines[index].speaker = nil }
         progressAt = nil
         return sent ? [.flushPlayer] : []
     }
