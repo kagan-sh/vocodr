@@ -37,10 +37,6 @@ actor Transcriber {
     }
 
     func transcribe(_ samples: [Float], dictionary: CustomDictionary) async throws -> String {
-        dictionary.apply(to: try await transcribe(samples))
-    }
-
-    private func transcribe(_ samples: [Float]) async throws -> String {
         try Task.checkCancellation()
         let segments = try await vad.segmentSpeech(samples)
         guard let first = segments.first, let last = segments.last else { return "" }
@@ -51,7 +47,7 @@ actor Transcriber {
         // A live reading that was cancelled stops here, so the take's final reading does not wait for it.
         try Task.checkCancellation()
         var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
-        return try await asr.transcribe(speech, decoderState: &state).text
+        return dictionary.apply(to: try await asr.transcribe(speech, decoderState: &state).text)
     }
 
     func hasRecentSpeech(in samples: [Float], tailMilliseconds: Int = 350) async -> Bool {
