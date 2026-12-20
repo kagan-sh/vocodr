@@ -1,7 +1,6 @@
 import AVFoundation
 import AppKit
 import Carbon.HIToolbox
-import OSLog
 import Observation
 import VocodrCore
 
@@ -23,12 +22,11 @@ final class CallModeController {
     @ObservationIgnored private let devices: AudioDevices
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private let paster = Paster()
-    @ObservationIgnored private var hotkey: Hotkey?
+    @ObservationIgnored private var slot: ShortcutSlot?
     @ObservationIgnored private var detector = CallTurnDetector()
     @ObservationIgnored private var loopTask: Task<Void, Never>?
     @ObservationIgnored private var sessionID = 0
     @ObservationIgnored private var securePause = CallSecurePause()
-    @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "call")
 
     init(
         dictation: Dictation,
@@ -45,32 +43,27 @@ final class CallModeController {
     }
 
     func startHotkey() {
-        let hotkey = Hotkey(id: 4) { [weak self] edge, _ in
+        let slot = ShortcutSlot(
+            id: 4, preferences: preferences, shortcut: \.callShortcut, other: \.talkShortcut
+        ) { [weak self] edge, _ in
             guard edge == .press else { return }
             self?.toggle()
         }
-        if hotkey.register(preferences.callShortcut) != noErr {
-            logger.notice("Call Mode shortcut \(self.preferences.callShortcut.label, privacy: .public) is taken")
-        }
-        self.hotkey = hotkey
+        slot.register()
+        if let problem = slot.problem { dictation.showNotice(problem) }
+        self.slot = slot
     }
 
     func rebind(to shortcut: Shortcut) -> Bool {
-        guard let hotkey else { return false }
-        guard shortcut != preferences.talkShortcut, hotkey.register(shortcut) == noErr else {
-            _ = hotkey.register(preferences.callShortcut)
-            return false
-        }
-        preferences.callShortcut = shortcut
-        return true
+        slot?.rebind(to: shortcut) ?? false
     }
 
     func pauseHotkey() {
-        hotkey?.unregister()
+        slot?.unregister()
     }
 
     func resumeHotkey() {
-        _ = hotkey?.register(preferences.callShortcut)
+        slot?.register()
     }
 
     func toggle() {

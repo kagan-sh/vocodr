@@ -44,7 +44,7 @@ final class Dictation {
     var kept: KeptTake?
     @ObservationIgnored private var gesture = HotkeyGesture()
     @ObservationIgnored private let paster = Paster()
-    @ObservationIgnored private var hotkey: Hotkey?
+    @ObservationIgnored private var slot: ShortcutSlot?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var coveredFailure: String?
     // The last take, from its release until its words are pasted.
@@ -71,11 +71,12 @@ final class Dictation {
     }
 
     func start() {
-        let hotkey = Hotkey(id: 1) { [weak self] edge, time in self?.handle(edge, at: time) }
-        if hotkey.register(preferences.talkShortcut) != noErr {
-            status = .failed(Self.taken(preferences.talkShortcut))
-        }
-        self.hotkey = hotkey
+        let slot = ShortcutSlot(
+            id: 1, preferences: preferences, shortcut: \.talkShortcut, other: \.callShortcut
+        ) { [weak self] edge, time in self?.handle(edge, at: time) }
+        slot.register()
+        if let problem = slot.problem { status = .failed(problem) }
+        self.slot = slot
     }
 
     func use(_ id: String) {
@@ -118,23 +119,20 @@ final class Dictation {
 
     /// Switches the talk shortcut; keeps the old one and returns false when another app holds it.
     func rebind(to shortcut: Shortcut) -> Bool {
-        guard let hotkey else { return false }
-        guard shortcut != preferences.callShortcut, hotkey.register(shortcut) == noErr else {
-            _ = hotkey.register(preferences.talkShortcut)
-            return false
-        }
-        if status == .failed(Self.taken(preferences.talkShortcut)) { status = transcriber == nil ? .loading : .ready }
-        preferences.talkShortcut = shortcut
+        guard let slot else { return false }
+        let wasTaken = slot.problem != nil
+        guard slot.rebind(to: shortcut) else { return false }
+        if wasTaken { status = transcriber == nil ? .loading : .ready }
         return true
     }
 
     /// Lets the shortcut recorder see the talk keys while the person types a new one.
     func pauseHotkey() {
-        hotkey?.unregister()
+        slot?.unregister()
     }
 
     func resumeHotkey() {
-        _ = hotkey?.register(preferences.talkShortcut)
+        slot?.register()
     }
 
     /// A key edge at `time`, on the hot key's clock.
@@ -367,10 +365,6 @@ final class Dictation {
 
     static func milliseconds(_ duration: Duration) -> Int {
         Int(duration / .milliseconds(1))
-    }
-
-    private static func taken(_ shortcut: Shortcut) -> String {
-        "\(shortcut.label) is taken by another app. Pick another in Settings."
     }
 
     private static let notSent = "Secure input is on. Return not sent."

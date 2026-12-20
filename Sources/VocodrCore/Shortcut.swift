@@ -61,3 +61,25 @@ public struct Shortcut: Codable, Hashable, Sendable {
 
     public var label: String { modifiers.symbols + key }
 }
+
+public struct ShortcutSlotState: Equatable, Sendable {
+    public private(set) var shortcut: Shortcut
+    public private(set) var isTaken = false
+
+    public init(_ shortcut: Shortcut) {
+        self.shortcut = shortcut
+    }
+
+    public var problem: String? {
+        isTaken ? "\(shortcut.label) is taken by another app. Pick another in Settings." : nil
+    }
+
+    public mutating func record(registered: Bool) {
+        isTaken = !registered
+    }
+
+    public mutating func rebind(to shortcut: Shortcut) {
+        self.shortcut = shortcut
+        isTaken = false
+    }
+}
