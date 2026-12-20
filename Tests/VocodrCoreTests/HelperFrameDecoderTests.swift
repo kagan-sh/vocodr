@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import VocodrCore
 
@@ -27,5 +28,21 @@ struct HelperFrameDecoderTests {
             events += decoder.decode(Data([byte]))
         }
         #expect(events == [.audio(line: 7, samples: [1, 2, 3]), .finished(line: 7)])
+    }
+
+    @Test @MainActor func decodesFramesFromAnAsyncStream() async {
+        let (stream, continuation) = AsyncStream.makeStream(of: Data.self)
+        let received = Mutex<[HelperEvent]>([])
+        let task = Task {
+            await HelperFrameDecoder.events(from: stream) { event in
+                received.withLock { $0.append(event) }
+            }
+        }
+        continuation.yield(frame(0, []))
+        continuation.yield(frame(3, [0.5, -0.25]) + frame(3, []))
+        continuation.finish()
+        await task.value
+        #expect(
+            received.withLock { $0 } == [.ready, .audio(line: 3, samples: [0.5, -0.25]), .finished(line: 3)])
     }
 }

@@ -35,6 +35,20 @@ public enum HelperEvent: Equatable, Sendable {
     case failed(line: Int, reason: String)
 }
 
+extension HelperFrameDecoder {
+    @concurrent
+    public static func events(
+        from frames: AsyncStream<Data>,
+        onEvent: @escaping @MainActor (HelperEvent) -> Void
+    ) async {
+        var decoder = HelperFrameDecoder()
+        for await data in frames {
+            let events = decoder.decode(data)
+            await MainActor.run { events.forEach(onEvent) }
+        }
+    }
+}
+
 public struct HelperFrameDecoder: Sendable {
     private static let headerSize = 8
     private var buffer = Data()
