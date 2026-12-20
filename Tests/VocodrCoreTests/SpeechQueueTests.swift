@@ -167,7 +167,7 @@ struct SpeechQueueTests {
         #expect(queue.helperBecameReady() == [.make(line: 3, text: "Third line here.", tone: .normal)])
     }
 
-    @Test func switchingEnginesClearsThePreviousFamilysSpeakerOverride() {
+    @Test func switchingEnginesClearsThePreviousFamilySpeakerOverride() {
         var queue = readyQueue()
         let first = queue.enqueue("First line here. Second line here.", tone: .normal, speaker: "female")
         #expect(first == [.make(line: 1, text: "First line here.", tone: .normal, speaker: "female")])
