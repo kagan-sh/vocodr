@@ -19,6 +19,7 @@ final class Microphone {
 
     /// The take's loudness, for the pill's wave.
     let meter = LevelMeter()
+    var onTakeLimit: (@MainActor () -> Void)?
     private let tap = MicrophoneTap()
     private let levels = LevelWatchers()
     private var capture: MicrophoneCapture
@@ -56,7 +57,8 @@ final class Microphone {
         tap.open(
             MicrophoneTap.Take(
                 heard: { signal.finish(.success(())) },
-                levels: { [meter] levels in Task { @MainActor in meter.push(levels) } }
+                levels: { [meter] levels in Task { @MainActor in meter.push(levels) } },
+                capped: { [weak self] in Task { @MainActor in self?.onTakeLimit?() } }
             ))
         users.insert(.take)
         sync { signal.finish(.failure($0)) }

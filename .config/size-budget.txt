@@ -31,7 +31,8 @@
 # +174: optional Quick Guide window (QuickGuideItem in Core, single-card QuickGuideView, shared card chrome/intro and window helpers, menu bar entry).
 # +19: a notice gives way to the model failure it covered, Call Mode waits for a take's paste, the empty Voice menu leads to Settings.
 # +45: counted mic level watchers, so Setup and Sound meters both keep working (F12).
-total 10808
+# +36: a take keeps at most ten minutes of samples and reports when it fills (F13).
+total 10844
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 file Sources/Vocodr/Dictation/Dictation.swift 381

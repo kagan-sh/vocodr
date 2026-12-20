@@ -1,5 +1,7 @@
 import AVFoundation
+import FluidAudio
 import Synchronization
+import VocodrCore
 
 /// Where the microphone's buffers go: into the take while one is open, and as loudness to whoever
 /// watches. Set from the main actor, read on the audio thread.
@@ -7,6 +9,7 @@ final class MicrophoneTap: Sendable {
     struct Take: Sendable {
         let heard: @Sendable () -> Void
         let levels: @Sendable ([Float]) -> Void
+        let capped: @Sendable () -> Void
     }
 
     private struct Routes {
@@ -15,7 +18,7 @@ final class MicrophoneTap: Sendable {
         var level: (@Sendable (Float) -> Void)?
     }
 
-    let sink = SampleSink()
+    let sink = SampleSink(limit: TakeLimit(sampleRate: ASRConstants.sampleRate))
     private let routes = Mutex(Routes())
 
     func open(_ take: Take) {
@@ -48,9 +51,10 @@ final class MicrophoneTap: Sendable {
         guard take != nil || level != nil else { return }
         let levels = Loudness.levels(of: buffer, parts: max(Int(buffer.frameLength) / 1024, 1))
         if let take {
-            sink.append(buffer)
+            let capped = sink.append(buffer)
             if first { take.heard() }
             take.levels(levels)
+            if capped { take.capped() }
         }
         level?(levels.max() ?? 0)
     }
