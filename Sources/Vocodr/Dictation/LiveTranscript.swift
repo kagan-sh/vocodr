@@ -1,4 +1,5 @@
 import Observation
+import VocodrCore
 
 /// The words heard so far while the person talks, for the pill. Every moment it reads the last few
 /// seconds again with the loaded hearing model: the pill shows only the newest words, and the pasted
@@ -13,7 +14,9 @@ final class LiveTranscript {
     private(set) var text = ""
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    func follow(_ microphone: Microphone, with transcriber: Transcriber) {
+    func follow(
+        _ microphone: Microphone, with transcriber: Transcriber, dictionary: CustomDictionary = CustomDictionary()
+    ) {
         task?.cancel()
         text = ""
         task = Task { [weak self] in
@@ -22,7 +25,7 @@ final class LiveTranscript {
                 guard let heard = try? await transcriber.transcribe(microphone.recent(seconds: Self.window)),
                     !Task.isCancelled
                 else { continue }
-                self?.text = heard
+                self?.text = dictionary.apply(to: heard)
             }
         }
     }

@@ -5,6 +5,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case general
     case sound
     case voice
+    case dictionary
     case models
     case about
 
@@ -15,6 +16,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: "General"
         case .sound: "Sound"
         case .voice: "Voice"
+        case .dictionary: "Dictionary"
         case .models: "Models"
         case .about: "About"
         }
@@ -25,6 +27,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .sound: "speaker.wave.2"
         case .voice: "waveform"
+        case .dictionary: "character.book.closed"
         case .models: "square.stack.3d.down.right"
         case .about: "info.circle"
         }
@@ -68,6 +71,7 @@ struct SettingsView: View {
             GeneralSettings(dictation: dictation, preferences: preferences, loginItem: loginItem, updater: updater)
         case .sound: SoundSettings(preferences: preferences, devices: devices, level: MicLevel(microphone: microphone))
         case .voice: VoiceSettings(voice: voice, preferences: preferences, library: library)
+        case .dictionary: DictionarySettings(preferences: preferences)
         case .models: ModelsSettings(library: library, dictation: dictation, voice: voice)
         case .about: AboutSettings(catalog: library.catalog)
         }

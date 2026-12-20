@@ -33,6 +33,10 @@ case .request(let request):
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         print(String(decoding: try encoder.encode(status), as: UTF8.self))
+    case .dictionary(let entries):
+        for entry in entries {
+            print("\(entry.aliases.joined(separator: ", ")) -> \(entry.replacement)")
+        }
     case .refused(let reason):
         fail(reason, code: 1)
     }

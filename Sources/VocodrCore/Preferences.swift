@@ -19,6 +19,7 @@ public final class Preferences {
         static let pace = "pace"
         static let setupStep = "setupStep"
         static let dismissedSetup = "dismissedSetup"
+        static let dictionary = "customDictionary"
     }
 
     public var talkShortcut: Shortcut {
@@ -58,6 +59,9 @@ public final class Preferences {
     public var dismissedSetup: Bool {
         didSet { store.set(dismissedSetup, forKey: Key.dismissedSetup) }
     }
+    public var dictionary: CustomDictionary {
+        didSet { store.set(try? JSONEncoder().encode(dictionary), forKey: Key.dictionary) }
+    }
 
     @ObservationIgnored private let store: UserDefaults
 
@@ -76,5 +80,8 @@ public final class Preferences {
         voiceModel = store.string(forKey: Key.voiceModel) ?? "caramel-2-male"
         setupStep = SetupStep(rawValue: store.integer(forKey: Key.setupStep)) ?? .welcome
         dismissedSetup = store.bool(forKey: Key.dismissedSetup)
+        dictionary =
+            store.data(forKey: Key.dictionary)
+            .flatMap { try? JSONDecoder().decode(CustomDictionary.self, from: $0) } ?? CustomDictionary()
     }
 }

@@ -7,6 +7,7 @@ public enum HelpTopic: Sendable {
     case export
     case stop
     case status
+    case dict
 }
 
 public enum Invocation: Equatable, Sendable {
@@ -54,6 +55,9 @@ public enum Invocation: Equatable, Sendable {
                 throw UsageError("\(command) takes no arguments. Run `vocodr \(command) --help`.")
             }
             return .request(command == "stop" ? .stop : .status)
+        case "dict":
+            if rest.isEmpty || asksHelp { return .help(.dict) }
+            return try parseDict(rest)
         default:
             throw UsageError("unknown command '\(command)'. Run `vocodr --help`.")
         }
@@ -120,6 +124,37 @@ public enum Invocation: Equatable, Sendable {
         let base = URL(filePath: currentDirectory, directoryHint: .isDirectory)
         let resolved = URL(filePath: rawPath, relativeTo: base).standardizedFileURL.path(percentEncoded: false)
         return (tone ?? .normal, resolved, words)
+    }
+
+    private static func parseDict(_ arguments: [String]) throws(UsageError) -> Invocation {
+        let subcommand = arguments[0]
+        let rest = Array(arguments.dropFirst())
+        if rest == ["--help"] || rest == ["-h"] { return .help(.dict) }
+        switch subcommand {
+        case "list":
+            guard rest.isEmpty else { throw UsageError("dict list takes no arguments. Run `vocodr dict --help`.") }
+            return .request(.dictList)
+        case "add":
+            guard rest.count == 2 else {
+                throw UsageError(
+                    "dict add takes <from> <to>. Quote multi-word terms, e.g. vocodr dict add \"vocoder, vocal\" \"Vocodr\"."
+                )
+            }
+            let aliases = CustomDictionary.parseAliases(rest[0])
+            let replacement = rest[1].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !aliases.isEmpty else { throw UsageError(DictionaryError.emptyAliases.message) }
+            guard !replacement.isEmpty else { throw UsageError(DictionaryError.emptyReplacement.message) }
+            return .request(.dictAdd(aliases: aliases, replacement: replacement))
+        case "remove":
+            guard rest.count == 1 else {
+                throw UsageError("dict remove takes one term. Example: vocodr dict remove Vocodr")
+            }
+            let term = rest[0].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !term.isEmpty else { throw UsageError("dict remove requires a non-empty term.") }
+            return .request(.dictRemove(term: term))
+        default:
+            throw UsageError("unknown dict subcommand '\(subcommand)'. Use list, add or remove.")
+        }
     }
 }
 

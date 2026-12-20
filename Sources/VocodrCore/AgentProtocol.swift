@@ -6,11 +6,14 @@ public enum Request: Codable, Equatable, Sendable {
     case export(text: String, tone: Tone, path: String)
     case stop
     case status
+    case dictList
+    case dictAdd(aliases: [String], replacement: String)
+    case dictRemove(term: String)
 
     public var timeoutSeconds: Int {
         switch self {
         case .export: 60
-        case .say, .stop, .status: 5
+        case .say, .stop, .status, .dictList, .dictAdd, .dictRemove: 5
         }
     }
 
@@ -39,6 +42,7 @@ public enum Response: Codable, Equatable, Sendable {
     case done
     case exported(String)
     case status(VoiceStatus)
+    case dictionary([DictionaryEntry])
     case refused(String)
 }
 

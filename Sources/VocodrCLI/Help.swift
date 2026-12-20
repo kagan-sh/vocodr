@@ -9,6 +9,7 @@ enum Help {
         case .export: export
         case .stop: stop
         case .status: status
+        case .dict: dict
         }
     }
 
@@ -20,9 +21,10 @@ enum Help {
           vocodr export -o <f>  save synthesized speech to an audio file (.m4a or .wav)
           vocodr stop           stop speaking now and drop what is waiting
           vocodr status         print the voice state as JSON
+          vocodr dict           manage custom word replacements for dictation
 
         `vocodr <command> --help` explains one command.
-        say, export, stop and status start the Vocodr app in the background if it is not running.
+        say, export, stop, status and dict start the Vocodr app in the background if it is not running.
         Exit codes: 0 ok, 1 refused (the message says why), 2 bad usage, 4 the app did not start.
         """
 
@@ -67,5 +69,15 @@ enum Help {
         state: loading (the voice model is starting), ready, speaking, listening (the person is
         talking to the mic), or failed (`vocodr say` explains why).
         queued: lines waiting behind the one being spoken.
+        """
+
+    private static let dict = """
+        vocodr dict list
+        vocodr dict add "<from>" "<to>"
+        vocodr dict remove "<term>"
+
+        Manages exact, case-insensitive whole-word replacements applied to dictated text.
+        <from> may contain comma-separated aliases, e.g. vocodr dict add "vocoder, vocal" "Vocodr".
+        remove matches either a replacement (removing the whole entry) or a single alias.
         """
 }

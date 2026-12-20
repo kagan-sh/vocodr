@@ -61,6 +61,8 @@ public enum VoiceSkill {
 
         - Words may be misheard: read them for what they most likely mean (a name that sounds
           like one you know probably is it). Ask back only if a wrong guess would do the wrong thing.
+        - If the person asks to save a spelling fix for future dictation, run
+          `vocodr dict add "<heard>" "<wanted>"` (comma-separated aliases allowed).
         - Check the last words before the voice line. If they end on a joining word ("and", "so",
           "but", "the", "basically") or stop mid-thought, the message was cut off. Then that is the
           whole reply, spoken and on screen: say where it stopped and ask them to go on. Do not start
