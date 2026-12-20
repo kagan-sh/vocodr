@@ -108,6 +108,30 @@ struct ModelShelfTests {
         #expect(!ModelShelf(installed: ["caramel"]).isReady(caramel))
         #expect(ModelShelf(installed: ["caramel", "env"]).isReady(caramel))
     }
+
+    @Test func sizesCountMissingPartsAndDownloadedBytes() throws {
+        let caramel = try #require(catalog.entry("caramel"))
+        let kokoro = try #require(catalog.entry("kokoro"))
+        let empty = ModelShelf(installed: [])
+        #expect(empty.downloadSize(of: caramel, catalog: catalog) == 20)
+        #expect(empty.spaceUsed(catalog: catalog) == 0)
+
+        let installed = ModelShelf(installed: ["env", "caramel"])
+        #expect(installed.downloadSize(of: caramel, catalog: catalog) == 0)
+        #expect(installed.spaceUsed(catalog: catalog) == 20)
+        #expect(installed.sizeOnDisk(of: caramel, catalog: catalog) == 10)
+        #expect(installed.sizeOnDisk(of: kokoro, catalog: catalog) == 10)
+        #expect(installed.freedSize(byDeleting: caramel, catalog: catalog) == 20)
+    }
+
+    @Test func sharedSpeakerCountsItsWeightsOnDisk() throws {
+        let catalog = try Fixture.catalog(Fixture.shared)
+        let aiden = try #require(catalog.entry("aiden"))
+        let shelf = ModelShelf(installed: ["aiden", "weights", "env", "caramel"])
+        #expect(shelf.sizeOnDisk(of: aiden, catalog: catalog) == 10)
+        #expect(shelf.downloadSize(of: aiden, catalog: catalog) == 0)
+        #expect(shelf.freedSize(byDeleting: aiden, catalog: catalog) == 10)
+    }
 }
 
 struct VoicePickTests {

@@ -4,6 +4,7 @@ import VocodrCore
 /// The pill: one capsule that changes shape and finish. Listening is ember enamel with a rocking knob,
 /// speaking is night blue with an ember wave; transcribing and messages stay Liquid Glass.
 struct PillView: View {
+    static let inset: CGFloat = 12
     let presenter: PillPresenter
     let dictation: Dictation
     let voice: Voice
@@ -21,9 +22,14 @@ struct PillView: View {
                     .glassEffect(isGlass ? .regular : .identity, in: .capsule)
                     .glassEffectID("pill", in: glass)
                     .shadow(color: .black.opacity(isGlass ? 0 : 0.25), radius: 10, y: 4)
+                    .onGeometryChange(for: CGSize.self) { proxy in
+                        proxy.size
+                    } action: { size in
+                        presenter.pillDidResize(to: size)
+                    }
             }
         }
-        .padding(12)
+        .padding(Self.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: presenter.pill)
     }
@@ -91,7 +97,7 @@ struct PillView: View {
                 } else if dictation.transcript.text.isEmpty {
                     Text("tab · dub")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(Pedal.navy.opacity(0.55))
+                        .foregroundStyle(Pedal.navy)
                         .accessibilityHidden(true)
                 }
             }
@@ -108,9 +114,9 @@ struct PillView: View {
             .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
         case .speaking(let state):
             SpeakingContent(state: state, meter: voice.meter, announcement: presenter.pill.announcement)
-        case .call(let phase):
+        case .call(let phase, let notice):
             CallContent(
-                phase: phase,
+                phase: phase, notice: notice,
                 meter: phase == .speaking ? voice.meter : dictation.meter,
                 announcement: presenter.pill.announcement)
         case .sending(let left):
@@ -184,27 +190,33 @@ private struct CallContent: View {
     private static let emerald = Color(hex: 0x34B37E)
 
     let phase: CallPhase
+    let notice: String?
     let meter: LevelMeter
     let announcement: String?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Circle()
-                .fill(Self.emerald)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
-            if phase == .thinking {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Wave(meter: meter, tint: Self.emerald)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(Self.emerald)
+                    .frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                if phase == .thinking {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Wave(meter: meter, tint: Self.emerald)
+                }
+                Text(label)
+                    .foregroundStyle(Pedal.cream)
+                    .fixedSize()
+                Text("esc to end")
+                    .foregroundStyle(Pedal.dim)
+                    .fixedSize()
             }
-            Text(label)
-                .foregroundStyle(Pedal.cream)
-                .fixedSize()
-            Text("esc to end")
-                .foregroundStyle(Pedal.dim)
-                .fixedSize()
+            if let notice {
+                Text(notice).font(.caption).foregroundStyle(Pedal.cream.opacity(0.85)).lineLimit(2)
+            }
         }
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)

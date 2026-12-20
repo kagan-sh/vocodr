@@ -10,13 +10,7 @@ import VocodrCore
 final class Voice {
     static let sample = "Hi, I'm Vocodr. This is how I sound when I answer."
 
-    enum Phase: Equatable {
-        case loading
-        case ready
-        case failed(String)
-    }
-
-    private(set) var phase = Phase.loading
+    private(set) var phase = VoicePhase.loading
     private(set) var speaking: CatalogEntry?
     /// Why the pick is not the one speaking, or why the last line was not spoken.
     var notice: String? {
@@ -176,7 +170,7 @@ final class Voice {
 
     private func switchTo(_ entry: CatalogEntry?) {
         exports.failAll("The voice changed while exporting.")
-        apply(queue.helperLost())
+        apply(entry == nil ? queue.helperLost() : queue.helperReplaced())
         restart?.cancel()
         restart = nil
         engine?.shutDown()

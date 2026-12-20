@@ -31,4 +31,18 @@ struct ShortcutTests {
         let data = Data(#"{"keyCode":40,"key":"K","modifiers":0}"#.utf8)
         #expect(throws: ShortcutRefusal.noModifier) { try JSONDecoder().decode(Shortcut.self, from: data) }
     }
+
+    @Test func shortcutSlotReportsTakenAndClearsOnRebind() throws {
+        var state = ShortcutSlotState(Shortcut.call)
+        #expect(state.problem == nil)
+        state.record(registered: false)
+        #expect(state.problem == "\(Shortcut.call.label) is taken by another app. Pick another in Settings.")
+        state.record(registered: true)
+        #expect(state.problem == nil)
+        state.record(registered: false)
+        let replacement = try Shortcut(keyCode: 8, key: "C", modifiers: [.option, .shift])
+        state.rebind(to: replacement)
+        #expect(state.shortcut == replacement)
+        #expect(state.problem == nil)
+    }
 }

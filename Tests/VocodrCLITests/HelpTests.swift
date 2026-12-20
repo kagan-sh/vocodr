@@ -18,6 +18,13 @@ struct HelpTests {
         }
     }
 
+    @Test func sayHelpNamesTheVoiceEngineLimit() {
+        let text = Help.text(for: .say)
+        #expect(text.contains("--voice"))
+        #expect(text.contains("same engine"))
+        #expect(text.contains("another engine"))
+    }
+
     @Test func skillHelpSaysHowToInstallIt() {
         #expect(Help.text(for: .skill).contains("vocodr skill > ~/.claude/skills/vocodr/SKILL.md"))
     }

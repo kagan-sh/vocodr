@@ -74,6 +74,49 @@ final class Hotkey {
     }
 }
 
+@MainActor
+final class ShortcutSlot {
+    private let hotkey: Hotkey
+    private let preferences: Preferences
+    private let shortcut: ReferenceWritableKeyPath<Preferences, Shortcut>
+    private let other: ReferenceWritableKeyPath<Preferences, Shortcut>
+    private var state: ShortcutSlotState
+
+    init(
+        id: UInt32,
+        preferences: Preferences,
+        shortcut: ReferenceWritableKeyPath<Preferences, Shortcut>,
+        other: ReferenceWritableKeyPath<Preferences, Shortcut>,
+        onEdge: @escaping (HotkeyEdge, Duration) -> Void
+    ) {
+        self.preferences = preferences
+        self.shortcut = shortcut
+        self.other = other
+        state = ShortcutSlotState(preferences[keyPath: shortcut])
+        hotkey = Hotkey(id: id, onEdge: onEdge)
+    }
+
+    var problem: String? { state.problem }
+
+    func register() {
+        state.record(registered: hotkey.register(state.shortcut) == noErr)
+    }
+
+    func unregister() {
+        hotkey.unregister()
+    }
+
+    func rebind(to new: Shortcut) -> Bool {
+        guard new != preferences[keyPath: other], hotkey.register(new) == noErr else {
+            _ = hotkey.register(state.shortcut)
+            return false
+        }
+        state.rebind(to: new)
+        preferences[keyPath: shortcut] = new
+        return true
+    }
+}
+
 extension ShortcutModifiers {
     fileprivate var carbon: UInt32 {
         [(Self.control, controlKey), (.option, optionKey), (.shift, shiftKey), (.command, cmdKey)]

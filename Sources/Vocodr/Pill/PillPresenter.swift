@@ -21,6 +21,8 @@ final class PillPresenter {
     @ObservationIgnored private var isFadingOut = false
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
     @ObservationIgnored private var escapeGesture = EscapeGesture()
+    @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var shortcuts = PillShortcuts(pill: .idle, talk: .talk)
     @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge, time in
         guard edge == .press, let self else { return }
         switch pill {
@@ -40,7 +42,7 @@ final class PillPresenter {
     }
     @ObservationIgnored private lazy var tab = Hotkey(id: 3) { [weak self] edge, _ in
         guard edge == .press, let self, case .listening = pill else { return }
-        _ = dictation.toggleOutputMode()
+        dictation.toggleOutputMode()
     }
 
     init(dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences) {
@@ -51,6 +53,13 @@ final class PillPresenter {
         follow()
         followPosition()
         warm()
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.panel.reclampToScreen()
+            }
+        }
     }
 
     // Builds the panel and its glass now, so the first press does not wait for them.
@@ -74,6 +83,10 @@ final class PillPresenter {
         return panel
     }
 
+    func pillDidResize(to size: CGSize) {
+        panel.updatePillSize(size)
+    }
+
     private func recenter() {
         if preferences.pillPosition != nil {
             preferences.pillPosition = nil
@@ -94,19 +107,21 @@ final class PillPresenter {
     }
 
     private func follow() {
-        let next = withObservationTracking {
-            Pill(
-                status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
-                callPhase: callMode.phase, voiceNotice: voice.stallNotice, outputMode: dictation.outputMode)
+        let (next, talk) = withObservationTracking {
+            (
+                Pill(
+                    status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
+                    callPhase: callMode.phase, voiceNotice: voice.stallNotice, outputMode: dictation.outputMode),
+                preferences.talkShortcut
+            )
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
+        let current = PillShortcuts(pill: next, talk: talk)
+        if current.escapes != shortcuts.escapes { takeEscape(current.escapes) }
+        if current.tabs != shortcuts.tabs { takeTab(current.tabs) }
+        shortcuts = current
         guard next != pill else { return }
-        let talk = preferences.talkShortcut
-        let escapes = next.escapeModifiers(talk: talk)
-        if escapes != pill.escapeModifiers(talk: talk) { takeEscape(escapes) }
-        let tabs = next.tabModifiers(talk: talk)
-        if tabs != pill.tabModifiers(talk: talk) { takeTab(tabs) }
         if case .speaking = next {} else { escapeGesture.reset() }
         let previous = pill
         let wasListening = if case .listening = previous { true } else { false }
@@ -117,7 +132,10 @@ final class PillPresenter {
             if curr.queued > prev.queued {
                 AccessibilityNotification.Announcement("\(curr.queued) waiting").post()
             }
-        } else if case .call = previous, case .call = next {
+        } else if case .call(_, let previousNotice) = previous, case .call(_, let currentNotice) = next {
+            if currentNotice != previousNotice, let currentNotice {
+                AccessibilityNotification.Announcement(currentNotice).post()
+            }
         } else if let announcement = next.announcement {
             AccessibilityNotification.Announcement(announcement).post()
         }

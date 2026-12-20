@@ -46,11 +46,7 @@ struct SetupView: View {
         .onChange(of: setup.permissions.microphone) { _, access in
             if access == .allowed {
                 setup.startLiveMeter()
-                setup.permissionAllowed(.microphone)
             }
-        }
-        .onChange(of: setup.permissions.canPaste) { _, allowed in
-            if allowed { setup.permissionAllowed(.paste) }
         }
         .onChange(of: setup.uv.state) { _, _ in
             setup.completePendingVoiceDownloadIfNeeded()

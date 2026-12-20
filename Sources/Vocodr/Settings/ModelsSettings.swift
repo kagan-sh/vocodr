@@ -7,7 +7,7 @@ struct ModelsSettings: View {
     let voice: Voice
 
     var body: some View {
-        let inUse = Set([dictation.hearing?.id, voice.pick?.speaking].compactMap(\.self))
+        let inUse = library.inUse(dictation: dictation, voice: voice)
         Form {
             Section {
                 ForEach(library.catalog.entries(of: .hearing)) { entry in
@@ -26,7 +26,7 @@ struct ModelsSettings: View {
                 NightHeader(text: "Voices")
             }
             Section {
-                LabeledContent("Space used", value: Bytes.text(library.spaceUsed))
+                LabeledContent("Space used", value: Bytes.text(library.shelf.spaceUsed(catalog: library.catalog)))
             }
         }
     }
@@ -41,12 +41,14 @@ private struct ModelRow: View {
     @State private var confirmsDelete = false
     @State private var confirmsHelper = false
     @State private var justDownloaded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var state: ModelShelf.State {
         library.state(of: entry, inUse: inUse)
     }
 
     var body: some View {
+        let downloadSize = Bytes.text(library.shelf.downloadSize(of: entry, catalog: library.catalog))
         HStack(spacing: 10) {
             pick(state)
             VStack(alignment: .leading, spacing: 2) {
@@ -66,10 +68,10 @@ private struct ModelRow: View {
                 }
             }
             Spacer()
-            trailing(state)
+            trailing(state, downloadSize)
         }
-        .animation(.default, value: state)
-        .animation(.default, value: justDownloaded)
+        .animation(reduceMotion ? nil : .default, value: state)
+        .animation(reduceMotion ? nil : .default, value: justDownloaded)
         .onChange(of: state) { old, new in
             guard case .downloading = old, new == .downloaded || new == .active else { return }
             justDownloaded = true
@@ -93,10 +95,12 @@ private struct ModelRow: View {
         .confirmationDialog("Delete \(entry.name)?", isPresented: $confirmsDelete) {
             Button("Delete", role: .destructive) { try? library.delete(entry.id, inUse: inUse) }
         } message: {
-            Text("This frees \(Bytes.text(library.freedSize(byDeleting: entry))). You can download it again.")
+            Text(
+                "This frees \(Bytes.text(library.shelf.freedSize(byDeleting: entry, catalog: library.catalog))). You can download it again."
+            )
         }
         .confirmationDialog("\(entry.name) needs the voice helper", isPresented: $confirmsHelper) {
-            Button("Download \(Bytes.text(library.downloadSize(of: entry)))") { library.download(entry.id) }
+            Button("Download \(downloadSize)") { library.download(entry.id) }
         } message: {
             if let helper = library.needsHelper(entry) {
                 Text(
@@ -117,7 +121,7 @@ private struct ModelRow: View {
     // A row that can be downloaded shows its size on the button instead.
     private func onDisk(_ state: ModelShelf.State) -> String {
         switch state {
-        case .downloaded, .active: Bytes.text(library.sizeOnDisk(of: entry))
+        case .downloaded, .active: Bytes.text(library.shelf.sizeOnDisk(of: entry, catalog: library.catalog))
         case .notDownloaded, .downloading: ""
         }
     }
@@ -135,29 +139,33 @@ private struct ModelRow: View {
     }
 
     @ViewBuilder
-    private func trailing(_ state: ModelShelf.State) -> some View {
+    private func trailing(_ state: ModelShelf.State, _ downloadSize: String) -> some View {
         if justDownloaded {
-            Image(systemName: "checkmark.circle.fill")
+            let image = Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(.green)
                 .imageScale(.large)
-                .transition(.symbolEffect(.drawOn))
                 .accessibilityLabel("\(entry.name) downloaded")
+            if reduceMotion {
+                image
+            } else {
+                image.transition(.symbolEffect(.drawOn))
+            }
         } else {
-            actions(state)
+            actions(state, downloadSize)
         }
     }
 
     @ViewBuilder
-    private func actions(_ state: ModelShelf.State) -> some View {
+    private func actions(_ state: ModelShelf.State, _ downloadSize: String) -> some View {
         switch state {
         case .notDownloaded:
             Button {
                 if library.needsHelper(entry) != nil { confirmsHelper = true } else { library.download(entry.id) }
             } label: {
-                Text("Plug in · \(Bytes.text(library.downloadSize(of: entry)))")
+                Text("Plug in · \(downloadSize)")
             }
             .controlSize(.small)
-            .accessibilityLabel("Download \(entry.name), \(Bytes.text(library.downloadSize(of: entry)))")
+            .accessibilityLabel("Download \(entry.name), \(downloadSize)")
         case .downloading(let fraction):
             DownloadProgress(entry: entry, fraction: fraction, library: library)
         case .downloaded, .active:

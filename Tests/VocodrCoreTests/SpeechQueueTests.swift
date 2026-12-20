@@ -142,6 +142,39 @@ struct SpeechQueueTests {
         #expect(result16 == [.make(line: 2, text: "Okay, line two here.", tone: .normal)])
     }
 
+    @Test func switchingEnginesKeepsLinesNotYetSent() {
+        var queue = readyQueue()
+        _ = queue.enqueue("First line here. Second line here. Third line here.", tone: .normal)
+        #expect(queue.helperReplaced() == [.flushPlayer])
+        #expect(queue.queued == 1)
+        #expect(queue.helperBecameReady() == [.make(line: 2, text: "Second line here.", tone: .normal)])
+    }
+
+    @Test func switchingEnginesBeforeAnythingWasSentKeepsTheQueue() {
+        var queue = SpeechQueue()
+        _ = queue.enqueue("Waiting line here.", tone: .normal)
+        #expect(queue.helperReplaced().isEmpty)
+        #expect(
+            queue.helperBecameReady() == [.make(line: 1, text: "Okay, waiting line here.", tone: .normal)])
+    }
+
+    @Test func switchingEnginesDropsTheLineSentAheadAndKeepsTheRest() {
+        var queue = readyQueue()
+        _ = queue.enqueue("First line here. Second line here. Third line here.", tone: .normal)
+        _ = queue.received(chunkFor: 1, lasting: .zero)
+        _ = queue.finished(1)
+        #expect(queue.helperReplaced() == [.flushPlayer])
+        #expect(queue.helperBecameReady() == [.make(line: 3, text: "Third line here.", tone: .normal)])
+    }
+
+    @Test func switchingEnginesClearsThePreviousFamilySpeakerOverride() {
+        var queue = readyQueue()
+        let first = queue.enqueue("First line here. Second line here.", tone: .normal, speaker: "female")
+        #expect(first == [.make(line: 1, text: "First line here.", tone: .normal, speaker: "female")])
+        #expect(queue.helperReplaced() == [.flushPlayer])
+        #expect(queue.helperBecameReady() == [.make(line: 2, text: "Second line here.", tone: .normal)])
+    }
+
     @Test func dropsLinesThatPlayNothingAndGoesOnWithTheRest() {
         var queue = readyQueue()
         let start = ContinuousClock.now

@@ -1,6 +1,5 @@
-import AVFoundation
 import AppKit
-import OSLog
+import Carbon.HIToolbox
 import Observation
 import VocodrCore
 
@@ -21,54 +20,51 @@ final class CallModeController {
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let devices: AudioDevices
     @ObservationIgnored private let microphone: Microphone
-    @ObservationIgnored private let paster = Paster()
-    @ObservationIgnored private var hotkey: Hotkey?
+    @ObservationIgnored private let paster: Paster
+    @ObservationIgnored private var slot: ShortcutSlot?
     @ObservationIgnored private var detector = CallTurnDetector()
     @ObservationIgnored private var loopTask: Task<Void, Never>?
     @ObservationIgnored private var sessionID = 0
-    @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "call")
+    @ObservationIgnored private var securePause = CallSecurePause()
 
     init(
         dictation: Dictation,
         voice: Voice,
         preferences: Preferences,
         devices: AudioDevices,
-        microphone: Microphone
+        microphone: Microphone,
+        paster: Paster
     ) {
         self.dictation = dictation
         self.voice = voice
         self.preferences = preferences
         self.devices = devices
         self.microphone = microphone
+        self.paster = paster
     }
 
     func startHotkey() {
-        let hotkey = Hotkey(id: 4) { [weak self] edge, _ in
+        let slot = ShortcutSlot(
+            id: 4, preferences: preferences, shortcut: \.callShortcut, other: \.talkShortcut
+        ) { [weak self] edge, _ in
             guard edge == .press else { return }
             self?.toggle()
         }
-        if hotkey.register(preferences.callShortcut) != noErr {
-            logger.notice("Call Mode shortcut \(self.preferences.callShortcut.label, privacy: .public) is taken")
-        }
-        self.hotkey = hotkey
+        slot.register()
+        if let problem = slot.problem { dictation.showNotice(problem) }
+        self.slot = slot
     }
 
     func rebind(to shortcut: Shortcut) -> Bool {
-        guard let hotkey else { return false }
-        guard shortcut != preferences.talkShortcut, hotkey.register(shortcut) == noErr else {
-            _ = hotkey.register(preferences.callShortcut)
-            return false
-        }
-        preferences.callShortcut = shortcut
-        return true
+        slot?.rebind(to: shortcut) ?? false
     }
 
     func pauseHotkey() {
-        hotkey?.unregister()
+        slot?.unregister()
     }
 
     func resumeHotkey() {
-        _ = hotkey?.register(preferences.callShortcut)
+        slot?.register()
     }
 
     func toggle() {
@@ -86,22 +82,21 @@ final class CallModeController {
         } catch {
             return dictation.showNotice(error.message)
         }
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized:
+        switch Microphone.access {
+        case .allowed:
             break
-        case .notDetermined:
+        case .notAsked:
             Task {
-                let granted = await AVCaptureDevice.requestAccess(for: .audio)
-                if granted { microphone.use(devices.microphones.current?.id) }
+                let granted = await microphone.requestAccess(device: devices.microphones.current?.id)
                 dictation.showNotice(
                     granted
                         ? "Microphone allowed. Press \(preferences.callShortcut.label) to start Call Mode."
-                        : "Allow Vocodr in Privacy & Security > Microphone, then try again."
+                        : Microphone.deniedNotice
                 )
             }
             return
-        default:
-            return dictation.showNotice("Allow Vocodr in Privacy & Security > Microphone, then try again.")
+        case .denied:
+            return dictation.showNotice(Microphone.deniedNotice)
         }
 
         _ = dictation.cancelTake()
@@ -111,6 +106,7 @@ final class CallModeController {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
         detector.reset()
+        securePause = CallSecurePause()
         sessionID += 1
         let session = sessionID
         phase = .listening
@@ -122,6 +118,7 @@ final class CallModeController {
         sessionID += 1
         loopTask?.cancel()
         loopTask = nil
+        securePause = CallSecurePause()
         detector.reset()
         voice.hold(false)
         microphone.dropTake()
@@ -149,8 +146,23 @@ final class CallModeController {
             try? await Task.sleep(for: Self.pollInterval)
             guard !Task.isCancelled, session == sessionID, isActive else { break }
 
+            let secureInput = IsSecureEventInputEnabled()
+            if securePause.update(secureInput: secureInput) {
+                dictation.showNotice(PasteRefusal.secureInput.message)
+            }
+            if secureInput {
+                detector.reset()
+                voice.hold(false)
+                _ = microphone.drainTake()
+                let next: CallPhase = voice.isSpeaking ? .speaking : .listening
+                if phase != next { phase = next }
+                continue
+            }
+
             let window = microphone.recent(milliseconds: Self.vadWindowMilliseconds)
-            let rawSpeech = await transcriber.hasRecentSpeech(in: window)
+            let rawSpeech =
+                CallAudio.hasSignal(window)
+                ? await transcriber.hasRecentSpeech(in: window) : false
             guard !Task.isCancelled, session == sessionID, isActive else { break }
 
             let agentSpeaking = voice.isSpeaking
@@ -203,21 +215,34 @@ final class CallModeController {
         }
         phase = .thinking
         let dictionary = preferences.dictionary
+        var composed: String?
         do {
-            let raw = try await transcriber.transcribe(samples)
+            let corrected = try await transcriber.transcribe(samples, dictionary: dictionary)
             guard session == sessionID, !Task.isCancelled, isActive else { return }
-            let corrected = dictionary.apply(to: raw)
             if let text = PasteText.compose(corrected, addingVoiceLine: true) {
+                composed = text
                 try await paster.paste(text)
+                composed = nil
                 try await Task.sleep(for: Self.postPasteDelay)
                 guard session == sessionID, !Task.isCancelled, isActive else { return }
-                try paster.pressReturn()
+                do {
+                    try paster.pressReturn()
+                } catch {
+                    _ = securePause.update(secureInput: true)
+                    dictation.showNotice(Dictation.notSent)
+                }
             }
         } catch is CancellationError {
             return
         } catch let refusal as PasteRefusal {
             guard session == sessionID, !Task.isCancelled else { return }
-            dictation.showNotice(refusal.message)
+            if refusal == .secureInput { _ = securePause.update(secureInput: true) }
+            if let composed {
+                dictation.kept = .text(composed)
+                dictation.showNotice("\(refusal.message) \(Dictation.keptNotice)")
+            } else {
+                dictation.showNotice(refusal.message)
+            }
             if refusal == .noAccessibility {
                 stop()
                 return

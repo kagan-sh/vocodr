@@ -120,64 +120,23 @@ struct ParallelChatsTests {
     }
 
     @Test func resolvesSameFamilyVoiceOverrideAndFallsBackGracefully() throws {
-        let catalog = try Catalog.decode(
-            Data(
-                """
-                {
-                  "models": [
-                    {
-                      "id": "caramel-2-weights", "kind": "part", "name": "Caramel Weights",
-                      "description": "Weights", "languages": ["en"], "license": "MIT",
-                      "engine": "caramel-2", "size": 1,
-                      "sources": [{"repo": "o/r", "revision": "0123456789abcdef0123456789abcdef01234567",
-                        "files": [{"path": "w.bin", "size": 1, "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}]}]
-                    },
-                    {
-                      "id": "caramel-2-male", "kind": "voice", "name": "Caramel Male",
-                      "description": "Male", "languages": ["en"], "license": "MIT",
-                      "engine": "caramel-2", "size": 0, "sources": [], "requires": ["caramel-2-weights"], "speaker": "male"
-                    },
-                    {
-                      "id": "caramel-2-female", "kind": "voice", "name": "Caramel Female",
-                      "description": "Female", "languages": ["en"], "license": "MIT",
-                      "engine": "caramel-2", "size": 0, "sources": [], "requires": ["caramel-2-weights"], "speaker": "female"
-                    },
-                    {
-                      "id": "kokoro-heart", "kind": "voice", "name": "Kokoro Heart",
-                      "description": "Kokoro", "languages": ["en"], "license": "Apache-2.0",
-                      "engine": "kokoro", "size": 1,
-                      "sources": [{"repo": "o/k", "revision": "0123456789abcdef0123456789abcdef01234567",
-                        "files": [{"path": "k.json", "size": 1, "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}]}],
-                      "speaker": "af_heart"
-                    },
-                    {
-                      "id": "kokoro-bella", "kind": "voice", "name": "Kokoro Bella",
-                      "description": "Kokoro", "languages": ["en"], "license": "Apache-2.0",
-                      "engine": "kokoro", "size": 1,
-                      "sources": [{"repo": "o/k", "revision": "0123456789abcdef0123456789abcdef01234567",
-                        "files": [{"path": "b.json", "size": 1, "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}]}],
-                      "speaker": "af_bella"
-                    },
-                    {
-                      "id": "qwen3-weights", "kind": "part", "name": "Qwen Weights",
-                      "description": "Weights", "languages": ["en"], "license": "Apache-2.0",
-                      "engine": "qwen3-tts", "size": 1,
-                      "sources": [{"repo": "o/q", "revision": "0123456789abcdef0123456789abcdef01234567",
-                        "files": [{"path": "q.bin", "size": 1, "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}]}]
-                    },
-                    {
-                      "id": "qwen3-ryan", "kind": "voice", "name": "Qwen Ryan",
-                      "description": "Ryan", "languages": ["en"], "license": "Apache-2.0",
-                      "engine": "qwen3-tts", "size": 0, "sources": [], "requires": ["qwen3-weights"], "speaker": "Ryan"
-                    },
-                    {
-                      "id": "qwen3-serena", "kind": "voice", "name": "Qwen Serena",
-                      "description": "Serena", "languages": ["en"], "license": "Apache-2.0",
-                      "engine": "qwen3-tts", "size": 0, "sources": [], "requires": ["qwen3-weights"], "speaker": "Serena"
-                    }
-                  ]
-                }
-                """.utf8))
+        let catalog = try Fixture.catalog([
+            Fixture.entry("caramel-2-weights", kind: "part", engine: "caramel-2"),
+            Fixture.entry(
+                "caramel-2-male", kind: "voice", engine: "caramel-2", size: 0, requires: ["caramel-2-weights"],
+                speaker: "male"),
+            Fixture.entry(
+                "caramel-2-female", kind: "voice", engine: "caramel-2", size: 0, requires: ["caramel-2-weights"],
+                speaker: "female"),
+            Fixture.entry("kokoro-heart", kind: "voice", engine: "kokoro", speaker: "af_heart"),
+            Fixture.entry("kokoro-bella", kind: "voice", engine: "kokoro", speaker: "af_bella"),
+            Fixture.entry("qwen3-weights", kind: "part", engine: "qwen3-tts"),
+            Fixture.entry(
+                "qwen3-ryan", kind: "voice", engine: "qwen3-tts", size: 0, requires: ["qwen3-weights"], speaker: "Ryan"),
+            Fixture.entry(
+                "qwen3-serena", kind: "voice", engine: "qwen3-tts", size: 0, requires: ["qwen3-weights"],
+                speaker: "Serena"),
+        ])
         let active = try #require(catalog.entry("caramel-2-male"))
         let qwenActive = try #require(catalog.entry("qwen3-ryan"))
         let kokoroActive = try #require(catalog.entry("kokoro-heart"))
@@ -207,7 +166,7 @@ struct ParallelChatsTests {
         }
         if case .fallback(let notice) = missing {
             #expect(notice.contains("not downloaded"))
-            #expect(notice.contains("Caramel Female"))
+            #expect(notice.contains("caramel-2-female"))
         } else {
             Issue.record("expected fallback for uninstalled voice")
         }

@@ -30,9 +30,40 @@
 # +80: aligned 1-card setup window with dark/light hatched palette, dual-pane PermissionSidecar, uv cancel, and SetupCLI PATH verification.
 # +174: optional Quick Guide window (QuickGuideItem in Core, single-card QuickGuideView, shared card chrome/intro and window helpers, menu bar entry).
 # +19: a notice gives way to the model failure it covered, Call Mode waits for a take's paste, the empty Voice menu leads to Settings.
-total 10763
+# +45: counted mic level watchers, so Setup and Sound meters both keep working (F12).
+# +36: a take keeps at most ten minutes of samples and reports when it fills (F13).
+# +25: a Kokoro line task is cancelled when its engine shuts down (F14).
+# +23: live transcript skips unchanged windows and cancelled readings stop before VAD (F17).
+# +8: a voice engine switch keeps unsent queued lines for the new engine (F22).
+# +30: microphone and speaker level reports are paced to twenty frames a second (F32).
+# +11: helper PCM frames decode off the main actor (F34).
+# +1: a queued line loses its old family speaker override on engine replacement (review 1).
+# +2: a cancelled Kokoro start does not announce ready or launch buffered lines (review 2).
+# +1: the Sound page creates its MicLevel lazily when active (review 3).
+# +2: helper frame decoding skips MainActor hops for empty partial reads and accepts any async sequence (review 4).
+# -32: inlined the single-use LineTask and LiveSamples wrappers (review 5).
+# +21: take caps are opt-in per take and can be changed on reset (review 6).
+# +152: audit B3 fixes for child process launch guard, uv hash cache, capsule clamping, light contrast, sidecar access and focus, and helper log cap.
+# +85: review round 1 moves pill panel and capsule geometry into Core and keeps the capsule centered on resize.
+# +2: the pill stays on the screen that holds its center when it widens at a shared edge.
+# +35: Call Mode pauses commits while secure input is on and keeps a refused turn for Paste Last Dictation.
+# +52: one shared shortcut slot for dictation and Call Mode, reporting a taken shortcut in both.
+# +5: one app-owned Paster shared by dictation and Call Mode so overlapping pastes keep the person's clipboard.
+# +13: Call Mode skips the Silero VAD call on silent 1s windows below a loudness floor.
+# +10: Paster restores the clipboard and stops without posting Cmd-V when its paste task is cancelled.
+# +13: the pill retakes Escape and Tab when the talk shortcut changes mid-take.
+# +10: the active call pill carries its notice and announces changes without losing Escape.
+# +48: ClipboardPaste keeps the saved clipboard across the pre-post delay and supersedes overlapping pastes.
+# +2: dictation rebind clears only the taken-shortcut failure it showed.
+# +7: Call Mode keeps its secure-input notice and reports a refused Return separately from a refused paste.
+# +6: a dictation take is capped and finishes itself when it reaches the length limit.
+# +5: audit B4 adds the --voice help line and SocketError LocalizedError messages (+9), offset by dead-code and duplication trims.
+total 11381
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
-file Sources/Vocodr/Dictation/Dictation.swift 381
+# +3: a take that reaches the length limit finishes and pastes like a release.
+file Sources/Vocodr/Dictation/Dictation.swift 383
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
-file Sources/Vocodr/Voice/Voice.swift 332
+file Sources/Vocodr/Voice/Voice.swift 326
+# +6: the call pill shows its notice, and the pill reports its measured capsule size for edge clamping.
+file Sources/Vocodr/Pill/PillView.swift 306

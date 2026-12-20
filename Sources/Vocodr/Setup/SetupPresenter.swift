@@ -1,4 +1,3 @@
-import AVFoundation
 import AppKit
 import Observation
 import SwiftUI
@@ -31,7 +30,6 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     @ObservationIgnored private var sidecar: PermissionSidecar?
     @ObservationIgnored private var permissionPoll: Task<Void, Never>?
     @ObservationIgnored private var cliRefreshTask: Task<Void, Never>?
-    @ObservationIgnored private var returnTask: Task<Void, Never>?
 
     init(
         dictation: Dictation, voice: Voice, preferences: Preferences, library: ModelLibrary, devices: AudioDevices,
@@ -58,7 +56,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     var activeModelsProgress: SetupModelsProgress? {
-        let inUse = Set([dictation.hearing?.id, voice.pick?.speaking].compactMap(\.self))
+        let inUse = library.inUse(dictation: dictation, voice: voice)
         if let hearing = library.catalog.entry(preferences.hearingModel),
             case .downloading(let fraction) = library.state(of: hearing, inUse: inUse)
         {
@@ -143,7 +141,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     func allowMicrophone() async {
-        if await AVCaptureDevice.requestAccess(for: .audio) { microphone.use(devices.microphones.current?.id) }
+        _ = await microphone.requestAccess(device: devices.microphones.current?.id)
         permissions.refresh()
         startLiveMeter()
     }
@@ -158,16 +156,6 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
         Paster.askForAccessibility()
         open(pane: "Privacy_Accessibility")
         showSidecar(kind: .paste)
-    }
-
-    func permissionAllowed(_ kind: PermissionSidecar.Kind) {
-        guard sidecar?.kind == kind else { return }
-        returnTask?.cancel()
-        returnTask = Task {
-            try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            backToSetup()
-        }
     }
 
     func downloadModels() {
@@ -259,8 +247,6 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     private func closeSidecar() {
-        returnTask?.cancel()
-        returnTask = nil
         sidecar?.close()
         sidecar = nil
     }

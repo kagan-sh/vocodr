@@ -19,7 +19,17 @@ final class Microphone {
 
     /// The take's loudness, for the pill's wave.
     let meter = LevelMeter()
+    var onTakeLimit: (@MainActor () -> Void)?
+    static let deniedNotice = "Allow Vocodr in Privacy & Security > Microphone, then try again."
+    static var access: SetupState.Access {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: .allowed
+        case .notDetermined: .notAsked
+        default: .denied
+        }
+    }
     private let tap = MicrophoneTap()
+    private let levels = LevelWatchers()
     private var capture: MicrophoneCapture
     private var device: AudioDeviceID?
     private var lifecycle = MicrophoneLifecycle()
@@ -36,6 +46,12 @@ final class Microphone {
         sync()
     }
 
+    func requestAccess(device: @autoclosure () -> AudioDeviceID?) async -> Bool {
+        let granted = await AVCaptureDevice.requestAccess(for: .audio)
+        if granted { use(device()) }
+        return granted
+    }
+
     func sleep() {
         lifecycle.sleep()
         sync()
@@ -48,15 +64,16 @@ final class Microphone {
 
     /// Opens a take; returns once its first sound has arrived. Throws `.notResponding` when the
     /// microphone has not started within five seconds, and `.closed` when the take ended first.
-    func beginTake() async throws(MicrophoneError) {
+    func beginTake(capped: Bool = false) async throws(MicrophoneError) {
         meter.reset()
         let signal = StartSignal()
         pendingStart = signal
         tap.open(
             MicrophoneTap.Take(
                 heard: { signal.finish(.success(())) },
-                levels: { [meter] levels in Task { @MainActor in meter.push(levels) } }
-            ))
+                levels: { [meter] levels in Task { @MainActor in meter.push(levels) } },
+                capped: { [weak self] in Task { @MainActor in self?.onTakeLimit?() } }
+            ), capped: capped)
         users.insert(.take)
         sync { signal.finish(.failure($0)) }
         let limit = Task {
@@ -117,6 +134,10 @@ final class Microphone {
         tap.sink.suffix(seconds: seconds)
     }
 
+    var sampleCount: Int {
+        tap.sink.count
+    }
+
     func recent(milliseconds: Int) -> [Float] {
         tap.sink.suffix(milliseconds: milliseconds)
     }
@@ -129,17 +150,22 @@ final class Microphone {
         tap.sink.trim(keepingSeconds: keepingSeconds)
     }
 
-    func trimTake(keepingMilliseconds: Int) {
-        tap.sink.trim(keepingMilliseconds: keepingMilliseconds)
-    }
-
-    func watchLevel(_ report: @escaping @MainActor (Float) -> Void) {
-        tap.watchLevel { level in Task { @MainActor in report(level) } }
-        users.insert(.level)
+    @discardableResult
+    func watchLevel(_ report: @escaping @MainActor (Float) -> Void) -> Int {
+        let wasEmpty = levels.isEmpty
+        let id = levels.add(report)
+        if wasEmpty {
+            tap.watchLevel { [levels] level in
+                Task { @MainActor in levels.deliver(level) }
+            }
+            users.insert(.level)
+        }
         sync()
+        return id
     }
 
-    func stopWatchingLevel() {
+    func stopWatchingLevel(_ id: Int) {
+        guard levels.remove(id), levels.isEmpty else { return }
         tap.watchLevel(nil)
         users.remove(.level)
         sync()

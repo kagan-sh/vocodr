@@ -10,16 +10,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var library = ModelLibrary(catalog: Self.catalog, preferences: preferences)
     lazy var voice = Voice(preferences: preferences, library: library)
     let microphone = Microphone()
+    let paster = Paster()
     lazy var devices = AudioDevices(
         onSpeakerChange: { [weak self] in self?.voice.useSpeaker($0) },
         onMicrophoneChange: { [weak self] in self?.microphone.use($0?.id) }
     )
     lazy var dictation = Dictation(
         voice: voice, preferences: preferences, devices: devices, library: library, microphone: microphone,
-        delivery: Rehearsal.takes == nil ? .paste : .log
+        paster: paster, delivery: Rehearsal.takes == nil ? .paste : .log
     )
     lazy var callMode = CallModeController(
-        dictation: dictation, voice: voice, preferences: preferences, devices: devices, microphone: microphone
+        dictation: dictation, voice: voice, preferences: preferences, devices: devices, microphone: microphone,
+        paster: paster
     )
     lazy var commands = AgentCommands(voice: voice, dictation: dictation, callMode: callMode, preferences: preferences)
     let loginItem = LoginItem()

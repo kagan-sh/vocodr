@@ -87,4 +87,21 @@ public struct ModelShelf: Sendable {
         let orphans = (catalog.entry(id)?.requires ?? []).filter { others.contains($0) && !stillNeeded.contains($0) }
         return [id] + orphans
     }
+
+    public func downloadSize(of entry: CatalogEntry, catalog: Catalog) -> Int64 {
+        catalog.closure(of: entry).filter { !installed.contains($0.id) }.reduce(0) { $0 + $1.size }
+    }
+
+    public func sizeOnDisk(of entry: CatalogEntry, catalog: Catalog) -> Int64 {
+        let weights = catalog.weights(of: entry)
+        return entry.size + (weights == entry ? 0 : weights.size)
+    }
+
+    public func freedSize(byDeleting entry: CatalogEntry, catalog: Catalog) -> Int64 {
+        removal(of: entry.id, catalog: catalog).compactMap(catalog.entry).reduce(0) { $0 + $1.size }
+    }
+
+    public func spaceUsed(catalog: Catalog) -> Int64 {
+        installed.compactMap(catalog.entry).reduce(0) { $0 + $1.size }
+    }
 }

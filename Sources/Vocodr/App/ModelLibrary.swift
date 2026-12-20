@@ -46,26 +46,12 @@ final class ModelLibrary {
         shelf.state(of: entry, active: inUse)
     }
 
-    /// What a download of this entry fetches: the entry and the parts not yet on disk.
-    func downloadSize(of entry: CatalogEntry) -> Int64 {
-        catalog.closure(of: entry).filter { !shelf.installed.contains($0.id) }.reduce(0) { $0 + $1.size }
+    func inUse(dictation: Dictation, voice: Voice) -> Set<String> {
+        Set([dictation.hearing?.id, voice.pick?.speaking].compactMap(\.self))
     }
 
     func needsHelper(_ entry: CatalogEntry) -> CatalogEntry? {
         catalog.environment(of: entry).flatMap { shelf.installed.contains($0.id) ? nil : $0 }
-    }
-
-    func sizeOnDisk(of entry: CatalogEntry) -> Int64 {
-        let weights = catalog.weights(of: entry)
-        return entry.size + (weights == entry ? 0 : weights.size)
-    }
-
-    func freedSize(byDeleting entry: CatalogEntry) -> Int64 {
-        shelf.removal(of: entry.id, catalog: catalog).compactMap(catalog.entry).reduce(0) { $0 + $1.size }
-    }
-
-    var spaceUsed: Int64 {
-        shelf.installed.compactMap(catalog.entry).reduce(0) { $0 + $1.size }
     }
 
     func isReady(_ entry: CatalogEntry) -> Bool {

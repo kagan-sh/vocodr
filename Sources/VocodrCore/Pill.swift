@@ -14,7 +14,7 @@ public enum Pill: Equatable, Sendable {
     case listening(OutputMode)
     case working(OutputMode)
     case speaking(SpeakingState)
-    case call(CallPhase)
+    case call(CallPhase, notice: String? = nil)
     case sending(Int)
     case message(String)
 
@@ -26,12 +26,9 @@ public enum Pill: Equatable, Sendable {
         voiceNotice: String?,
         outputMode: OutputMode = .text
     ) {
-        if case .notice(let message) = status {
-            self = .message(message)
-            return
-        }
         if let callPhase {
-            self = .call(callPhase)
+            let notice: String? = if case .notice(let message) = status { message } else { nil }
+            self = .call(callPhase, notice: notice)
             return
         }
         switch status {
@@ -70,8 +67,8 @@ public enum Pill: Equatable, Sendable {
         case .working(.dub): "Dubbing"
         case .speaking(let state):
             Self.speakingAnnouncement(state)
-        case .call(let phase):
-            Self.callAnnouncement(phase)
+        case .call(let phase, let notice):
+            if let notice { "\(Self.callAnnouncement(phase)) \(notice)" } else { Self.callAnnouncement(phase) }
         case .sending(let left): left == SendCountdown.seconds ? "Sending in \(left). Press Escape to stop." : "\(left)"
         case .message(let message): message
         }
@@ -92,5 +89,15 @@ public enum Pill: Equatable, Sendable {
             return "\(subject), \(state.queued) waiting. Press Escape to skip, double Escape to stop all."
         }
         return "\(subject). Press Escape to stop."
+    }
+}
+
+public struct PillShortcuts: Equatable, Sendable {
+    public let escapes: Set<ShortcutModifiers>
+    public let tabs: Set<ShortcutModifiers>
+
+    public init(pill: Pill, talk: Shortcut) {
+        escapes = pill.escapeModifiers(talk: talk)
+        tabs = pill.tabModifiers(talk: talk)
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public enum UVInstallError: LocalizedError, Equatable {
     case unpack(Int32)
@@ -32,13 +33,42 @@ public enum UV {
 
     public static let homebrew = [URL(filePath: "/opt/homebrew/bin/uv"), URL(filePath: "/usr/local/bin/uv")]
 
+    private struct OwnCheck: Sendable {
+        let size: Int64
+        let modified: Date?
+        let inode: UInt64
+        let matches: Bool
+    }
+
+    private static let ownChecks = Mutex<[String: OwnCheck]>([:])
+
     /// Vocodr's own copy while it matches its pin, then Homebrew's. Never ~/.local/bin or ~/.cargo/bin.
     public static func find(
         support: URL = AppPaths.support, binary: PinnedFile = binary, fallbacks: [URL] = homebrew
     ) -> URL? {
         let own = ownCopy(in: support)
-        if FileHash.matches(own, binary) { return own }
+        if ownsMatch(own, binary) { return own }
         return fallbacks.first { FileManager.default.isExecutableFile(atPath: $0.path(percentEncoded: false)) }
+    }
+
+    private static func ownsMatch(_ url: URL, _ binary: PinnedFile) -> Bool {
+        let path = url.path(percentEncoded: false)
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
+            let size = (attributes[.size] as? NSNumber)?.int64Value, size == binary.size
+        else { return false }
+        let modified = attributes[.modificationDate] as? Date
+        let inode = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0
+        let key = "\(path)\u{0}\(binary.size)\u{0}\(binary.sha256)"
+        if let cached = ownChecks.withLock({ $0[key] }), cached.size == size,
+            cached.modified == modified, cached.inode == inode
+        {
+            return cached.matches
+        }
+        let matches = FileHash.matches(url, binary)
+        ownChecks.withLock {
+            $0[key] = OwnCheck(size: size, modified: modified, inode: inode, matches: matches)
+        }
+        return matches
     }
 
     /// Checks the archive, then the unpacked binary, and moves it into place last, read-only.

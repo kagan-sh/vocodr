@@ -14,6 +14,7 @@ final class UVInstall {
 
     private(set) var state = State.missing
     @ObservationIgnored private var installTask: Task<Void, Never>?
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     init() {
         refresh()
@@ -22,15 +23,23 @@ final class UVInstall {
     /// Picks up a uv installed meanwhile, say with Homebrew, or notices that Vocodr's own copy changed.
     func refresh() {
         if case .installing = state { return }
-        if UV.find() != nil {
-            state = .found
-        } else if state == .found {
-            state = .missing
+        guard refreshTask == nil else { return }
+        refreshTask = Task { [weak self] in
+            let found = await Task.detached(priority: .utility) { UV.find() != nil }.value
+            guard !Task.isCancelled, let self else { return }
+            self.refreshTask = nil
+            if found {
+                self.state = .found
+            } else if self.state == .found {
+                self.state = .missing
+            }
         }
     }
 
     func install() {
         if case .installing = state { return }
+        refreshTask?.cancel()
+        refreshTask = nil
         state = .installing(0)
         installTask = Task {
             defer { installTask = nil }
