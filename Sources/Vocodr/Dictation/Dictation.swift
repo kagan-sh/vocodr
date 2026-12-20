@@ -121,9 +121,11 @@ final class Dictation {
     /// Switches the talk shortcut; keeps the old one and returns false when another app holds it.
     func rebind(to shortcut: Shortcut) -> Bool {
         guard let slot else { return false }
-        let wasTaken = slot.problem != nil
+        let previousProblem = slot.problem
         guard slot.rebind(to: shortcut) else { return false }
-        if wasTaken { status = transcriber == nil ? .loading : .ready }
+        if let previousProblem, status == .failed(previousProblem) {
+            status = transcriber == nil ? .loading : .ready
+        }
         return true
     }
 
