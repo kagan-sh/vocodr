@@ -77,6 +77,7 @@ final class CallModeController {
 
     func start() {
         guard !isActive else { return }
+        guard !dictation.isTranscribing else { return dictation.showNotice(Dictation.stillTranscribing) }
         guard let transcriber = dictation.loadedTranscriber else {
             return dictation.showNotice(dictation.notLoadedReason)
         }

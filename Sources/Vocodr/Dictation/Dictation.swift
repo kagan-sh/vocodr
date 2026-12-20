@@ -37,6 +37,7 @@ final class Dictation {
 
     @ObservationIgnored private var transcriber: Transcriber?
     var loadedTranscriber: Transcriber? { transcriber }
+    var isTranscribing: Bool { transcription != nil }
     @ObservationIgnored var onWillBeginTake: (() -> Void)?
     /// The hearing model loaded or loading now.
     private(set) var hearing: CatalogEntry?
@@ -373,7 +374,7 @@ final class Dictation {
     }
 
     private static let notSent = "Secure input is on. Return not sent."
-    private static let stillTranscribing = "Still transcribing…"
+    static let stillTranscribing = "Still transcribing…"
     private static let kept = "Kept: Paste Last Dictation is in the menu."
     private static let noHearing = "No hearing model is downloaded. Open Settings › Models."
     private static let micDenied = "Allow Vocodr in Privacy & Security > Microphone, then try again."
