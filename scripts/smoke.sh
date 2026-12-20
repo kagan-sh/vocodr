@@ -52,5 +52,9 @@ if out=$(vocodr say "Smoke test." 2>&1); then fail "say was accepted with no voi
 case $out in *"No voice can speak"*) ;; *) fail "say was refused for another reason: $out" ;; esac
 vocodr stop || fail "stop failed"
 vocodr skill | grep -q 'vocodr say' || fail "skill printed no guidance"
+vocodr dict add "vocoder, vocal" "Vocodr" || fail "dict add failed"
+vocodr dict list | grep -q '^vocoder, vocal -> Vocodr$' || fail "dict list missed added entry"
+vocodr dict remove "Vocodr" || fail "dict remove failed"
+[ -z "$(vocodr dict list)" ] || fail "dict list not empty after remove"
 kill -0 "$pid" 2>/dev/null || fail "the app quit during the run"
-echo "smoke: the app answered status, say, stop and skill through its socket"
+echo "smoke: the app answered status, say, stop, dict and skill through its socket"

@@ -7,6 +7,7 @@ private actor FakeVoice {
     private(set) var spoken: [String] = []
     private(set) var exported: [(text: String, tone: Tone, path: String)] = []
     private(set) var stops = 0
+    private(set) var dictionary = CustomDictionary()
     private let refusal: String?
 
     init(refusal: String? = nil) {
@@ -29,6 +30,20 @@ private actor FakeVoice {
             return .done
         case .status:
             return .status(VoiceStatus(state: spoken.isEmpty ? .ready : .speaking, voice: "fake", queued: spoken.count))
+        case .dictList:
+            return .dictionary(dictionary.entries)
+        case .dictAdd(let aliases, let replacement):
+            do {
+                try dictionary.add(aliases: aliases, replacement: replacement)
+                return .done
+            } catch {
+                return .refused(error.message)
+            }
+        case .dictRemove(let term):
+            guard dictionary.remove(term: term) else {
+                return .refused("No dictionary entry matched '\(term)'.")
+            }
+            return .done
         }
     }
 }
@@ -127,5 +142,33 @@ struct CLIRoundTripTests {
         let help = try await vocodr("--help")
         #expect(help.status == 0)
         #expect(help.output.contains("vocodr say"))
+    }
+
+    @Test func dictRoundTripAddsListsAndRemoves() async throws {
+        let voice = FakeVoice()
+        try listen(voice)
+
+        let empty = try await vocodr("dict", "list")
+        #expect(empty.status == 0)
+        #expect(empty.output.isEmpty)
+
+        #expect(try await vocodr("dict", "add", "vocoder, vocal", "Vocodr").status == 0)
+        #expect(try await vocodr("dict", "add", "kernel 2", "Caramel-2").status == 0)
+
+        let listed = try await vocodr("dict", "list")
+        #expect(listed.status == 0)
+        #expect(listed.output == "vocoder, vocal -> Vocodr\nkernel 2 -> Caramel-2\n")
+
+        #expect(try await vocodr("dict", "remove", "vocal").status == 0)
+        let afterAlias = try await vocodr("dict", "list")
+        #expect(afterAlias.output == "vocoder -> Vocodr\nkernel 2 -> Caramel-2\n")
+
+        #expect(try await vocodr("dict", "remove", "Vocodr").status == 0)
+        let afterEntry = try await vocodr("dict", "list")
+        #expect(afterEntry.output == "kernel 2 -> Caramel-2\n")
+
+        let missing = try await vocodr("dict", "remove", "unknown")
+        #expect(missing.status == 1)
+        #expect(missing.error.contains("No dictionary entry matched"))
     }
 }

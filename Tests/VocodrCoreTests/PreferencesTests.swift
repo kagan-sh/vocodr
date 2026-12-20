@@ -25,6 +25,7 @@ struct PreferencesTests {
         #expect(preferences.voiceModel == "caramel-2-male")
         #expect(preferences.setupStep == .welcome)
         #expect(!preferences.dismissedSetup)
+        #expect(preferences.dictionary.entries.isEmpty)
     }
 
     @Test func keepsChangesAcrossLaunches() throws {
@@ -40,6 +41,9 @@ struct PreferencesTests {
         preferences.voiceModel = "kokoro-heart"
         preferences.setupStep = .models
         preferences.dismissedSetup = true
+        var dictionary = CustomDictionary()
+        try dictionary.add(aliases: ["vocoder", "vocal"], replacement: "Vocodr")
+        preferences.dictionary = dictionary
         let again = Preferences(store: store)
         #expect(again.talkShortcut.label == "⌘K")
         #expect(!again.addsVoiceLine)
@@ -52,6 +56,7 @@ struct PreferencesTests {
         #expect(again.voiceModel == "kokoro-heart")
         #expect(again.setupStep == .models)
         #expect(again.dismissedSetup)
+        #expect(again.dictionary == dictionary)
     }
 
     @Test func readsSettingsSavedUnderTheirKeys() {

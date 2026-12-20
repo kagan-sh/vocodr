@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         voice: voice, preferences: preferences, devices: devices, library: library, microphone: microphone,
         delivery: Rehearsal.takes == nil ? .paste : .log
     )
-    lazy var commands = AgentCommands(voice: voice, dictation: dictation)
+    lazy var commands = AgentCommands(voice: voice, dictation: dictation, preferences: preferences)
     let loginItem = LoginItem()
     let updater = Updater()
     private var powerObservers: [any NSObjectProtocol] = []

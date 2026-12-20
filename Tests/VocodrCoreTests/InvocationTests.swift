@@ -55,6 +55,7 @@ struct InvocationTests {
         ([], HelpTopic.root), (["--help"], .root), (["-h"], .root), (["help"], .root),
         (["skill", "--help"], .skill), (["say", "--help"], .say), (["export", "--help"], .export),
         (["stop", "--help"], .stop), (["status", "-h"], .status),
+        (["dict"], .dict), (["dict", "--help"], .dict), (["dict", "add", "-h"], .dict),
     ])
     func help(_ arguments: [String], _ topic: HelpTopic) throws {
         #expect(try parse(arguments) == .help(topic))
@@ -92,7 +93,21 @@ struct InvocationTests {
         #expect(try parse(["status"]) == .request(.status))
     }
 
-    @Test(arguments: [["stop", "now"], ["status", "--json"], ["speak", "hi"], ["skill", "now"]])
+    @Test func dictSubcommands() throws {
+        #expect(try parse(["dict", "list"]) == .request(.dictList))
+        #expect(
+            try parse(["dict", "add", "vocoder, vocal", "Vocodr"])
+                == .request(.dictAdd(aliases: ["vocoder", "vocal"], replacement: "Vocodr")))
+        #expect(try parse(["dict", "remove", "Vocodr"]) == .request(.dictRemove(term: "Vocodr")))
+    }
+
+    @Test(arguments: [
+        ["stop", "now"], ["status", "--json"], ["speak", "hi"], ["skill", "now"],
+        ["dict", "list", "extra"], ["dict", "add", "only-one"], ["dict", "add", "a", "b", "c"],
+        ["dict", "add", " , ", "Vocodr"], ["dict", "add", "vocoder", "  "],
+        ["dict", "remove"], ["dict", "remove", "   "], ["dict", "remove", "a", "b"],
+        ["dict", "unknown"],
+    ])
     func rejects(_ arguments: [String]) {
         #expect(throws: UsageError.self) { try parse(arguments) }
     }

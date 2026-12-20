@@ -257,8 +257,12 @@ final class Dictation {
 
     private func paste(_ take: KeptTake, with transcriber: Transcriber) async {
         let addsVoiceLine = preferences.addsVoiceLine
+        let dictionary = preferences.dictionary
         let (kept, outcome) = await take.paste(
-            transcribe: { PasteText.compose(try await transcriber.transcribe($0), addingVoiceLine: addsVoiceLine) },
+            transcribe: {
+                let raw = try await transcriber.transcribe($0)
+                return PasteText.compose(dictionary.apply(to: raw), addingVoiceLine: addsVoiceLine)
+            },
             paste: deliver
         )
         self.kept = kept
@@ -272,8 +276,10 @@ final class Dictation {
 
     private func dub(_ samples: [Float], with transcriber: Transcriber) async {
         kept = .audio(samples)
+        let dictionary = preferences.dictionary
         do {
-            let text = try await transcriber.transcribe(samples).trimmingCharacters(in: .whitespacesAndNewlines)
+            let raw = try await transcriber.transcribe(samples)
+            let text = dictionary.apply(to: raw).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else {
                 kept = nil
                 return show("Heard nothing.")

@@ -29,6 +29,8 @@ struct SocketTests {
             case .export(_, _, let path): .exported(path)
             case .stop: .done
             case .status: .status(VoiceStatus(state: .speaking, voice: "caramel-2-male", queued: 2))
+            case .dictList: .dictionary([DictionaryEntry(aliases: ["vocoder"], replacement: "Vocodr")])
+            case .dictAdd, .dictRemove: .done
             }
         }
         #expect(try await send(.stop) == .done)
@@ -38,6 +40,10 @@ struct SocketTests {
         #expect(
             try await send(.status)
                 == .status(VoiceStatus(state: .speaking, voice: "caramel-2-male", queued: 2))
+        )
+        #expect(
+            try await send(.dictList)
+                == .dictionary([DictionaryEntry(aliases: ["vocoder"], replacement: "Vocodr")])
         )
     }
 
