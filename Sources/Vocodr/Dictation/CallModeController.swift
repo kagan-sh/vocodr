@@ -21,7 +21,7 @@ final class CallModeController {
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let devices: AudioDevices
     @ObservationIgnored private let microphone: Microphone
-    @ObservationIgnored private let paster = Paster()
+    @ObservationIgnored private let paster: Paster
     @ObservationIgnored private var slot: ShortcutSlot?
     @ObservationIgnored private var detector = CallTurnDetector()
     @ObservationIgnored private var loopTask: Task<Void, Never>?
@@ -33,13 +33,15 @@ final class CallModeController {
         voice: Voice,
         preferences: Preferences,
         devices: AudioDevices,
-        microphone: Microphone
+        microphone: Microphone,
+        paster: Paster
     ) {
         self.dictation = dictation
         self.voice = voice
         self.preferences = preferences
         self.devices = devices
         self.microphone = microphone
+        self.paster = paster
     }
 
     func startHotkey() {

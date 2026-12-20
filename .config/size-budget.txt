@@ -32,7 +32,8 @@
 # +19: a notice gives way to the model failure it covered, Call Mode waits for a take's paste, the empty Voice menu leads to Settings.
 # +35: Call Mode pauses commits while secure input is on and keeps a refused turn for Paste Last Dictation.
 # +52: one shared shortcut slot for dictation and Call Mode, reporting a taken shortcut in both.
-total 10850
+# +5: one app-owned Paster shared by dictation and Call Mode so overlapping pastes keep the person's clipboard.
+total 10855
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 file Sources/Vocodr/Dictation/Dictation.swift 381

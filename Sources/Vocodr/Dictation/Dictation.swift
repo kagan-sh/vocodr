@@ -43,7 +43,7 @@ final class Dictation {
     private(set) var hearing: CatalogEntry?
     var kept: KeptTake?
     @ObservationIgnored private var gesture = HotkeyGesture()
-    @ObservationIgnored private let paster = Paster()
+    @ObservationIgnored private let paster: Paster
     @ObservationIgnored private var slot: ShortcutSlot?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var coveredFailure: String?
@@ -55,13 +55,14 @@ final class Dictation {
 
     init(
         voice: Voice, preferences: Preferences, devices: AudioDevices, library: ModelLibrary, microphone: Microphone,
-        delivery: Delivery = .paste
+        paster: Paster, delivery: Delivery = .paste
     ) {
         self.voice = voice
         self.preferences = preferences
         self.devices = devices
         self.library = library
         self.microphone = microphone
+        self.paster = paster
         self.delivery = delivery
     }
 
