@@ -74,6 +74,10 @@ final class PillPresenter {
         return panel
     }
 
+    func pillDidResize(to size: CGSize) {
+        panel.updatePillSize(size)
+    }
+
     private func recenter() {
         if preferences.pillPosition != nil {
             preferences.pillPosition = nil
