@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://vocodr.app/">vocodr.app</a> · <a href="https://github.com/kagan-sh/vocodr/releases/latest">Download (.dmg)</a> · <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="docs/guide.md">Guide</a>
+  <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="docs/guide.md">Guide</a>
 </p>
 
 A macOS menu-bar app that adds local voice-in and voice-out to any AI chat box or coding agent.
