@@ -132,6 +132,15 @@ struct FileHashTests {
         #expect(!FileHash.matches(url, PinnedFileFixture.make(sha256: String(repeating: "0", count: 64))))
     }
 
+    @Test func aWrongPinnedSizeDoesNotMatchEvenWithTheRightHash() throws {
+        try Data("hello".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let hello = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+        let json = #"{"path": "f", "size": 4, "sha256": "\#(hello)"}"#
+        let pin = try JSONDecoder().decode(PinnedFile.self, from: Data(json.utf8))
+        #expect(!FileHash.matches(url, pin))
+    }
+
     @Test func aMissingFileDoesNotMatch() {
         #expect(!FileHash.matches(url, PinnedFileFixture.make(sha256: Fixture.sha)))
     }

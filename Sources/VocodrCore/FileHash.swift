@@ -14,6 +14,9 @@ public enum FileHash {
     }
 
     public static func matches(_ url: URL, _ file: PinnedFile) -> Bool {
-        (try? sha256(of: url)) == file.sha256
+        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey]), let size = values.fileSize,
+            Int64(size) == file.size
+        else { return false }
+        return (try? sha256(of: url)) == file.sha256
     }
 }

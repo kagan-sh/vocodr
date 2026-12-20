@@ -9,6 +9,7 @@ enum Pedal {
     static let dim = Color(hex: 0x8F96A3)
     static let ember = Color(hex: 0xE57D3E)
     static let deepEmber = Color(hex: 0xB34D25)
+    static let inkEmber = Color(hex: 0x9E421A)
     static let emberGradient = LinearGradient(
         colors: [Color(hex: 0xF6BD6A), Color(hex: 0xE2733F)], startPoint: .top, endPoint: .bottom
     )

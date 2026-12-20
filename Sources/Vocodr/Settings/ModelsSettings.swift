@@ -41,6 +41,7 @@ private struct ModelRow: View {
     @State private var confirmsDelete = false
     @State private var confirmsHelper = false
     @State private var justDownloaded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var state: ModelShelf.State {
         library.state(of: entry, inUse: inUse)
@@ -68,8 +69,8 @@ private struct ModelRow: View {
             Spacer()
             trailing(state)
         }
-        .animation(.default, value: state)
-        .animation(.default, value: justDownloaded)
+        .animation(reduceMotion ? nil : .default, value: state)
+        .animation(reduceMotion ? nil : .default, value: justDownloaded)
         .onChange(of: state) { old, new in
             guard case .downloading = old, new == .downloaded || new == .active else { return }
             justDownloaded = true
@@ -137,11 +138,15 @@ private struct ModelRow: View {
     @ViewBuilder
     private func trailing(_ state: ModelShelf.State) -> some View {
         if justDownloaded {
-            Image(systemName: "checkmark.circle.fill")
+            let image = Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(.green)
                 .imageScale(.large)
-                .transition(.symbolEffect(.drawOn))
                 .accessibilityLabel("\(entry.name) downloaded")
+            if reduceMotion {
+                image
+            } else {
+                image.transition(.symbolEffect(.drawOn))
+            }
         } else {
             actions(state)
         }

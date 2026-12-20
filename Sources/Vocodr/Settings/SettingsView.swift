@@ -47,6 +47,7 @@ struct SettingsView: View {
     let library: ModelLibrary
     let updater: Updater
     @State private var page = SettingsPage.general
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         NavigationSplitView {
@@ -59,8 +60,7 @@ struct SettingsView: View {
                 .navigationTitle(page.title)
         }
         .frame(width: 660, height: 520)
-        .tint(Pedal.ember)
-        .preferredColorScheme(.dark)
+        .tint(colorScheme == .dark ? Pedal.ember : Pedal.inkEmber)
         .background(JoinsActiveSpace())
         .onDisappear { NSApp.demoteIfNoWindows() }
     }

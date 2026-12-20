@@ -9,9 +9,9 @@ struct UVTests {
     private let root = FileManager.default.temporaryDirectory.appending(path: "vocodr-uv-\(UUID().uuidString)")
     private var support: URL { root.appending(path: "support", directoryHint: .isDirectory) }
 
-    private static func pin(_ data: Data) throws -> PinnedFile {
+    private static func pin(_ data: Data, size: Int? = nil) throws -> PinnedFile {
         let sha256 = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let json = #"{"path": "uv", "size": \#(data.count), "sha256": "\#(sha256)"}"#
+        let json = #"{"path": "uv", "size": \#(size ?? data.count), "sha256": "\#(sha256)"}"#
         return try JSONDecoder().decode(PinnedFile.self, from: Data(json.utf8))
     }
 
@@ -38,6 +38,26 @@ struct UVTests {
         try write(Data("#!/bin/sh\necho swapped\n".utf8), to: own)
         #expect(UV.find(support: support, binary: pin, fallbacks: [brew]) == brew)
         #expect(UV.find(support: support, binary: pin, fallbacks: []) == nil)
+    }
+
+    @Test func refusesItsOwnCopyWhenThePinnedSizeDiffers() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let own = UV.ownCopy(in: support)
+        try write(Self.script, to: own)
+        let pin = try Self.pin(Self.script, size: Self.script.count + 1)
+        #expect(UV.find(support: support, binary: pin, fallbacks: []) == nil)
+    }
+
+    @Test func noticesASameSizeReplacementOfItsOwnCopy() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let own = UV.ownCopy(in: support)
+        let brew = root.appending(path: "homebrew/bin/uv")
+        try write(Self.script, to: brew)
+        try write(Self.script, to: own)
+        let pin = try Self.pin(Self.script)
+        #expect(UV.find(support: support, binary: pin, fallbacks: [brew]) == own)
+        try write(Data("#!/bin/xx\n".utf8), to: own)
+        #expect(UV.find(support: support, binary: pin, fallbacks: [brew]) == brew)
     }
 
     @Test func skipsAFallbackThatIsNotThere() throws {

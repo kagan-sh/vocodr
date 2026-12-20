@@ -4,6 +4,7 @@ import VocodrCore
 /// The pill: one capsule that changes shape and finish. Listening is ember enamel with a rocking knob,
 /// speaking is night blue with an ember wave; transcribing and messages stay Liquid Glass.
 struct PillView: View {
+    static let inset: CGFloat = 12
     let presenter: PillPresenter
     let dictation: Dictation
     let voice: Voice
@@ -21,9 +22,14 @@ struct PillView: View {
                     .glassEffect(isGlass ? .regular : .identity, in: .capsule)
                     .glassEffectID("pill", in: glass)
                     .shadow(color: .black.opacity(isGlass ? 0 : 0.25), radius: 10, y: 4)
+                    .onGeometryChange(for: CGSize.self) { proxy in
+                        proxy.size
+                    } action: { size in
+                        presenter.pillDidResize(to: size)
+                    }
             }
         }
-        .padding(12)
+        .padding(Self.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: presenter.pill)
     }
@@ -91,7 +97,7 @@ struct PillView: View {
                 } else if dictation.transcript.text.isEmpty {
                     Text("tab · dub")
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(Pedal.navy.opacity(0.55))
+                        .foregroundStyle(Pedal.navy)
                         .accessibilityHidden(true)
                 }
             }

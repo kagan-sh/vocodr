@@ -12,8 +12,8 @@ struct SetupPalette {
     var ruleStrong: Color { isDark ? Pedal.cream.opacity(0.26) : Pedal.navy.opacity(0.28) }
     var rowHover: Color { isDark ? Pedal.cream.opacity(0.04) : Pedal.navy.opacity(0.04) }
     var chipBackground: Color { isDark ? Pedal.cream.opacity(0.05) : Pedal.navy.opacity(0.05) }
-    var accent: Color { isDark ? Pedal.ember : Color(hex: 0xC95B29) }
-    var ready: Color { isDark ? Color(hex: 0x38C98A) : Color(hex: 0x1E9E68) }
+    var accent: Color { isDark ? Pedal.ember : Pedal.inkEmber }
+    var ready: Color { isDark ? Color(hex: 0x38C98A) : Color(hex: 0x106B47) }
     var primaryButtonBackground: Color { isDark ? Pedal.cream : Pedal.navy }
     var primaryButtonForeground: Color { isDark ? Pedal.navy : Color(hex: 0xFAF7F1) }
 }

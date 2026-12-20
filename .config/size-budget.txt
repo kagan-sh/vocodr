@@ -43,7 +43,9 @@
 # +2: helper frame decoding skips MainActor hops for empty partial reads and accepts any async sequence (review 4).
 # -32: inlined the single-use LineTask and LiveSamples wrappers (review 5).
 # +21: take caps are opt-in per take and can be changed on reset (review 6).
-total 10936
+# +152: audit B3 fixes for child process launch guard, uv hash cache, capsule clamping, light contrast, sidecar access and focus, and helper log cap.
+# +85: review round 1 moves pill panel and capsule geometry into Core and keeps the capsule centered on resize.
+total 11173
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 file Sources/Vocodr/Dictation/Dictation.swift 381
