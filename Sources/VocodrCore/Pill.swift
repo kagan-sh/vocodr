@@ -94,3 +94,13 @@ public enum Pill: Equatable, Sendable {
         return "\(subject). Press Escape to stop."
     }
 }
+
+public struct PillShortcuts: Equatable, Sendable {
+    public let escapes: Set<ShortcutModifiers>
+    public let tabs: Set<ShortcutModifiers>
+
+    public init(pill: Pill, talk: Shortcut) {
+        escapes = pill.escapeModifiers(talk: talk)
+        tabs = pill.tabModifiers(talk: talk)
+    }
+}

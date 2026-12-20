@@ -27,6 +27,17 @@ struct PillTests {
         #expect(Pill(status: .recording, isSpeaking: true, voiceNotice: nil) == .listening(.text))
     }
 
+    @Test func shortcutsChangeWhenTalkModifiersChange() throws {
+        let commandTalk = try Shortcut(keyCode: 49, key: "Space", modifiers: .command)
+        let before = PillShortcuts(pill: .listening(.text), talk: .talk)
+        let after = PillShortcuts(pill: .listening(.text), talk: commandTalk)
+        #expect(before != after)
+        #expect(before.escapes == [[], .option])
+        #expect(before.tabs == [[], .option])
+        #expect(after.escapes == [[], .command])
+        #expect(after.tabs == [[]])
+    }
+
     @Test func callPhaseWinsOverNoticeAndKeepsEscape() {
         let pill = Pill(status: .notice("Not pasted."), isSpeaking: false, callPhase: .thinking, voiceNotice: nil)
         #expect(pill == .call(.thinking))

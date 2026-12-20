@@ -35,7 +35,8 @@
 # +5: one app-owned Paster shared by dictation and Call Mode so overlapping pastes keep the person's clipboard.
 # +13: Call Mode skips the Silero VAD call on silent 1s windows below a loudness floor.
 # +10: Paster restores the clipboard and stops without posting Cmd-V when its paste task is cancelled.
-total 10878
+# +13: the pill retakes Escape and Tab when the talk shortcut changes mid-take.
+total 10891
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 file Sources/Vocodr/Dictation/Dictation.swift 381

@@ -21,6 +21,7 @@ final class PillPresenter {
     @ObservationIgnored private var isFadingOut = false
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
     @ObservationIgnored private var escapeGesture = EscapeGesture()
+    @ObservationIgnored private var shortcuts = PillShortcuts(pill: .idle, talk: .talk)
     @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge, time in
         guard edge == .press, let self else { return }
         switch pill {
@@ -94,19 +95,21 @@ final class PillPresenter {
     }
 
     private func follow() {
-        let next = withObservationTracking {
-            Pill(
-                status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
-                callPhase: callMode.phase, voiceNotice: voice.stallNotice, outputMode: dictation.outputMode)
+        let (next, talk) = withObservationTracking {
+            (
+                Pill(
+                    status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
+                    callPhase: callMode.phase, voiceNotice: voice.stallNotice, outputMode: dictation.outputMode),
+                preferences.talkShortcut
+            )
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
+        let current = PillShortcuts(pill: next, talk: talk)
+        if current.escapes != shortcuts.escapes { takeEscape(current.escapes) }
+        if current.tabs != shortcuts.tabs { takeTab(current.tabs) }
+        shortcuts = current
         guard next != pill else { return }
-        let talk = preferences.talkShortcut
-        let escapes = next.escapeModifiers(talk: talk)
-        if escapes != pill.escapeModifiers(talk: talk) { takeEscape(escapes) }
-        let tabs = next.tabModifiers(talk: talk)
-        if tabs != pill.tabModifiers(talk: talk) { takeTab(tabs) }
         if case .speaking = next {} else { escapeGesture.reset() }
         let previous = pill
         let wasListening = if case .listening = previous { true } else { false }
