@@ -4,7 +4,7 @@ public struct DictionaryEntry: Codable, Equatable, Hashable, Identifiable, Senda
     public var aliases: [String]
     public var replacement: String
 
-    public var id: String { replacement }
+    public var id: String { replacement.lowercased() }
 
     public init(aliases: [String], replacement: String) {
         self.aliases = aliases

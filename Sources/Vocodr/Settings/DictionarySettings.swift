@@ -2,30 +2,41 @@ import SwiftUI
 import VocodrCore
 
 struct DictionarySettings: View {
-    @Bindable var preferences: Preferences
+    private enum Field {
+        case heard
+        case replacement
+    }
+
+    let preferences: Preferences
     @State private var heard = ""
     @State private var replacement = ""
     @State private var problem: String?
+    @FocusState private var focused: Field?
 
     var body: some View {
         Form {
             Section {
                 HStack(spacing: 8) {
                     TextField("Heard", text: $heard, prompt: Text("e.g. vocoder, vocal"))
+                        .labelsHidden()
                         .textFieldStyle(.roundedBorder)
-                        .onSubmit(addEntry)
+                        .focused($focused, equals: .heard)
+                        .onSubmit { focused = .replacement }
                     Image(systemName: "arrow.right")
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                     TextField("Replacement", text: $replacement, prompt: Text("e.g. Vocodr"))
+                        .labelsHidden()
                         .textFieldStyle(.roundedBorder)
-                        .onSubmit(addEntry)
+                        .focused($focused, equals: .replacement)
+                        .onSubmit {
+                            if canAdd { addEntry() }
+                        }
                     Button("Add", action: addEntry)
                         .disabled(!canAdd)
                 }
                 if let problem {
                     Text(problem)
-                        .font(.caption)
                         .foregroundStyle(.red)
                 }
             } header: {
@@ -41,34 +52,62 @@ struct DictionarySettings: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(preferences.dictionary.entries) { entry in
-                        HStack(spacing: 10) {
-                            Text(entry.aliases.joined(separator: ", "))
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "arrow.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
-                            Text(entry.replacement)
-                                .fontWeight(.medium)
-                            Spacer()
-                            Button("Remove", systemImage: "minus.circle") {
-                                remove(entry.replacement)
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel("Remove \(entry.replacement)")
-                        }
+                        row(entry)
                     }
                 }
             } header: {
                 NightHeader(text: "Words")
             }
         }
+        .onChange(of: heard) { problem = nil }
+        .onChange(of: replacement) { problem = nil }
+    }
+
+    private func row(_ entry: DictionaryEntry) -> some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 10) {
+                Text(entry.aliases.joined(separator: ", "))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Image(systemName: "arrow.right")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+                Text(entry.replacement)
+                    .bold()
+                    .lineLimit(1)
+                    .layoutPriority(1)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(entry.aliases.joined(separator: ", ")) replaced with \(entry.replacement)")
+            Spacer()
+            Button("Edit \(entry.replacement)", systemImage: "pencil") {
+                heard = entry.aliases.joined(separator: ", ")
+                replacement = entry.replacement
+                focused = .heard
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            Button("Remove \(entry.replacement)", systemImage: "minus.circle") {
+                remove(entry.replacement)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+        }
+        .contextMenu {
+            ForEach(entry.aliases, id: \.self) { alias in
+                Button("Remove alias \"\(alias)\"", role: .destructive) { remove(alias) }
+            }
+            Divider()
+            Button("Remove \(entry.replacement)", role: .destructive) { remove(entry.replacement) }
+        }
     }
 
     private var canAdd: Bool {
-        !heard.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !CustomDictionary.parseAliases(heard).isEmpty
             && !replacement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -85,9 +124,9 @@ struct DictionarySettings: View {
         }
     }
 
-    private func remove(_ replacement: String) {
+    private func remove(_ term: String) {
         var dictionary = preferences.dictionary
-        dictionary.remove(term: replacement)
+        dictionary.remove(term: term)
         preferences.dictionary = dictionary
     }
 }

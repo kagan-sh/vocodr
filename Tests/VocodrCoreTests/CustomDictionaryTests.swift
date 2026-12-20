@@ -33,17 +33,30 @@ struct CustomDictionaryTests {
         #expect(dictionary.apply(to: "Use kernel 2 and (kernel).") == "Use Caramel-2 and (Caramel).")
     }
 
-    @Test func escapesRegexCharactersInAliases() throws {
+    @Test(arguments: [
+        (["vocoder"], "Vocodr", "Check vocoder's and vocoder’s logs.", "Check Vocodr's and Vocodr’s logs."),
+        (["caramel 2"], "Caramel-2", "Try caramel 2 or caramel-2.", "Try Caramel-2 or caramel-2."),
+        (["v2.0"], "Version Two", "Ship v2.0 not v2a0.", "Ship Version Two not v2a0."),
+        (["c++"], "C++", "Port c++ code.", "Port C++ code."),
+        ([".net"], ".NET", "Use .net not example.net.", "Use .NET not example.net."),
+        (["$foo"], "$1\\bar", "Read $foo now.", "Read $1\\bar now."),
+        (["(bar)"], "Bar", "Pass (bar) here.", "Pass Bar here."),
+    ])
+    func handlesDictationPunctuationAndRegexCharacters(
+        _ aliases: [String], _ replacement: String, _ input: String, _ expected: String
+    ) throws {
         var dictionary = CustomDictionary()
-        try dictionary.add(aliases: ["v2.0"], replacement: "Version Two")
+        try dictionary.add(aliases: aliases, replacement: replacement)
 
-        #expect(dictionary.apply(to: "Ship v2.0 not v2a0.") == "Ship Version Two not v2a0.")
+        #expect(dictionary.apply(to: input) == expected)
     }
 
-    @Test func mergesAliasesAndReassignsCollisions() throws {
+    @Test func mergesAliasesReassignsCollisionsAndPrunesEmptiedEntries() throws {
         var dictionary = CustomDictionary()
         try dictionary.add(aliases: ["vocoder", "vocal"], replacement: "Vocodr")
+        let initialID = try #require(dictionary.entries.first?.id)
         try dictionary.add(aliases: ["vocodre", "VOCAL"], replacement: "vocodr")
+        #expect(dictionary.entries.first?.id == initialID)
         #expect(
             dictionary.entries
                 == [DictionaryEntry(aliases: ["vocoder", "vocal", "vocodre"], replacement: "vocodr")])
@@ -53,6 +66,13 @@ struct CustomDictionaryTests {
             dictionary.entries == [
                 DictionaryEntry(aliases: ["vocoder", "vocodre"], replacement: "vocodr"),
                 DictionaryEntry(aliases: ["vocal"], replacement: "Voice"),
+            ])
+
+        try dictionary.add(aliases: ["vocal"], replacement: "Speech")
+        #expect(
+            dictionary.entries == [
+                DictionaryEntry(aliases: ["vocoder", "vocodre"], replacement: "vocodr"),
+                DictionaryEntry(aliases: ["vocal"], replacement: "Speech"),
             ])
     }
 

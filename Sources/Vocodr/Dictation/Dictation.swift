@@ -194,7 +194,7 @@ final class Dictation {
         guard status == .starting else { return }
         logger.info("take: listening \(Self.milliseconds(Duration.eventNow - self.pressedAt)) ms after the key")
         status = .recording
-        transcript.follow(microphone, with: transcriber)
+        transcript.follow(microphone, with: transcriber, dictionary: preferences.dictionary)
     }
 
     private func finishRecording() {
