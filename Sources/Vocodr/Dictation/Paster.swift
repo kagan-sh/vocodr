@@ -42,7 +42,7 @@ final class Paster {
     }
 
     /// Returns as soon as Cmd-V is sent; the clipboard is restored after.
-    func paste(_ text: String) async throws(PasteRefusal) {
+    func paste(_ text: String) async throws {
         let item = NSPasteboardItem()
         for (type, data) in PasteText.pasteboardItem(text) {
             item.setData(data, forType: NSPasteboard.PasteboardType(type))
@@ -50,7 +50,7 @@ final class Paster {
         try await pasteObjects([item], restoreAfter: Self.restoreDelay)
     }
 
-    func pasteFile(at url: URL) async throws(PasteRefusal) {
+    func pasteFile(at url: URL) async throws {
         let item = NSPasteboardItem()
         for (type, data) in PasteText.filePasteboardItem(url) {
             item.setData(data, forType: NSPasteboard.PasteboardType(type))
@@ -59,16 +59,26 @@ final class Paster {
     }
 
     private func pasteObjects(_ objects: [any NSPasteboardWriting], restoreAfter delay: Duration)
-        async throws(PasteRefusal)
+        async throws
     {
         try checkReady()
         let board = NSPasteboard.general
         let saved = restore?.saved ?? board.pasteboardItems?.map(Self.copy) ?? []
         restore?.task.cancel()
+        restore = nil
         board.clearContents()
         board.writeObjects(objects)
         let ours = board.changeCount
-        try? await Task.sleep(for: .milliseconds(60))
+        do {
+            try await Task.sleep(for: .milliseconds(60))
+            try Task.checkCancellation()
+        } catch {
+            if board.changeCount == ours {
+                board.clearContents()
+                board.writeObjects(saved)
+            }
+            throw error
+        }
         Self.post(kVK_ANSI_V, flags: .maskCommand)
         restore = (
             saved,
