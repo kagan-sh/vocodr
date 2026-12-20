@@ -50,7 +50,7 @@ final class Microphone {
 
     /// Opens a take; returns once its first sound has arrived. Throws `.notResponding` when the
     /// microphone has not started within five seconds, and `.closed` when the take ended first.
-    func beginTake() async throws(MicrophoneError) {
+    func beginTake(capped: Bool = false) async throws(MicrophoneError) {
         meter.reset()
         let signal = StartSignal()
         pendingStart = signal
@@ -59,7 +59,7 @@ final class Microphone {
                 heard: { signal.finish(.success(())) },
                 levels: { [meter] levels in Task { @MainActor in meter.push(levels) } },
                 capped: { [weak self] in Task { @MainActor in self?.onTakeLimit?() } }
-            ))
+            ), capped: capped)
         users.insert(.take)
         sync { signal.finish(.failure($0)) }
         let limit = Task {

@@ -19,11 +19,11 @@ final class MicrophoneTap: Sendable {
         var pace = LevelPace()
     }
 
-    let sink = SampleSink(limit: TakeLimit(sampleRate: ASRConstants.sampleRate))
+    let sink = SampleSink()
     private let routes = Mutex(Routes())
 
-    func open(_ take: Take) {
-        sink.reset()
+    func open(_ take: Take, capped: Bool = false) {
+        sink.reset(limit: capped ? TakeLimit(sampleRate: ASRConstants.sampleRate) : nil)
         routes.withLock {
             $0.take = take
             $0.heardFirst = false
