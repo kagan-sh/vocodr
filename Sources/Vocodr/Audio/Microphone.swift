@@ -46,9 +46,9 @@ final class Microphone {
         sync()
     }
 
-    func requestAccess(device: AudioDeviceID?) async -> Bool {
+    func requestAccess(device: @autoclosure () -> AudioDeviceID?) async -> Bool {
         let granted = await AVCaptureDevice.requestAccess(for: .audio)
-        if granted { use(device) }
+        if granted { use(device()) }
         return granted
     }
 
