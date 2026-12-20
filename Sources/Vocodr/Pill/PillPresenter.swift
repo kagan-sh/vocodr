@@ -86,6 +86,7 @@ final class PillPresenter {
             if curr.queued > prev.queued {
                 AccessibilityNotification.Announcement("\(curr.queued) waiting").post()
             }
+        } else if case .call = previous, case .call = next {
         } else if let announcement = next.announcement {
             AccessibilityNotification.Announcement(announcement).post()
         }

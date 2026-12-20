@@ -55,6 +55,7 @@ struct ShortcutRecorder: View {
         keys.stop()
         isRecording = false
         if !rebind(shortcut) {
+            resume()
             problem = "\(shortcut.label) is taken by another app or shortcut."
         }
     }

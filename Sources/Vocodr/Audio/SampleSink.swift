@@ -27,9 +27,13 @@ final class SampleSink: Sendable {
     }
 
     func trim(keepingSeconds: Int) {
-        let keep = max(keepingSeconds * ASRConstants.sampleRate, 0)
+        trim(keepingMilliseconds: keepingSeconds * 1000)
+    }
+
+    func trim(keepingMilliseconds: Int) {
+        let keep = max((keepingMilliseconds * ASRConstants.sampleRate) / 1000, 0)
         samples.withLock { samples in
-            if samples.count > keep * 2 {
+            if samples.count > keep {
                 samples.removeFirst(samples.count - keep)
             }
         }

@@ -116,7 +116,7 @@ final class Dictation {
     /// Switches the talk shortcut; keeps the old one and returns false when another app holds it.
     func rebind(to shortcut: Shortcut) -> Bool {
         guard let hotkey else { return false }
-        guard hotkey.register(shortcut) == noErr else {
+        guard shortcut != preferences.callShortcut, hotkey.register(shortcut) == noErr else {
             _ = hotkey.register(preferences.talkShortcut)
             return false
         }

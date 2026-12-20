@@ -112,11 +112,12 @@ private struct GeneralSettings: View {
                     ShortcutRecorder(
                         label: "Talk shortcut",
                         current: preferences.talkShortcut,
-                        pause: { dictation.pauseHotkey() },
-                        resume: { dictation.resumeHotkey() },
+                        pause: pauseAllHotkeys,
+                        resume: resumeAllHotkeys,
                         rebind: { shortcut in
-                            guard shortcut != preferences.callShortcut else { return false }
-                            return dictation.rebind(to: shortcut)
+                            let bound = dictation.rebind(to: shortcut)
+                            callMode.resumeHotkey()
+                            return bound
                         })
                 } label: {
                     Text("Talk shortcut")
@@ -132,9 +133,13 @@ private struct GeneralSettings: View {
                     ShortcutRecorder(
                         label: "Call Mode shortcut",
                         current: preferences.callShortcut,
-                        pause: { callMode.pauseHotkey() },
-                        resume: { callMode.resumeHotkey() },
-                        rebind: { callMode.rebind(to: $0) })
+                        pause: pauseAllHotkeys,
+                        resume: resumeAllHotkeys,
+                        rebind: { shortcut in
+                            let bound = callMode.rebind(to: shortcut)
+                            dictation.resumeHotkey()
+                            return bound
+                        })
                 } label: {
                     Text("Call Mode shortcut")
                     Text("Hands-free conversation with barge-in")
@@ -195,6 +200,16 @@ private struct GeneralSettings: View {
             Text(problem)
                 .foregroundStyle(.red)
         }
+    }
+
+    private func pauseAllHotkeys() {
+        dictation.pauseHotkey()
+        callMode.pauseHotkey()
+    }
+
+    private func resumeAllHotkeys() {
+        dictation.resumeHotkey()
+        callMode.resumeHotkey()
     }
 }
 

@@ -21,12 +21,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var callMode = CallModeController(
         dictation: dictation, voice: voice, preferences: preferences, devices: devices, microphone: microphone
     )
-    lazy var commands = AgentCommands(voice: voice, dictation: dictation, preferences: preferences)
+    lazy var commands = AgentCommands(voice: voice, dictation: dictation, callMode: callMode, preferences: preferences)
     let loginItem = LoginItem()
     let updater = Updater()
     private var powerObservers: [any NSObjectProtocol] = []
     lazy var pill = PillPresenter(dictation: dictation, voice: voice, callMode: callMode, preferences: preferences)
-    lazy var knob = MenuBarKnob(dictation: dictation, voice: voice)
+    lazy var knob = MenuBarKnob(dictation: dictation, voice: voice, callMode: callMode)
     lazy var setup = SetupPresenter(
         dictation: dictation, voice: voice, preferences: preferences, library: library, devices: devices,
         microphone: microphone, loginItem: loginItem

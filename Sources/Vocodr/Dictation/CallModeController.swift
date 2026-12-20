@@ -7,8 +7,10 @@ import VocodrCore
 @MainActor
 @Observable
 final class CallModeController {
-    private static let pollInterval: Duration = .milliseconds(120)
-    private static let vadWindowMilliseconds = 400
+    private static let pollInterval: Duration = .milliseconds(200)
+    private static let vadWindowMilliseconds = 200
+    private static let postPasteDelay: Duration = .milliseconds(80)
+    private static let bargeInMinLevel: Float = 0.25
 
     private(set) var phase: CallPhase?
     var isActive: Bool { phase != nil }
@@ -22,6 +24,7 @@ final class CallModeController {
     @ObservationIgnored private var hotkey: Hotkey?
     @ObservationIgnored private var detector = CallTurnDetector()
     @ObservationIgnored private var loopTask: Task<Void, Never>?
+    @ObservationIgnored private var sessionID = 0
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "call")
 
     init(
@@ -50,8 +53,8 @@ final class CallModeController {
     }
 
     func rebind(to shortcut: Shortcut) -> Bool {
-        guard shortcut != preferences.talkShortcut, let hotkey else { return false }
-        guard hotkey.register(shortcut) == noErr else {
+        guard let hotkey else { return false }
+        guard shortcut != preferences.talkShortcut, hotkey.register(shortcut) == noErr else {
             _ = hotkey.register(preferences.callShortcut)
             return false
         }
@@ -106,15 +109,19 @@ final class CallModeController {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
         detector.reset()
+        sessionID += 1
+        let session = sessionID
         phase = .listening
-        loopTask = Task { await runLoop(with: transcriber) }
+        loopTask = Task { await runLoop(session: session, with: transcriber) }
     }
 
     func stop() {
         guard isActive || loopTask != nil else { return }
+        sessionID += 1
         loopTask?.cancel()
         loopTask = nil
         detector.reset()
+        voice.hold(false)
         microphone.dropTake()
         voice.stop()
         phase = nil
@@ -123,10 +130,11 @@ final class CallModeController {
         }
     }
 
-    private func runLoop(with transcriber: Transcriber) async {
+    private func runLoop(session: Int, with transcriber: Transcriber) async {
         do throws(MicrophoneError) {
             try await microphone.beginTake()
         } catch {
+            guard session == sessionID, !Task.isCancelled else { return }
             if isActive, error != .closed {
                 dictation.showNotice(error.message)
             }
@@ -135,15 +143,20 @@ final class CallModeController {
         }
 
         let origin = ContinuousClock.now
-        while !Task.isCancelled && isActive {
+        while !Task.isCancelled, session == sessionID, isActive {
             try? await Task.sleep(for: Self.pollInterval)
-            guard !Task.isCancelled && isActive else { break }
+            guard !Task.isCancelled, session == sessionID, isActive else { break }
 
             let window = microphone.recent(milliseconds: Self.vadWindowMilliseconds)
-            let hasSpeech = await transcriber.hasSpeech(in: window)
-            guard !Task.isCancelled && isActive else { break }
+            let rawSpeech = await transcriber.hasSpeech(in: window)
+            guard !Task.isCancelled, session == sessionID, isActive else { break }
 
             let agentSpeaking = voice.isSpeaking
+            let peakLevel = microphone.meter.levels.last ?? 0
+            let hasSpeech =
+                agentSpeaking && !detector.isCapturing
+                ? (rawSpeech && peakLevel >= Self.bargeInMinLevel)
+                : rawSpeech
             let elapsed = ContinuousClock.now - origin
             let event = detector.step(
                 hasSpeech: hasSpeech,
@@ -155,11 +168,15 @@ final class CallModeController {
             switch event {
             case .bargeIn:
                 voice.stop()
+                voice.hold(true)
+                microphone.trimTake(keepingMilliseconds: 500)
                 phase = .capturing
             case .speechStarted:
+                voice.hold(true)
                 phase = .capturing
             case .commitTurn:
-                await commitTurn(with: transcriber)
+                voice.hold(false)
+                await commitTurn(session: session, with: transcriber)
             case nil:
                 if !detector.isCapturing {
                     microphone.trimTake(keepingSeconds: 1)
@@ -170,27 +187,38 @@ final class CallModeController {
         }
     }
 
-    private func commitTurn(with transcriber: Transcriber) async {
+    private func commitTurn(session: Int, with transcriber: Transcriber) async {
         let samples = microphone.drainTake()
         guard !samples.isEmpty else {
-            phase = voice.isSpeaking ? .speaking : .listening
+            if session == sessionID, isActive { phase = voice.isSpeaking ? .speaking : .listening }
             return
         }
         phase = .thinking
         let dictionary = preferences.dictionary
         do {
             let raw = try await transcriber.transcribe(samples)
+            guard session == sessionID, !Task.isCancelled, isActive else { return }
             let corrected = dictionary.apply(to: raw)
             if let text = PasteText.compose(corrected, addingVoiceLine: true) {
                 try await paster.paste(text)
+                try await Task.sleep(for: Self.postPasteDelay)
+                guard session == sessionID, !Task.isCancelled, isActive else { return }
                 try paster.pressReturn()
             }
+        } catch is CancellationError {
+            return
         } catch let refusal as PasteRefusal {
+            guard session == sessionID, !Task.isCancelled else { return }
             dictation.showNotice(refusal.message)
+            if refusal == .noAccessibility {
+                stop()
+                return
+            }
         } catch {
+            guard session == sessionID, !Task.isCancelled else { return }
             dictation.showNotice("Call Mode failed: \(error.localizedDescription)")
         }
-        if isActive {
+        if session == sessionID, !Task.isCancelled, isActive {
             phase = voice.isSpeaking ? .speaking : .listening
         }
     }

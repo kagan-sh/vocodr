@@ -206,6 +206,7 @@ private struct CallContent: View {
                 .foregroundStyle(Pedal.dim)
                 .fixedSize()
         }
+        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(announcement ?? "Call mode")
     }

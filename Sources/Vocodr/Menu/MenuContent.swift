@@ -15,7 +15,8 @@ struct MenuContent: View {
 
     var body: some View {
         let status = StatusLine(
-            dictation: dictation.status, voice: voice.phase, notice: voice.notice, isSpeaking: voice.isSpeaking)
+            dictation: callMode.isActive ? .recording : dictation.status, voice: voice.phase, notice: voice.notice,
+            isSpeaking: voice.isSpeaking)
         Label {
             Text(verbatim: "")
         } icon: {

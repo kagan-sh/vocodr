@@ -6,6 +6,7 @@ import VocodrCore
 struct AgentCommands {
     let voice: Voice
     let dictation: Dictation
+    let callMode: CallModeController
     let preferences: Preferences
 
     func say(
@@ -39,7 +40,8 @@ struct AgentCommands {
             voice.stop()
             return .done
         case .status:
-            let state = dictation.status.isListening ? .listening : voice.state
+            let listening = dictation.status.isListening || (callMode.isActive && !voice.isSpeaking)
+            let state = listening ? .listening : voice.state
             return .status(VoiceStatus(state: state, voice: voice.speaking?.id ?? "none", queued: voice.queued))
         case .dictList:
             return .dictionary(preferences.dictionary.entries)

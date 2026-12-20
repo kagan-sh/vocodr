@@ -15,11 +15,16 @@ struct CallModeTests {
         #expect(CallPause(nearest: saved) == expected)
     }
 
-    @Test func pauseDurationsMatchRawSeconds() {
-        #expect(CallPause.normal.duration == .milliseconds(1200))
-        #expect(CallPause.short.duration == .milliseconds(800))
-        #expect(CallPause.patient.duration == .milliseconds(2500))
-        #expect(CallPause.normal.label == "1.2 s")
+    @Test(arguments: [
+        (CallPause.short, Duration.milliseconds(800), "0.8 s"),
+        (.normal, .milliseconds(1200), "1.2 s"),
+        (.relaxed, .milliseconds(1600), "1.6 s"),
+        (.long, .milliseconds(2000), "2.0 s"),
+        (.patient, .milliseconds(2500), "2.5 s"),
+    ])
+    func pauseDurationsMatchRawSeconds(_ pause: CallPause, _ duration: Duration, _ label: String) {
+        #expect(pause.duration == duration)
+        #expect(pause.label == label)
     }
 
     @Test func detectsSpeechStartAndCommitsAfterConfiguredSilencePause() {
@@ -62,6 +67,17 @@ struct CallModeTests {
         #expect(
             detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(460), pause: pause) == .bargeIn)
         #expect(detector.isCapturing)
+
+        // Continuing to speak while agentSpeaking is still true stays in capture and never re-triggers barge-in.
+        #expect(detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(660), pause: pause) == nil)
+        #expect(detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(860), pause: pause) == nil)
+        // Non-monotonic timestamp does not prematurely commit.
+        #expect(detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(1000), pause: pause) == nil)
+        #expect(detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(900), pause: pause) == nil)
+        #expect(
+            detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(2200), pause: pause)
+                == .commitTurn)
+        #expect(!detector.isCapturing)
 
         detector.reset()
         #expect(!detector.isCapturing)
