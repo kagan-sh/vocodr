@@ -119,6 +119,22 @@ struct VocodrApp: App {
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
+        Window("Vocodr Quick Guide", id: QuickGuideView.windowID) {
+            QuickGuideView(preferences: delegate.preferences)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+    }
+}
+
+extension OpenWindowAction {
+    @MainActor
+    func openAndActivate(id: String) {
+        NSApp.setActivationPolicy(.regular)
+        callAsFunction(id: id)
+        Task { NSApp.activate() }
     }
 }
 
@@ -128,5 +144,33 @@ extension NSApplication {
             $0 !== closing && $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel)
         }
         if !hasWindow { setActivationPolicy(.accessory) }
+    }
+}
+
+struct JoinsActiveSpace: NSViewRepresentable {
+    var movableByBackground = false
+
+    func makeNSView(context: Context) -> NSView {
+        SpaceJoiningView(movableByBackground: movableByBackground)
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class SpaceJoiningView: NSView {
+        let movableByBackground: Bool
+
+        init(movableByBackground: Bool) {
+            self.movableByBackground = movableByBackground
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.collectionBehavior.insert(.moveToActiveSpace)
+            if movableByBackground { window?.isMovableByWindowBackground = true }
+        }
     }
 }

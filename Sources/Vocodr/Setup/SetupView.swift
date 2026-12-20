@@ -11,8 +11,23 @@ struct SetupView: View {
         let palette = SetupPalette(colorScheme: colorScheme)
         let state = setup.state
         VStack(alignment: .leading, spacing: 0) {
-            chrome(state: state, palette: palette)
-            intro(palette: palette)
+            SetupCardChrome(palette: palette) {
+                Text(state.progressLabel)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(palette.inkSoft)
+                    .accessibilityLabel("\(state.readyCount) of \(state.totalCount) setup items ready")
+                Button("Open Settings", systemImage: "gearshape") { setup.openSettings() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.inkSoft)
+                    .help("Open Settings")
+            }
+            SetupCardIntro(
+                title: "Set up Vocodr",
+                subtitle: "Everything runs locally on your Mac. Complete each line below to start.",
+                palette: palette
+            )
             SetupMicrophoneRow(setup: setup, palette: palette)
             SetupPasteRow(setup: setup, palette: palette)
             SetupModelsRow(setup: setup, palette: palette)
@@ -39,54 +54,6 @@ struct SetupView: View {
         }
         .onChange(of: setup.uv.state) { _, _ in
             setup.completePendingVoiceDownloadIfNeeded()
-        }
-    }
-
-    private func chrome(state: SetupState, palette: SetupPalette) -> some View {
-        ZStack {
-            Text(verbatim: "vocodr")
-                .font(.system(size: 15, weight: .heavy))
-                .tracking(-0.045 * 15)
-                .foregroundStyle(palette.ink)
-                .accessibilityLabel("Vocodr")
-            HStack(spacing: 10) {
-                Spacer()
-                Text(state.progressLabel)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundStyle(palette.inkSoft)
-                    .accessibilityLabel("\(state.readyCount) of \(state.totalCount) setup items ready")
-                Button("Open Settings", systemImage: "gearshape") { setup.openSettings() }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.inkSoft)
-                    .help("Open Settings")
-            }
-        }
-        .frame(height: 44)
-        .padding(.horizontal, 20)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(palette.rule).frame(height: 1)
-        }
-    }
-
-    private func intro(palette: SetupPalette) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("Set up Vocodr")
-                .font(.system(size: 22, weight: .bold))
-                .tracking(-0.03 * 22)
-                .foregroundStyle(palette.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text("Everything runs locally on your Mac. Complete each line below to start.")
-                .font(.system(size: 13))
-                .foregroundStyle(palette.inkSoft)
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 20)
-        .padding(.bottom, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(palette.rule).frame(height: 1)
         }
     }
 }
