@@ -1,10 +1,10 @@
 import Observation
 import VocodrCore
 
-/// The words heard so far while the person talks, for the pill. Every moment it reads the last few
-/// seconds again with the loaded hearing model: the pill shows only the newest words, and the pasted
-/// text still comes from the whole take. One reading runs at a time, and the take's final reading
-/// never waits behind one.
+/// The words heard so far while the person talks, for the pill. When new samples arrive it reads
+/// the last few seconds again with the loaded hearing model: the pill shows only the newest words,
+/// and the pasted text still comes from the whole take. One reading runs at a time, and the take's
+/// final reading never waits behind one.
 @MainActor
 @Observable
 final class LiveTranscript {
@@ -20,8 +20,11 @@ final class LiveTranscript {
         task?.cancel()
         text = ""
         task = Task { [weak self] in
+            var samples = LiveSamples()
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.pause)
+                guard !Task.isCancelled else { break }
+                guard samples.hasNew(at: microphone.sampleCount) else { continue }
                 guard let heard = try? await transcriber.transcribe(microphone.recent(seconds: Self.window)),
                     !Task.isCancelled
                 else { continue }

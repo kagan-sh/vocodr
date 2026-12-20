@@ -29,6 +29,10 @@ final class SampleSink: Sendable {
         samples.withLock { $0.removeAll() }
     }
 
+    var count: Int {
+        samples.withLock { $0.count }
+    }
+
     /// The last `seconds` heard so far, at the hearing model's rate.
     func suffix(seconds: Int) -> [Float] {
         samples.withLock { Array($0.suffix(seconds * ASRConstants.sampleRate)) }

@@ -33,7 +33,8 @@
 # +45: counted mic level watchers, so Setup and Sound meters both keep working (F12).
 # +36: a take keeps at most ten minutes of samples and reports when it fills (F13).
 # +25: a Kokoro line task is cancelled when its engine shuts down (F14).
-total 10869
+# +23: live transcript skips unchanged windows and cancelled readings stop before VAD (F17).
+total 10892
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 file Sources/Vocodr/Dictation/Dictation.swift 381

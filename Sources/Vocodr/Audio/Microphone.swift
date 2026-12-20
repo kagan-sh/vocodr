@@ -120,6 +120,10 @@ final class Microphone {
         tap.sink.suffix(seconds: seconds)
     }
 
+    var sampleCount: Int {
+        tap.sink.count
+    }
+
     func recent(milliseconds: Int) -> [Float] {
         tap.sink.suffix(milliseconds: milliseconds)
     }
