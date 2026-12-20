@@ -21,6 +21,10 @@ public enum Status: Equatable, Sendable {
         }
     }
 
+    public static func afterNotice(covering failure: String?, modelLoaded: Bool) -> Status {
+        modelLoaded ? .ready : failure.map(Status.failed) ?? .loading
+    }
+
     /// The microphone is taken for a take: from the key press until its release.
     public var isListening: Bool {
         self == .starting || self == .recording

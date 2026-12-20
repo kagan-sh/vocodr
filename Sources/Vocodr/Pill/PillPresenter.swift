@@ -144,7 +144,6 @@ final class PillPresenter {
     private func fadeIn() {
         let wasFadingOut = isFadingOut
         isFadingOut = false
-        panel.ignoresMouseEvents = false
         guard !panel.isVisible || wasFadingOut || panel.alphaValue < 1 else { return }
         if !panel.isVisible {
             panel.alphaValue = 0
@@ -156,7 +155,6 @@ final class PillPresenter {
                 panel.alphaValue = 0
                 panel.show(at: preferences.pillPosition)
             }
-            panel.ignoresMouseEvents = false
         }
         NSAnimationContext.runAnimationGroup {
             $0.duration = Self.fade
@@ -168,7 +166,6 @@ final class PillPresenter {
         guard !panel.isDragging else { return }
         isFadingOut = true
         let panel = panel
-        panel.ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup {
             $0.duration = Self.fade
             panel.animator().alphaValue = 0

@@ -37,6 +37,7 @@ final class Dictation {
 
     @ObservationIgnored private var transcriber: Transcriber?
     var loadedTranscriber: Transcriber? { transcriber }
+    var isTranscribing: Bool { transcription != nil }
     @ObservationIgnored var onWillBeginTake: (() -> Void)?
     /// The hearing model loaded or loading now.
     private(set) var hearing: CatalogEntry?
@@ -45,6 +46,7 @@ final class Dictation {
     @ObservationIgnored private let paster = Paster()
     @ObservationIgnored private var hotkey: Hotkey?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    @ObservationIgnored private var coveredFailure: String?
     // The last take, from its release until its words are pasted.
     @ObservationIgnored private var transcription: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
@@ -96,6 +98,7 @@ final class Dictation {
         }
         guard pick != hearing else { return }
         hearing = pick
+        coveredFailure = nil
         if status == .failed(Self.noHearing) { status = .loading }
         Task {
             do {
@@ -148,7 +151,7 @@ final class Dictation {
         let began = ContinuousClock.now
         onWillBeginTake?()
         cancelSend()
-        guard let transcriber else { return refuse(Status.loading.text) }
+        guard let transcriber else { return refuse(notLoadedReason) }
         switch status {
         case .ready, .notice, .sending: break
         case .transcribing: return refuse(Self.stillTranscribing)
@@ -342,12 +345,23 @@ final class Dictation {
         show(message)
     }
 
+    var notLoadedReason: String {
+        if case .failed(let reason) = status { reason } else { coveredFailure ?? Status.loading.text }
+    }
+
     private func show(_ message: String) {
         noticeTask?.cancel()
+        switch status {
+        case .failed(let reason): coveredFailure = reason
+        case .notice: break
+        default: coveredFailure = nil
+        }
         status = .notice(message)
         noticeTask = Task {
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled, status == .notice(message) { status = transcriber == nil ? .loading : .ready }
+            if !Task.isCancelled, status == .notice(message) {
+                status = Status.afterNotice(covering: coveredFailure, modelLoaded: transcriber != nil)
+            }
         }
     }
 
@@ -360,7 +374,7 @@ final class Dictation {
     }
 
     private static let notSent = "Secure input is on. Return not sent."
-    private static let stillTranscribing = "Still transcribing…"
+    static let stillTranscribing = "Still transcribing…"
     private static let kept = "Kept: Paste Last Dictation is in the menu."
     private static let noHearing = "No hearing model is downloaded. Open Settings › Models."
     private static let micDenied = "Allow Vocodr in Privacy & Security > Microphone, then try again."

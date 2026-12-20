@@ -3,8 +3,8 @@ import QuartzCore
 import SwiftUI
 import VocodrCore
 
-/// The pill's window. It never becomes key or active, so the front app keeps focus and receives the
-/// Cmd-V. It is larger than the pill, so the glass can grow and shrink inside it.
+/// The pill's window: never key, so the front app gets the Cmd-V. Larger than the pill so the glass can
+/// grow; its clear part lets clicks through only while `ignoresMouseEvents` is never set, even to false.
 final class PillPanel: NSPanel {
     private static let size = NSSize(width: 560, height: 96)
     private static let snapDuration = 0.2
@@ -36,7 +36,6 @@ final class PillPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
-        ignoresMouseEvents = true
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let host = NSHostingView(rootView: content)
