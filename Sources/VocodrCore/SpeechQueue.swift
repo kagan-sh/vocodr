@@ -1,7 +1,6 @@
-/// The lines waiting to be spoken. Text is split into sentences; each sentence is one line the
-/// helper makes on its own, so the first one plays while the rest are still being made. A line is
-/// turned into spoken words and sent when the one before it is made, so a long text costs nothing
-/// up front. Line ids only grow, so audio that arrives for a stopped line is dropped.
+/// The lines waiting to be spoken. Text is split into sentences; each sentence is a line the helper
+/// makes on its own, so the first plays while the rest are made. A line is sent once the one before
+/// it is made, so a long text costs nothing up front. Line ids only grow, so old audio is dropped.
 public struct SpeechQueue: Sendable {
     public static let stallLimit: Duration = .seconds(10)
 
@@ -81,6 +80,15 @@ public struct SpeechQueue: Sendable {
     public mutating func helperLost() -> [Effect] {
         helperReady = false
         return clear(cancelHelper: false)
+    }
+
+    /// The engine is replaced on purpose: sent lines are dropped, the rest wait for the new one.
+    public mutating func helperReplaced() -> [Effect] {
+        helperReady = false
+        let sent = lines.contains(where: \.sent)
+        lines.removeAll(where: \.sent)
+        progressAt = nil
+        return sent ? [.flushPlayer] : []
     }
 
     /// Returns true when the chunk should be played. `duration` is how long it takes to play.

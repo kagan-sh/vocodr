@@ -176,7 +176,7 @@ final class Voice {
 
     private func switchTo(_ entry: CatalogEntry?) {
         exports.failAll("The voice changed while exporting.")
-        apply(queue.helperLost())
+        apply(entry == nil ? queue.helperLost() : queue.helperReplaced())
         restart?.cancel()
         restart = nil
         engine?.shutDown()
