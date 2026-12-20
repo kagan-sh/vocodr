@@ -15,6 +15,7 @@ final class MicLevel {
     private(set) var level: Float = 0
     private(set) var state = State.off
     @ObservationIgnored private let microphone: Microphone
+    @ObservationIgnored private var watcher: Int?
 
     init(microphone: Microphone) {
         self.microphone = microphone
@@ -27,7 +28,7 @@ final class MicLevel {
             return
         }
         state = .running
-        microphone.watchLevel { [weak self] level in
+        watcher = microphone.watchLevel { [weak self] level in
             guard let self, state == .running else { return }
             self.level = level
         }
@@ -35,7 +36,8 @@ final class MicLevel {
 
     func stop() {
         guard state == .running else { return }
-        microphone.stopWatchingLevel()
+        if let watcher { microphone.stopWatchingLevel(watcher) }
+        watcher = nil
         level = 0
         state = .off
     }

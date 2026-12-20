@@ -72,7 +72,7 @@ struct SettingsView: View {
             GeneralSettings(
                 dictation: dictation, callMode: callMode, preferences: preferences, loginItem: loginItem,
                 updater: updater)
-        case .sound: SoundSettings(preferences: preferences, devices: devices, level: MicLevel(microphone: microphone))
+        case .sound: SoundSettings(preferences: preferences, devices: devices, microphone: microphone)
         case .voice: VoiceSettings(voice: voice, preferences: preferences, library: library)
         case .dictionary: DictionarySettings(preferences: preferences)
         case .models: ModelsSettings(library: library, dictation: dictation, voice: voice)
@@ -199,8 +199,16 @@ private struct GeneralSettings: View {
 private struct SoundSettings: View {
     @Bindable var preferences: Preferences
     @Bindable var devices: AudioDevices
-    @State var level: MicLevel
+    let microphone: Microphone
+    @State private var level: MicLevel
     @Environment(\.appearsActive) private var appearsActive
+
+    init(preferences: Preferences, devices: AudioDevices, microphone: Microphone) {
+        self.preferences = preferences
+        self.devices = devices
+        self.microphone = microphone
+        _level = State(initialValue: MicLevel(microphone: microphone))
+    }
 
     var body: some View {
         Form {

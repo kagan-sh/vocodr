@@ -20,6 +20,7 @@ final class Microphone {
     /// The take's loudness, for the pill's wave.
     let meter = LevelMeter()
     private let tap = MicrophoneTap()
+    private let levels = LevelWatchers()
     private var capture: MicrophoneCapture
     private var device: AudioDeviceID?
     private var lifecycle = MicrophoneLifecycle()
@@ -133,13 +134,22 @@ final class Microphone {
         tap.sink.trim(keepingMilliseconds: keepingMilliseconds)
     }
 
-    func watchLevel(_ report: @escaping @MainActor (Float) -> Void) {
-        tap.watchLevel { level in Task { @MainActor in report(level) } }
-        users.insert(.level)
+    @discardableResult
+    func watchLevel(_ report: @escaping @MainActor (Float) -> Void) -> Int {
+        let wasEmpty = levels.isEmpty
+        let id = levels.add(report)
+        if wasEmpty {
+            tap.watchLevel { [levels] level in
+                Task { @MainActor in levels.deliver(level) }
+            }
+            users.insert(.level)
+        }
         sync()
+        return id
     }
 
-    func stopWatchingLevel() {
+    func stopWatchingLevel(_ id: Int) {
+        guard levels.remove(id), levels.isEmpty else { return }
         tap.watchLevel(nil)
         users.remove(.level)
         sync()
