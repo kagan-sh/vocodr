@@ -48,6 +48,7 @@ private struct ModelRow: View {
     }
 
     var body: some View {
+        let downloadSize = Bytes.text(library.shelf.downloadSize(of: entry, catalog: library.catalog))
         HStack(spacing: 10) {
             pick(state)
             VStack(alignment: .leading, spacing: 2) {
@@ -67,7 +68,7 @@ private struct ModelRow: View {
                 }
             }
             Spacer()
-            trailing(state)
+            trailing(state, downloadSize)
         }
         .animation(reduceMotion ? nil : .default, value: state)
         .animation(reduceMotion ? nil : .default, value: justDownloaded)
@@ -99,9 +100,7 @@ private struct ModelRow: View {
             )
         }
         .confirmationDialog("\(entry.name) needs the voice helper", isPresented: $confirmsHelper) {
-            Button("Download \(Bytes.text(library.shelf.downloadSize(of: entry, catalog: library.catalog)))") {
-                library.download(entry.id)
-            }
+            Button("Download \(downloadSize)") { library.download(entry.id) }
         } message: {
             if let helper = library.needsHelper(entry) {
                 Text(
@@ -140,7 +139,7 @@ private struct ModelRow: View {
     }
 
     @ViewBuilder
-    private func trailing(_ state: ModelShelf.State) -> some View {
+    private func trailing(_ state: ModelShelf.State, _ downloadSize: String) -> some View {
         if justDownloaded {
             let image = Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(.green)
@@ -152,25 +151,21 @@ private struct ModelRow: View {
                 image.transition(.symbolEffect(.drawOn))
             }
         } else {
-            actions(state)
+            actions(state, downloadSize)
         }
     }
 
     @ViewBuilder
-    private func actions(_ state: ModelShelf.State) -> some View {
+    private func actions(_ state: ModelShelf.State, _ downloadSize: String) -> some View {
         switch state {
         case .notDownloaded:
             Button {
                 if library.needsHelper(entry) != nil { confirmsHelper = true } else { library.download(entry.id) }
             } label: {
-                Text(
-                    "Plug in · \(Bytes.text(library.shelf.downloadSize(of: entry, catalog: library.catalog)))"
-                )
+                Text("Plug in · \(downloadSize)")
             }
             .controlSize(.small)
-            .accessibilityLabel(
-                "Download \(entry.name), \(Bytes.text(library.shelf.downloadSize(of: entry, catalog: library.catalog)))"
-            )
+            .accessibilityLabel("Download \(entry.name), \(downloadSize)")
         case .downloading(let fraction):
             DownloadProgress(entry: entry, fraction: fraction, library: library)
         case .downloaded, .active:

@@ -57,8 +57,8 @@
 # +2: dictation rebind clears only the taken-shortcut failure it showed.
 # +7: Call Mode keeps its secure-input notice and reports a refused Return separately from a refused paste.
 # +6: a dictation take is capped and finishes itself when it reaches the length limit.
-# +14: audit B4 shared microphone and transcription helpers and moved status and size logic to Core.
-total 11390
+# +5: audit B4 adds the --voice help line and SocketError LocalizedError messages (+9), offset by dead-code and duplication trims.
+total 11381
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.
