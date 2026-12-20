@@ -183,7 +183,7 @@ final class PillPanel: NSPanel {
         NSAnimationContext.runAnimationGroup {
             $0.duration = Self.snapDuration
             $0.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            animator().setFrameOrigin(target)
+            animator().setFrame(NSRect(origin: target, size: frame.size), display: true)
         }
     }
 }
