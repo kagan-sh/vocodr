@@ -48,6 +48,7 @@ final class PillPresenter {
         self.callMode = callMode
         self.preferences = preferences
         follow()
+        followPosition()
         warm()
     }
 
@@ -59,7 +60,32 @@ final class PillPresenter {
     }
 
     private func makePanel() -> PillPanel {
-        PillPanel(content: PillView(presenter: self, dictation: dictation, voice: voice))
+        let panel = PillPanel(content: PillView(presenter: self, dictation: dictation, voice: voice))
+        panel.onMove = { [weak self] position in
+            self?.preferences.pillPosition = position
+        }
+        panel.onRecenter = { [weak self] in
+            self?.recenter()
+        }
+        return panel
+    }
+
+    private func recenter() {
+        preferences.pillPosition = nil
+        if panel.isVisible {
+            panel.recenter(animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        }
+    }
+
+    private func followPosition() {
+        let position = withObservationTracking {
+            preferences.pillPosition
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followPosition() }
+        }
+        if position == nil, panel.isVisible {
+            panel.recenter(animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        }
     }
 
     private func follow() {
@@ -114,15 +140,16 @@ final class PillPresenter {
         guard !panel.isVisible || panel.alphaValue < 1 else { return }
         if !panel.isVisible {
             panel.alphaValue = 0
-            panel.show()
+            panel.show(at: preferences.pillPosition)
             if !panel.isOnActiveSpace {
                 logger.notice("pill pinned to another Space; a new window joins every Space")
                 panel.orderOut(nil)
                 panel = makePanel()
                 panel.alphaValue = 0
-                panel.show()
+                panel.show(at: preferences.pillPosition)
             }
         }
+        panel.ignoresMouseEvents = false
         NSAnimationContext.runAnimationGroup {
             $0.duration = Self.fade
             panel.animator().alphaValue = 1
@@ -131,6 +158,7 @@ final class PillPresenter {
 
     private func fadeOut() {
         let panel = panel
+        panel.ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup {
             $0.duration = Self.fade
             panel.animator().alphaValue = 0

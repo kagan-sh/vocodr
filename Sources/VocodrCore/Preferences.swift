@@ -22,6 +22,7 @@ public final class Preferences {
         static let setupStep = "setupStep"
         static let dismissedSetup = "dismissedSetup"
         static let dictionary = "customDictionary"
+        static let pillPosition = "pillPosition"
     }
 
     public var talkShortcut: Shortcut {
@@ -70,6 +71,15 @@ public final class Preferences {
     public var dictionary: CustomDictionary {
         didSet { store.set(try? JSONEncoder().encode(dictionary), forKey: Key.dictionary) }
     }
+    public var pillPosition: PillPosition? {
+        didSet {
+            if let pillPosition {
+                store.set(try? JSONEncoder().encode(pillPosition), forKey: Key.pillPosition)
+            } else {
+                store.removeObject(forKey: Key.pillPosition)
+            }
+        }
+    }
 
     @ObservationIgnored private let store: UserDefaults
 
@@ -95,5 +105,8 @@ public final class Preferences {
         dictionary =
             store.data(forKey: Key.dictionary)
             .flatMap { try? JSONDecoder().decode(CustomDictionary.self, from: $0) } ?? CustomDictionary()
+        pillPosition =
+            store.data(forKey: Key.pillPosition)
+            .flatMap { try? JSONDecoder().decode(PillPosition.self, from: $0) }
     }
 }

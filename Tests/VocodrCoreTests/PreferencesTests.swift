@@ -28,6 +28,7 @@ struct PreferencesTests {
         #expect(preferences.setupStep == .welcome)
         #expect(!preferences.dismissedSetup)
         #expect(preferences.dictionary.entries.isEmpty)
+        #expect(preferences.pillPosition == nil)
     }
 
     @Test func keepsChangesAcrossLaunches() throws {
@@ -48,6 +49,7 @@ struct PreferencesTests {
         var dictionary = CustomDictionary()
         try dictionary.add(aliases: ["vocoder", "vocal"], replacement: "Vocodr")
         preferences.dictionary = dictionary
+        preferences.pillPosition = PillPosition(x: 0.25, y: 0.75)
         let again = Preferences(store: store)
         #expect(again.talkShortcut.label == "⌘K")
         #expect(again.callShortcut.label == "⌥⇧C")
@@ -63,6 +65,15 @@ struct PreferencesTests {
         #expect(again.setupStep == .models)
         #expect(again.dismissedSetup)
         #expect(again.dictionary == dictionary)
+        #expect(again.pillPosition == PillPosition(x: 0.25, y: 0.75))
+    }
+
+    @Test func clearsPillPositionWhenReset() {
+        let preferences = Preferences(store: store)
+        preferences.pillPosition = PillPosition(x: 0.8, y: 0.2)
+        #expect(Preferences(store: store).pillPosition == PillPosition(x: 0.8, y: 0.2))
+        preferences.pillPosition = nil
+        #expect(Preferences(store: store).pillPosition == nil)
     }
 
     @Test func readsSettingsSavedUnderTheirKeys() {
