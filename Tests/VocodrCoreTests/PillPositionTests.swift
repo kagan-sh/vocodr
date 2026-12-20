@@ -55,6 +55,7 @@ struct PillPositionTests {
         (0.0, 0.0, true),
         (10.0, 0.0, true),
         (-15.9, 0.0, true),
+        (16.0, 0.0, true),
         (11.0, 11.0, true),
         (17.0, 0.0, false),
         (0.0, 17.0, false),
@@ -91,9 +92,40 @@ struct PillPositionTests {
         #expect(narrowOrigin.y <= narrowFrame.maxY - Self.panelSize.height)
     }
 
+    @Test(arguments: [
+        CGRect(x: 0, y: 0, width: 500, height: 400),
+        CGRect(x: 0, y: 0, width: 1440, height: 120),
+        CGRect(x: 0, y: 0, width: 1440, height: 80),
+        CGRect.zero,
+    ])
+    func handlesDegenerateFramesForResolutionAndFromOrigin(_ frame: CGRect) {
+        let resolved = PillPosition.resolvedOrigin(
+            for: PillPosition(x: 1.0, y: 1.0), in: frame, panelSize: Self.panelSize
+        )
+        #expect(resolved.x.isFinite)
+        #expect(resolved.y.isFinite)
+        #expect(resolved.y >= frame.minY)
+
+        let saved = PillPosition.from(
+            origin: CGPoint(x: 9999, y: 9999), in: frame, panelSize: Self.panelSize
+        )
+        if let saved {
+            #expect(saved.x >= 0 && saved.x <= 1)
+            #expect(saved.y >= 0 && saved.y <= 1)
+            #expect(saved.x.isFinite && saved.y.isFinite)
+        }
+    }
+
+    @Test func clampsNegativeMarginInDefaultOrigin() {
+        let origin = PillPosition.defaultOrigin(in: Self.laptopFrame, panelSize: Self.panelSize, margin: -20)
+        #expect(Double(origin.y) == Double(Self.laptopFrame.minY))
+    }
+
     @Test func clampsOutOfRangeAndNonFiniteCoordinates() throws {
         let json = Data(#"{"x": 2.5, "y": -0.4}"#.utf8)
         let decoded = try JSONDecoder().decode(PillPosition.self, from: json)
+        #expect(decoded.x == 1.0)
+        #expect(decoded.y == 0.0)
         let origin = PillPosition.resolvedOrigin(for: decoded, in: Self.laptopFrame, panelSize: Self.panelSize)
         #expect(Double(origin.x) == Double(Self.laptopFrame.maxX - Self.panelSize.width) - PillPosition.defaultMargin)
         #expect(Double(origin.y) == Double(Self.laptopFrame.minY) + PillPosition.defaultMargin)

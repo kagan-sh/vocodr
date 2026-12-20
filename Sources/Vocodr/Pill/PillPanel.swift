@@ -8,6 +8,7 @@ import VocodrCore
 final class PillPanel: NSPanel {
     private static let size = NSSize(width: 560, height: 96)
     private static let snapDuration = 0.2
+    private static let dragDeadzone = 3.0
 
     private struct DragAnchor {
         let pointer: NSPoint
@@ -16,6 +17,9 @@ final class PillPanel: NSPanel {
 
     var onMove: ((PillPosition?) -> Void)?
     var onRecenter: (() -> Void)?
+    var onDragEnd: (() -> Void)?
+
+    var isDragging: Bool { dragAnchor != nil }
 
     private var dragAnchor: DragAnchor?
     private var didDrag = false
@@ -60,7 +64,7 @@ final class PillPanel: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
-            if event.clickCount == 2 {
+            if event.clickCount >= 2 {
                 dragAnchor = nil
                 didDrag = false
                 onRecenter?()
@@ -74,33 +78,37 @@ final class PillPanel: NSPanel {
                 return
             }
             let pointer = NSEvent.mouseLocation
-            let candidate = NSPoint(
-                x: anchor.origin.x + (pointer.x - anchor.pointer.x),
-                y: anchor.origin.y + (pointer.y - anchor.pointer.y)
-            )
+            let dx = pointer.x - anchor.pointer.x
+            let dy = pointer.y - anchor.pointer.y
+            if !didDrag {
+                guard hypot(dx, dy) >= Self.dragDeadzone else { return }
+                didDrag = true
+            }
+            let candidate = NSPoint(x: anchor.origin.x + dx, y: anchor.origin.y + dy)
             if let visibleFrame = activeVisibleFrame(for: pointer) {
                 setFrameOrigin(PillPosition.clampedOrigin(candidate, in: visibleFrame, panelSize: frame.size))
             } else {
                 setFrameOrigin(candidate)
             }
-            didDrag = true
         case .leftMouseUp:
             guard dragAnchor != nil else {
                 super.sendEvent(event)
                 return
             }
             dragAnchor = nil
-            guard didDrag else { return }
+            let moved = didDrag
             didDrag = false
-            guard let visibleFrame = activeVisibleFrame(for: NSEvent.mouseLocation) else { return }
-            let saved = PillPosition.from(origin: frame.origin, in: visibleFrame, panelSize: frame.size)
-            if saved == nil {
-                move(
-                    to: PillPosition.defaultOrigin(in: visibleFrame, panelSize: frame.size),
-                    animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-                )
+            if moved, let visibleFrame = activeVisibleFrame(for: NSEvent.mouseLocation) {
+                let saved = PillPosition.from(origin: frame.origin, in: visibleFrame, panelSize: frame.size)
+                if saved == nil {
+                    move(
+                        to: PillPosition.defaultOrigin(in: visibleFrame, panelSize: frame.size),
+                        animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                    )
+                }
+                onMove?(saved)
             }
-            onMove?(saved)
+            onDragEnd?()
         default:
             super.sendEvent(event)
         }

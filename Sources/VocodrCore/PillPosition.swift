@@ -5,12 +5,18 @@ public struct PillPosition: Codable, Equatable, Sendable {
     public static let defaultMargin: Double = 24
     public static let defaultSnapThreshold: Double = 16
 
-    public var x: Double
-    public var y: Double
+    public let x: Double
+    public let y: Double
 
     public init(x: Double, y: Double) {
         self.x = Self.unit(x)
         self.y = Self.unit(y)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.x = Self.unit(try container.decode(Double.self, forKey: .x))
+        self.y = Self.unit(try container.decode(Double.self, forKey: .y))
     }
 
     public static func defaultOrigin(
@@ -18,9 +24,10 @@ public struct PillPosition: Codable, Equatable, Sendable {
         panelSize: CGSize,
         margin: Double = defaultMargin
     ) -> CGPoint {
+        let inset = max(0, margin)
         let minY = Double(visibleFrame.minY)
         let maxY = max(minY, Double(visibleFrame.maxY - panelSize.height))
-        let y = min(minY + margin, maxY)
+        let y = min(minY + inset, maxY)
         return CGPoint(x: Double(visibleFrame.midX - panelSize.width / 2), y: y)
     }
 

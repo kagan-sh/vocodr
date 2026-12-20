@@ -18,6 +18,7 @@ final class PillPresenter {
     @ObservationIgnored private let callMode: CallModeController
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private lazy var panel = makePanel()
+    @ObservationIgnored private var isFadingOut = false
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
     @ObservationIgnored private var escapeGesture = EscapeGesture()
     @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge, time in
@@ -67,12 +68,16 @@ final class PillPresenter {
         panel.onRecenter = { [weak self] in
             self?.recenter()
         }
+        panel.onDragEnd = { [weak self] in
+            if self?.pill == .idle { self?.fadeOut() }
+        }
         return panel
     }
 
     private func recenter() {
-        preferences.pillPosition = nil
-        if panel.isVisible {
+        if preferences.pillPosition != nil {
+            preferences.pillPosition = nil
+        } else if panel.isVisible {
             panel.recenter(animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         }
     }
@@ -137,7 +142,10 @@ final class PillPresenter {
     }
 
     private func fadeIn() {
-        guard !panel.isVisible || panel.alphaValue < 1 else { return }
+        let wasFadingOut = isFadingOut
+        isFadingOut = false
+        panel.ignoresMouseEvents = false
+        guard !panel.isVisible || wasFadingOut || panel.alphaValue < 1 else { return }
         if !panel.isVisible {
             panel.alphaValue = 0
             panel.show(at: preferences.pillPosition)
@@ -148,8 +156,8 @@ final class PillPresenter {
                 panel.alphaValue = 0
                 panel.show(at: preferences.pillPosition)
             }
+            panel.ignoresMouseEvents = false
         }
-        panel.ignoresMouseEvents = false
         NSAnimationContext.runAnimationGroup {
             $0.duration = Self.fade
             panel.animator().alphaValue = 1
@@ -157,6 +165,8 @@ final class PillPresenter {
     }
 
     private func fadeOut() {
+        guard !panel.isDragging else { return }
+        isFadingOut = true
         let panel = panel
         panel.ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup {
@@ -164,7 +174,10 @@ final class PillPresenter {
             panel.animator().alphaValue = 0
         } completionHandler: { [weak self] in
             Task { @MainActor in
-                if self?.pill == .idle { panel.orderOut(nil) }
+                if self?.pill == .idle {
+                    self?.isFadingOut = false
+                    panel.orderOut(nil)
+                }
             }
         }
     }
