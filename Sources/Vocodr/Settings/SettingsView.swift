@@ -200,15 +200,8 @@ private struct SoundSettings: View {
     @Bindable var preferences: Preferences
     @Bindable var devices: AudioDevices
     let microphone: Microphone
-    @State private var level: MicLevel
+    @State private var level: MicLevel?
     @Environment(\.appearsActive) private var appearsActive
-
-    init(preferences: Preferences, devices: AudioDevices, microphone: Microphone) {
-        self.preferences = preferences
-        self.devices = devices
-        self.microphone = microphone
-        _level = State(initialValue: MicLevel(microphone: microphone))
-    }
 
     var body: some View {
         Form {
@@ -226,8 +219,16 @@ private struct SoundSettings: View {
                 Toggle("Play a click when listening starts", isOn: $preferences.playsListenClick)
             }
         }
-        .onChange(of: appearsActive, initial: true) { appearsActive ? level.start() : level.stop() }
-        .onDisappear { level.stop() }
+        .onChange(of: appearsActive, initial: true) {
+            if appearsActive {
+                let watcher = level ?? MicLevel(microphone: microphone)
+                level = watcher
+                watcher.start()
+            } else {
+                level?.stop()
+            }
+        }
+        .onDisappear { level?.stop() }
     }
 
     // Why the microphone in use is not the system default.
@@ -242,12 +243,12 @@ private struct SoundSettings: View {
 
     @ViewBuilder
     private var meter: some View {
-        switch level.state {
+        switch level?.state ?? .off {
         case .running, .off:
-            ProgressView(value: level.level)
+            ProgressView(value: level?.level ?? 0)
                 .frame(width: 180)
                 .accessibilityLabel("Microphone level")
-                .accessibilityValue("\(Int(level.level * 100)) percent")
+                .accessibilityValue("\(Int((level?.level ?? 0) * 100)) percent")
         case .notAllowed:
             Text("Allow the microphone to see the level")
                 .foregroundStyle(.secondary)
