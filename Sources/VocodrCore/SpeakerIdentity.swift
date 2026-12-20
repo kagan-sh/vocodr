@@ -67,10 +67,6 @@ public struct SpeakerIdentity: Codable, Equatable, Hashable, Sendable {
     public var resolvedColor: HexColor? {
         color ?? from.map(HexColor.forSpeaker)
     }
-
-    public var isEmpty: Bool {
-        from == nil && color == nil
-    }
 }
 
 public struct SpeakingState: Equatable, Sendable {

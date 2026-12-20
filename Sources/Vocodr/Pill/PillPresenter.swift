@@ -42,7 +42,7 @@ final class PillPresenter {
     }
     @ObservationIgnored private lazy var tab = Hotkey(id: 3) { [weak self] edge, _ in
         guard edge == .press, let self, case .listening = pill else { return }
-        _ = dictation.toggleOutputMode()
+        dictation.toggleOutputMode()
     }
 
     init(dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences) {

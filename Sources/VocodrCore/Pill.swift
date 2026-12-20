@@ -31,10 +31,6 @@ public enum Pill: Equatable, Sendable {
             self = .call(callPhase, notice: notice)
             return
         }
-        if case .notice(let message) = status {
-            self = .message(message)
-            return
-        }
         switch status {
         case .starting, .recording: self = .listening(outputMode)
         case .transcribing: self = .working(outputMode)

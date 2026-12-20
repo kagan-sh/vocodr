@@ -136,10 +136,6 @@ final class Microphone {
         tap.sink.trim(keepingSeconds: keepingSeconds)
     }
 
-    func trimTake(keepingMilliseconds: Int) {
-        tap.sink.trim(keepingMilliseconds: keepingMilliseconds)
-    }
-
     @discardableResult
     func watchLevel(_ report: @escaping @MainActor (Float) -> Void) -> Int {
         let wasEmpty = levels.isEmpty

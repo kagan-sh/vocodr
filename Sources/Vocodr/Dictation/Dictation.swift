@@ -230,13 +230,12 @@ final class Dictation {
         }
     }
 
-    func toggleOutputMode() -> OutputMode? {
-        guard status.isListening else { return nil }
+    func toggleOutputMode() {
+        guard status.isListening else { return }
         outputMode = outputMode.toggled
         if preferences.tapsOnListen {
             NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
-        return outputMode
     }
 
     func cancelTake() -> Bool {
