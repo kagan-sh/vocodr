@@ -48,20 +48,3 @@ enum HelperEnvironment {
         try lock.write(to: folder.appending(path: marker), atomically: true, encoding: .utf8)
     }
 }
-
-enum HelperLog {
-    static let url = AppPaths.support.appending(path: "helper.log")
-
-    static var path: String {
-        url.path(percentEncoded: false)
-    }
-
-    static func open() -> FileHandle? {
-        if !FileManager.default.fileExists(atPath: path) {
-            FileManager.default.createFile(atPath: path, contents: nil)
-        }
-        let handle = FileHandle(forWritingAtPath: path)
-        _ = try? handle?.seekToEnd()
-        return handle
-    }
-}
