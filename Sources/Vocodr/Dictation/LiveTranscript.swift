@@ -27,10 +27,11 @@ final class LiveTranscript {
                 let count = microphone.sampleCount
                 guard count != lastCount else { continue }
                 lastCount = count
-                guard let heard = try? await transcriber.transcribe(microphone.recent(seconds: Self.window)),
-                    !Task.isCancelled
+                guard
+                    let heard = try? await transcriber.transcribe(
+                        microphone.recent(seconds: Self.window), dictionary: dictionary), !Task.isCancelled
                 else { continue }
-                self?.text = dictionary.apply(to: heard)
+                self?.text = heard
             }
         }
     }

@@ -1,4 +1,3 @@
-import AVFoundation
 import AppKit
 import Carbon.HIToolbox
 import Observation
@@ -83,22 +82,21 @@ final class CallModeController {
         } catch {
             return dictation.showNotice(error.message)
         }
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized:
+        switch Microphone.access {
+        case .allowed:
             break
-        case .notDetermined:
+        case .notAsked:
             Task {
-                let granted = await AVCaptureDevice.requestAccess(for: .audio)
-                if granted { microphone.use(devices.microphones.current?.id) }
+                let granted = await microphone.requestAccess(device: devices.microphones.current?.id)
                 dictation.showNotice(
                     granted
                         ? "Microphone allowed. Press \(preferences.callShortcut.label) to start Call Mode."
-                        : "Allow Vocodr in Privacy & Security > Microphone, then try again."
+                        : Microphone.deniedNotice
                 )
             }
             return
-        default:
-            return dictation.showNotice("Allow Vocodr in Privacy & Security > Microphone, then try again.")
+        case .denied:
+            return dictation.showNotice(Microphone.deniedNotice)
         }
 
         _ = dictation.cancelTake()
@@ -219,9 +217,8 @@ final class CallModeController {
         let dictionary = preferences.dictionary
         var composed: String?
         do {
-            let raw = try await transcriber.transcribe(samples)
+            let corrected = try await transcriber.transcribe(samples, dictionary: dictionary)
             guard session == sessionID, !Task.isCancelled, isActive else { return }
-            let corrected = dictionary.apply(to: raw)
             if let text = PasteText.compose(corrected, addingVoiceLine: true) {
                 composed = text
                 try await paster.paste(text)

@@ -7,7 +7,7 @@ struct ModelsSettings: View {
     let voice: Voice
 
     var body: some View {
-        let inUse = Set([dictation.hearing?.id, voice.pick?.speaking].compactMap(\.self))
+        let inUse = library.inUse(dictation: dictation, voice: voice)
         Form {
             Section {
                 ForEach(library.catalog.entries(of: .hearing)) { entry in

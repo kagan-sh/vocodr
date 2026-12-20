@@ -1,4 +1,3 @@
-import AVFoundation
 import AppKit
 import OSLog
 import Observation
@@ -169,19 +168,21 @@ final class Dictation {
         } catch {
             return refuse(error.message)
         }
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized:
+        switch Microphone.access {
+        case .allowed:
             break
-        case .notDetermined:
+        case .notAsked:
             gesture.reset()
             Task {
-                let granted = await AVCaptureDevice.requestAccess(for: .audio)
-                if granted { microphone.use(devices.microphones.current?.id) }
-                show(granted ? "Microphone allowed. Press \(preferences.talkShortcut.label) again." : Self.micDenied)
+                let granted = await microphone.requestAccess(device: devices.microphones.current?.id)
+                show(
+                    granted
+                        ? "Microphone allowed. Press \(preferences.talkShortcut.label) again."
+                        : Microphone.deniedNotice)
             }
             return
-        default:
-            return refuse(Self.micDenied)
+        case .denied:
+            return refuse(Microphone.deniedNotice)
         }
         onWillBeginTake?()
         voice.stop()
@@ -272,8 +273,8 @@ final class Dictation {
         let dictionary = preferences.dictionary
         let (kept, outcome) = await take.paste(
             transcribe: {
-                let raw = try await transcriber.transcribe($0)
-                return PasteText.compose(dictionary.apply(to: raw), addingVoiceLine: addsVoiceLine)
+                PasteText.compose(
+                    try await transcriber.transcribe($0, dictionary: dictionary), addingVoiceLine: addsVoiceLine)
             },
             paste: deliver
         )
@@ -290,8 +291,8 @@ final class Dictation {
         kept = .audio(samples)
         let dictionary = preferences.dictionary
         do {
-            let raw = try await transcriber.transcribe(samples)
-            let text = dictionary.apply(to: raw).trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = try await transcriber.transcribe(samples, dictionary: dictionary).trimmingCharacters(
+                in: .whitespacesAndNewlines)
             guard !text.isEmpty else {
                 kept = nil
                 return show("Heard nothing.")
@@ -379,5 +380,4 @@ final class Dictation {
     static let stillTranscribing = "Still transcribing…"
     static let keptNotice = "Kept: Paste Last Dictation is in the menu."
     private static let noHearing = "No hearing model is downloaded. Open Settings › Models."
-    private static let micDenied = "Allow Vocodr in Privacy & Security > Microphone, then try again."
 }

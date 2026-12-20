@@ -20,8 +20,8 @@ enum FileTranscription {
             try file.read(into: buffer)
             sink.append(buffer)
         }
-        let raw = try await Transcriber.load(hearing, vad: vad).transcribe(sink.drain())
-        return preferences.dictionary.apply(to: raw)
+        return try await Transcriber.load(hearing, vad: vad).transcribe(
+            sink.drain(), dictionary: preferences.dictionary)
     }
 }
 

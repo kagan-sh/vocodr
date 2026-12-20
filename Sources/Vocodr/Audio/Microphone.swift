@@ -20,6 +20,14 @@ final class Microphone {
     /// The take's loudness, for the pill's wave.
     let meter = LevelMeter()
     var onTakeLimit: (@MainActor () -> Void)?
+    static let deniedNotice = "Allow Vocodr in Privacy & Security > Microphone, then try again."
+    static var access: SetupState.Access {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: .allowed
+        case .notDetermined: .notAsked
+        default: .denied
+        }
+    }
     private let tap = MicrophoneTap()
     private let levels = LevelWatchers()
     private var capture: MicrophoneCapture
@@ -36,6 +44,12 @@ final class Microphone {
     func use(_ device: AudioDeviceID?) {
         self.device = device
         sync()
+    }
+
+    func requestAccess(device: AudioDeviceID?) async -> Bool {
+        let granted = await AVCaptureDevice.requestAccess(for: .audio)
+        if granted { use(device) }
+        return granted
     }
 
     func sleep() {

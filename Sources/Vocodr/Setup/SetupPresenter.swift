@@ -1,4 +1,3 @@
-import AVFoundation
 import AppKit
 import Observation
 import SwiftUI
@@ -57,7 +56,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     var activeModelsProgress: SetupModelsProgress? {
-        let inUse = Set([dictation.hearing?.id, voice.pick?.speaking].compactMap(\.self))
+        let inUse = library.inUse(dictation: dictation, voice: voice)
         if let hearing = library.catalog.entry(preferences.hearingModel),
             case .downloading(let fraction) = library.state(of: hearing, inUse: inUse)
         {
@@ -142,7 +141,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     func allowMicrophone() async {
-        if await AVCaptureDevice.requestAccess(for: .audio) { microphone.use(devices.microphones.current?.id) }
+        _ = await microphone.requestAccess(device: devices.microphones.current?.id)
         permissions.refresh()
         startLiveMeter()
     }

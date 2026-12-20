@@ -46,6 +46,10 @@ final class ModelLibrary {
         shelf.state(of: entry, active: inUse)
     }
 
+    func inUse(dictation: Dictation, voice: Voice) -> Set<String> {
+        Set([dictation.hearing?.id, voice.pick?.speaking].compactMap(\.self))
+    }
+
     /// What a download of this entry fetches: the entry and the parts not yet on disk.
     func downloadSize(of entry: CatalogEntry) -> Int64 {
         catalog.closure(of: entry).filter { !shelf.installed.contains($0.id) }.reduce(0) { $0 + $1.size }

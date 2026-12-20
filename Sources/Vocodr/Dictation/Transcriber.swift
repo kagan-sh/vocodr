@@ -36,7 +36,11 @@ actor Transcriber {
         return Transcriber(asr: asr, vad: VadManager(vadModel: vadModel))
     }
 
-    func transcribe(_ samples: [Float]) async throws -> String {
+    func transcribe(_ samples: [Float], dictionary: CustomDictionary) async throws -> String {
+        dictionary.apply(to: try await transcribe(samples))
+    }
+
+    private func transcribe(_ samples: [Float]) async throws -> String {
         try Task.checkCancellation()
         let segments = try await vad.segmentSpeech(samples)
         guard let first = segments.first, let last = segments.last else { return "" }

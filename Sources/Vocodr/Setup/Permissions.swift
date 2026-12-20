@@ -1,4 +1,3 @@
-import AVFoundation
 import ApplicationServices
 import Observation
 import VocodrCore
@@ -16,12 +15,7 @@ final class Permissions {
     }
 
     func refresh() {
-        let microphone: SetupState.Access =
-            switch AVCaptureDevice.authorizationStatus(for: .audio) {
-            case .authorized: .allowed
-            case .notDetermined: .notAsked
-            default: .denied
-            }
+        let microphone = Microphone.access
         if microphone != self.microphone { self.microphone = microphone }
         let canPaste = AXIsProcessTrusted()
         if canPaste != self.canPaste { self.canPaste = canPaste }
