@@ -29,6 +29,28 @@ public enum CallPhase: Equatable, Sendable {
     case speaking
 }
 
+public enum CallAudio {
+    public static let silenceFloor: Float = 0.002
+
+    public static func hasSignal(_ samples: [Float], floor: Float = silenceFloor) -> Bool {
+        guard !samples.isEmpty else { return false }
+        var energy: Float = 0
+        for sample in samples { energy += sample * sample }
+        return energy >= floor * floor * Float(samples.count)
+    }
+}
+
+public struct CallSecurePause: Sendable {
+    public private(set) var isPaused = false
+
+    public init() {}
+
+    public mutating func update(secureInput: Bool) -> Bool {
+        defer { isPaused = secureInput }
+        return secureInput && !isPaused
+    }
+}
+
 public struct CallTurnDetector: Sendable {
     public static let bargeInFramesRequired = 3
     public static let postSpeechCooldown: Duration = .milliseconds(600)

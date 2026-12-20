@@ -96,4 +96,29 @@ struct CallModeTests {
     @Test func defaultCallShortcutIsOptionShiftSpace() {
         #expect(Shortcut.call.label == "⌥⇧Space")
     }
+
+    @Test func callAudioDetectsSignalAboveLoudnessFloor() {
+        #expect(!CallAudio.hasSignal([]))
+        #expect(!CallAudio.hasSignal([Float](repeating: 0, count: 16_000)))
+        #expect(!CallAudio.hasSignal([Float](repeating: 0.001, count: 16_000)))
+        #expect(CallAudio.hasSignal([Float](repeating: 0.01, count: 16_000)))
+        #expect(CallAudio.hasSignal([0.65]))
+    }
+
+    @Test func secureInputPausesCommitsAndAnnouncesOnce() {
+        var pause = CallSecurePause()
+        #expect(!pause.isPaused)
+        let idle = pause.update(secureInput: false)
+        #expect(!idle)
+        let entered = pause.update(secureInput: true)
+        #expect(entered)
+        #expect(pause.isPaused)
+        let repeated = pause.update(secureInput: true)
+        #expect(!repeated)
+        let left = pause.update(secureInput: false)
+        #expect(!left)
+        #expect(!pause.isPaused)
+        let again = pause.update(secureInput: true)
+        #expect(again)
+    }
 }

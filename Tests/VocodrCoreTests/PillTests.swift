@@ -27,6 +27,24 @@ struct PillTests {
         #expect(Pill(status: .recording, isSpeaking: true, voiceNotice: nil) == .listening(.text))
     }
 
+    @Test func shortcutsChangeWhenTalkModifiersChange() throws {
+        let commandTalk = try Shortcut(keyCode: 49, key: "Space", modifiers: .command)
+        let before = PillShortcuts(pill: .listening(.text), talk: .talk)
+        let after = PillShortcuts(pill: .listening(.text), talk: commandTalk)
+        #expect(before != after)
+        #expect(before.escapes == [[], .option])
+        #expect(before.tabs == [[], .option])
+        #expect(after.escapes == [[], .command])
+        #expect(after.tabs == [[]])
+    }
+
+    @Test func callPhaseWinsOverNoticeAndKeepsEscape() {
+        let pill = Pill(status: .notice("Not pasted."), isSpeaking: false, callPhase: .thinking, voiceNotice: nil)
+        #expect(pill == .call(.thinking, notice: "Not pasted."))
+        #expect(pill.escapeModifiers(talk: .talk) == [[]])
+        #expect(pill.announcement == "Call mode, sending. Not pasted.")
+    }
+
     @Test func workingAndMessagesWinOverSpeaking() {
         #expect(Pill(status: .transcribing, isSpeaking: true, voiceNotice: nil) == .working(.text))
         #expect(Pill(status: .sending(3), isSpeaking: true, voiceNotice: "Skipped.") == .sending(3))
@@ -83,7 +101,7 @@ struct PillTests {
         #expect(Pill(status: .ready, isSpeaking: false, callPhase: .listening, voiceNotice: nil) == .call(.listening))
         #expect(
             Pill(status: .notice("Mic denied."), isSpeaking: false, callPhase: .listening, voiceNotice: nil)
-                == .message("Mic denied."))
+                == .call(.listening, notice: "Mic denied."))
         #expect(Pill.call(.listening).announcement == "Call mode active. Listening. Press Escape to end.")
         #expect(Pill.call(.speaking).announcement == "Call mode, speaking. Speak to interrupt, or press Escape to end.")
         #expect(Pill.sending(3).announcement == "Sending in 3. Press Escape to stop.")

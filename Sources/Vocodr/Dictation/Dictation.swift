@@ -41,10 +41,10 @@ final class Dictation {
     @ObservationIgnored var onWillBeginTake: (() -> Void)?
     /// The hearing model loaded or loading now.
     private(set) var hearing: CatalogEntry?
-    private(set) var kept: KeptTake?
+    var kept: KeptTake?
     @ObservationIgnored private var gesture = HotkeyGesture()
-    @ObservationIgnored private let paster = Paster()
-    @ObservationIgnored private var hotkey: Hotkey?
+    @ObservationIgnored private let paster: Paster
+    @ObservationIgnored private var slot: ShortcutSlot?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     @ObservationIgnored private var coveredFailure: String?
     // The last take, from its release until its words are pasted.
@@ -55,13 +55,14 @@ final class Dictation {
 
     init(
         voice: Voice, preferences: Preferences, devices: AudioDevices, library: ModelLibrary, microphone: Microphone,
-        delivery: Delivery = .paste
+        paster: Paster, delivery: Delivery = .paste
     ) {
         self.voice = voice
         self.preferences = preferences
         self.devices = devices
         self.library = library
         self.microphone = microphone
+        self.paster = paster
         self.delivery = delivery
     }
 
@@ -71,11 +72,12 @@ final class Dictation {
     }
 
     func start() {
-        let hotkey = Hotkey(id: 1) { [weak self] edge, time in self?.handle(edge, at: time) }
-        if hotkey.register(preferences.talkShortcut) != noErr {
-            status = .failed(Self.taken(preferences.talkShortcut))
-        }
-        self.hotkey = hotkey
+        let slot = ShortcutSlot(
+            id: 1, preferences: preferences, shortcut: \.talkShortcut, other: \.callShortcut
+        ) { [weak self] edge, time in self?.handle(edge, at: time) }
+        slot.register()
+        if let problem = slot.problem { status = .failed(problem) }
+        self.slot = slot
     }
 
     func use(_ id: String) {
@@ -118,23 +120,22 @@ final class Dictation {
 
     /// Switches the talk shortcut; keeps the old one and returns false when another app holds it.
     func rebind(to shortcut: Shortcut) -> Bool {
-        guard let hotkey else { return false }
-        guard shortcut != preferences.callShortcut, hotkey.register(shortcut) == noErr else {
-            _ = hotkey.register(preferences.talkShortcut)
-            return false
+        guard let slot else { return false }
+        let previousProblem = slot.problem
+        guard slot.rebind(to: shortcut) else { return false }
+        if let previousProblem, status == .failed(previousProblem) {
+            status = transcriber == nil ? .loading : .ready
         }
-        if status == .failed(Self.taken(preferences.talkShortcut)) { status = transcriber == nil ? .loading : .ready }
-        preferences.talkShortcut = shortcut
         return true
     }
 
     /// Lets the shortcut recorder see the talk keys while the person types a new one.
     func pauseHotkey() {
-        hotkey?.unregister()
+        slot?.unregister()
     }
 
     func resumeHotkey() {
-        _ = hotkey?.register(preferences.talkShortcut)
+        slot?.register()
     }
 
     /// A key edge at `time`, on the hot key's clock.
@@ -149,7 +150,6 @@ final class Dictation {
     // Only flips state and shows it: the microphone opens behind the pill, off the main thread.
     private func beginRecording(pressedAt: Duration) {
         let began = ContinuousClock.now
-        onWillBeginTake?()
         cancelSend()
         guard let transcriber else { return refuse(notLoadedReason) }
         switch status {
@@ -177,6 +177,7 @@ final class Dictation {
         default:
             return refuse(Self.micDenied)
         }
+        onWillBeginTake?()
         voice.stop()
         if preferences.playsListenClick { voice.playClick() }
         noticeTask?.cancel()
@@ -275,8 +276,8 @@ final class Dictation {
         switch outcome {
         case .pasted: sendAfterPasting()
         case .heardNothing: show("Heard nothing.")
-        case .failed(let refusal as PasteRefusal): show("\(refusal.message) \(Self.kept)")
-        case .failed(let error): show("Transcription failed: \(error.localizedDescription). \(Self.kept)")
+        case .failed(let refusal as PasteRefusal): show("\(refusal.message) \(Self.keptNotice)")
+        case .failed(let error): show("Transcription failed: \(error.localizedDescription). \(Self.keptNotice)")
         }
     }
 
@@ -369,13 +370,9 @@ final class Dictation {
         Int(duration / .milliseconds(1))
     }
 
-    private static func taken(_ shortcut: Shortcut) -> String {
-        "\(shortcut.label) is taken by another app. Pick another in Settings."
-    }
-
-    private static let notSent = "Secure input is on. Return not sent."
+    static let notSent = "Secure input is on. Return not sent."
     static let stillTranscribing = "Still transcribing…"
-    private static let kept = "Kept: Paste Last Dictation is in the menu."
+    static let keptNotice = "Kept: Paste Last Dictation is in the menu."
     private static let noHearing = "No hearing model is downloaded. Open Settings › Models."
     private static let micDenied = "Allow Vocodr in Privacy & Security > Microphone, then try again."
 }
