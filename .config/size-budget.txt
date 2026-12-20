@@ -39,7 +39,8 @@
 # +10: the active call pill carries its notice and announces changes without losing Escape.
 # +48: ClipboardPaste keeps the saved clipboard across the pre-post delay and supersedes overlapping pastes.
 # +2: dictation rebind clears only the taken-shortcut failure it showed.
-total 10951
+# +7: Call Mode keeps its secure-input notice and reports a refused Return separately from a refused paste.
+total 10958
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 file Sources/Vocodr/Dictation/Dictation.swift 381

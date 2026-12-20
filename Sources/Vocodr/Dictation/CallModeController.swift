@@ -225,14 +225,21 @@ final class CallModeController {
             if let text = PasteText.compose(corrected, addingVoiceLine: true) {
                 composed = text
                 try await paster.paste(text)
+                composed = nil
                 try await Task.sleep(for: Self.postPasteDelay)
                 guard session == sessionID, !Task.isCancelled, isActive else { return }
-                try paster.pressReturn()
+                do {
+                    try paster.pressReturn()
+                } catch {
+                    _ = securePause.update(secureInput: true)
+                    dictation.showNotice(Dictation.notSent)
+                }
             }
         } catch is CancellationError {
             return
         } catch let refusal as PasteRefusal {
             guard session == sessionID, !Task.isCancelled else { return }
+            if refusal == .secureInput { _ = securePause.update(secureInput: true) }
             if let composed {
                 dictation.kept = .text(composed)
                 dictation.showNotice("\(refusal.message) \(Dictation.keptNotice)")

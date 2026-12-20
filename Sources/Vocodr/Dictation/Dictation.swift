@@ -370,7 +370,7 @@ final class Dictation {
         Int(duration / .milliseconds(1))
     }
 
-    private static let notSent = "Secure input is on. Return not sent."
+    static let notSent = "Secure input is on. Return not sent."
     static let stillTranscribing = "Still transcribing…"
     static let keptNotice = "Kept: Paste Last Dictation is in the menu."
     private static let noHearing = "No hearing model is downloaded. Open Settings › Models."
