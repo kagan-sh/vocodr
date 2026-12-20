@@ -1,6 +1,7 @@
 import AVFoundation
 import OSLog
 import Synchronization
+import VocodrCore
 
 /// Plays a voice's mono audio at that voice's sample rate, and the listening click. The output is
 /// started ahead, when a voice is ready or the speaker changes, so a sound only has to be scheduled;
@@ -256,11 +257,19 @@ actor SpeechPlayer {
     // silence is not reported.
     private nonisolated static func levelTap(_ report: @escaping @Sendable ([Float]) -> Void) -> AVAudioNodeTapBlock {
         let wasSilent = Mutex(false)
+        let pace = Mutex(LevelPace())
         return { buffer, _ in
             let levels = Loudness.levels(of: buffer, parts: 2)
             let silent = levels.allSatisfy { $0 == 0 }
-            guard !(silent && wasSilent.withLock { $0 }) else { return }
-            wasSilent.withLock { $0 = silent }
+            if silent {
+                let was = wasSilent.withLock { $0 }
+                guard !was else { return }
+                wasSilent.withLock { $0 = true }
+                report(levels)
+                return
+            }
+            wasSilent.withLock { $0 = false }
+            guard pace.withLock({ $0.admit(at: .now) }) else { return }
             report(levels)
         }
     }

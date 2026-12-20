@@ -35,7 +35,8 @@
 # +25: a Kokoro line task is cancelled when its engine shuts down (F14).
 # +23: live transcript skips unchanged windows and cancelled readings stop before VAD (F17).
 # +8: a voice engine switch keeps unsent queued lines for the new engine (F22).
-total 10900
+# +30: microphone and speaker level reports are paced to twenty frames a second (F32).
+total 10930
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 file Sources/Vocodr/Dictation/Dictation.swift 381

@@ -16,6 +16,7 @@ final class MicrophoneTap: Sendable {
         var take: Take?
         var heardFirst = false
         var level: (@Sendable (Float) -> Void)?
+        var pace = LevelPace()
     }
 
     let sink = SampleSink(limit: TakeLimit(sampleRate: ASRConstants.sampleRate))
@@ -44,18 +45,24 @@ final class MicrophoneTap: Sendable {
     }
 
     private func deliver(_ buffer: AVAudioPCMBuffer) {
-        let (take, first, level) = routes.withLock { routes in
+        let (take, first, due, level) = routes.withLock {
+            routes -> (Take?, Bool, Bool, (@Sendable (Float) -> Void)?) in
             defer { if routes.take != nil { routes.heardFirst = true } }
-            return (routes.take, routes.take != nil && !routes.heardFirst, routes.level)
+            let take = routes.take
+            let first = take != nil && !routes.heardFirst
+            guard take != nil || routes.level != nil else { return (nil, false, false, nil) }
+            let due = routes.pace.admit(at: .now)
+            return (take, first, due, due ? routes.level : nil)
         }
         guard take != nil || level != nil else { return }
-        let levels = Loudness.levels(of: buffer, parts: max(Int(buffer.frameLength) / 1024, 1))
         if let take {
             let capped = sink.append(buffer)
             if first { take.heard() }
-            take.levels(levels)
             if capped { take.capped() }
         }
+        guard due else { return }
+        let levels = Loudness.levels(of: buffer, parts: max(Int(buffer.frameLength) / 1024, 1))
+        take?.levels(levels)
         level?(levels.max() ?? 0)
     }
 }
