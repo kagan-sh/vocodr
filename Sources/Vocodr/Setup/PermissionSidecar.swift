@@ -40,7 +40,7 @@ final class PermissionSidecar {
             var seen = false
             while !Task.isCancelled, let self {
                 let windows = Self.windows()
-                if let settings = windows.settings, !windows.alert {
+                if let settings = windows.settings, !windows.alert, Self.isForeground() {
                     seen = true
                     dock(beside: settings)
                 } else if seen || windows.alert {
@@ -66,6 +66,12 @@ final class PermissionSidecar {
         let origin = NSPoint(x: x, y: settings.maxY - size.height)
         if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
         if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    private static func isForeground() -> Bool {
+        guard let front = NSWorkspace.shared.frontmostApplication else { return false }
+        return front.processIdentifier == ProcessInfo.processInfo.processIdentifier
+            || front.bundleIdentifier == "com.apple.systempreferences"
     }
 
     // Reads on-screen System Settings bounds without needing Screen Recording permission.
