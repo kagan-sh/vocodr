@@ -1,22 +1,19 @@
-<p align="center">
-  <a href="https://vocodr.app/">
-    <img src="design/banner.svg" alt="vocodr.app: Talk to any AI on your Mac. Hear it back." width="100%" />
-  </a>
-</p>
+<h3 align="center">
+  <img src="design/icon.svg" width="80" alt="" /><br />
+  Vocodr
+</h3>
 
-<p align="center">
-  <a href="https://vocodr.app/"><strong>vocodr.app</strong></a> ·
-  <a href="https://github.com/kagan-sh/vocodr/releases/latest"><strong>Download for Mac (.dmg)</strong></a> ·
-  <a href="#install">Install</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/guide.md">Guide</a>
-</p>
+<p align="center">Talk to any AI on your Mac. Hear it back.</p>
 
 <p align="center">
   <img src="https://img.shields.io/github/v/release/kagan-sh/vocodr?style=flat-square&labelColor=111829&color=e2733f&label=release" alt="Latest release" />
   <img src="https://img.shields.io/github/downloads/kagan-sh/vocodr/total?style=flat-square&labelColor=111829&color=e2733f" alt="Downloads" />
   <img src="https://img.shields.io/github/license/kagan-sh/vocodr?style=flat-square&labelColor=111829&color=e2733f" alt="Apache 2.0" />
   <img src="https://img.shields.io/badge/macOS-26%2B%20%C2%B7%20Apple%20Silicon-efe9de?style=flat-square&labelColor=111829" alt="macOS 26 or later on Apple Silicon" />
+</p>
+
+<p align="center">
+  <a href="https://vocodr.app/">vocodr.app</a> · <a href="https://github.com/kagan-sh/vocodr/releases/latest">Download (.dmg)</a> · <a href="#install">Install</a> · <a href="#quick-start">Quick start</a> · <a href="docs/guide.md">Guide</a>
 </p>
 
 A macOS menu-bar app that adds local voice-in and voice-out to any AI chat box or coding agent.
