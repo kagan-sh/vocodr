@@ -72,7 +72,7 @@ struct SettingsView: View {
             GeneralSettings(
                 dictation: dictation, callMode: callMode, preferences: preferences, loginItem: loginItem,
                 updater: updater)
-        case .sound: SoundSettings(preferences: preferences, devices: devices, level: MicLevel(microphone: microphone))
+        case .sound: SoundSettings(preferences: preferences, devices: devices, microphone: microphone)
         case .voice: VoiceSettings(voice: voice, preferences: preferences, library: library)
         case .dictionary: DictionarySettings(preferences: preferences)
         case .models: ModelsSettings(library: library, dictation: dictation, voice: voice)
@@ -199,7 +199,8 @@ private struct GeneralSettings: View {
 private struct SoundSettings: View {
     @Bindable var preferences: Preferences
     @Bindable var devices: AudioDevices
-    @State var level: MicLevel
+    let microphone: Microphone
+    @State private var level: MicLevel?
     @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
@@ -218,8 +219,16 @@ private struct SoundSettings: View {
                 Toggle("Play a click when listening starts", isOn: $preferences.playsListenClick)
             }
         }
-        .onChange(of: appearsActive, initial: true) { appearsActive ? level.start() : level.stop() }
-        .onDisappear { level.stop() }
+        .onChange(of: appearsActive, initial: true) {
+            if appearsActive {
+                let watcher = level ?? MicLevel(microphone: microphone)
+                level = watcher
+                watcher.start()
+            } else {
+                level?.stop()
+            }
+        }
+        .onDisappear { level?.stop() }
     }
 
     // Why the microphone in use is not the system default.
@@ -234,12 +243,12 @@ private struct SoundSettings: View {
 
     @ViewBuilder
     private var meter: some View {
-        switch level.state {
+        switch level?.state ?? .off {
         case .running, .off:
-            ProgressView(value: level.level)
+            ProgressView(value: level?.level ?? 0)
                 .frame(width: 180)
                 .accessibilityLabel("Microphone level")
-                .accessibilityValue("\(Int(level.level * 100)) percent")
+                .accessibilityValue("\(Int((level?.level ?? 0) * 100)) percent")
         case .notAllowed:
             Text("Allow the microphone to see the level")
                 .foregroundStyle(.secondary)

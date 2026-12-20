@@ -35,8 +35,10 @@ final class KokoroVoice: SpeechEngine {
             } catch {
                 return onExit("Kokoro did not load: \(error.localizedDescription)")
             }
+            guard !Task.isCancelled else { return }
             onEvent(.ready)
             for await (line, text) in requests {
+                guard !Task.isCancelled else { break }
                 guard line > cancelledThrough else {
                     onEvent(.finished(line: line))
                     continue
@@ -83,6 +85,8 @@ final class KokoroVoice: SpeechEngine {
     func shutDown() {
         lines?.finish()
         task?.cancel()
+        current?.task.cancel()
+        current = nil
         lines = nil
         task = nil
     }

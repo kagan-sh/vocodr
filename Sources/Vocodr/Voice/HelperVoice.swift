@@ -53,10 +53,7 @@ final class HelperVoice: SpeechEngine {
         self.process = process
         input = stdin.fileHandleForWriting
         Task {
-            var decoder = HelperFrameDecoder()
-            for await data in frames {
-                decoder.decode(data).forEach(onEvent)
-            }
+            await HelperFrameDecoder.events(from: frames, onEvent: onEvent)
             onExit("The voice helper stopped. See \(HelperLog.path).")
         }
     }

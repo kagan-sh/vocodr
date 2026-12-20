@@ -37,6 +37,7 @@ actor Transcriber {
     }
 
     func transcribe(_ samples: [Float]) async throws -> String {
+        try Task.checkCancellation()
         let segments = try await vad.segmentSpeech(samples)
         guard let first = segments.first, let last = segments.last else { return "" }
         let rate = ASRConstants.sampleRate
