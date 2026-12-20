@@ -93,18 +93,20 @@ struct PillPositionTests {
     }
 
     @Test(arguments: [
-        CGRect(x: 0, y: 0, width: 500, height: 400),
-        CGRect(x: 0, y: 0, width: 1440, height: 120),
-        CGRect(x: 0, y: 0, width: 1440, height: 80),
-        CGRect.zero,
+        (CGRect(x: 0, y: 0, width: 500, height: 400), 280.0),
+        (CGRect(x: 0, y: 0, width: 1440, height: 120), 24.0),
+        (CGRect(x: 0, y: 0, width: 1440, height: 80), 0.0),
+        (CGRect.zero, 0.0),
     ])
-    func handlesDegenerateFramesForResolutionAndFromOrigin(_ frame: CGRect) {
+    func handlesDegenerateFramesForResolutionAndFromOrigin(_ frame: CGRect, _ expectedY: Double) {
         let resolved = PillPosition.resolvedOrigin(
             for: PillPosition(x: 1.0, y: 1.0), in: frame, panelSize: Self.panelSize
         )
         #expect(resolved.x.isFinite)
         #expect(resolved.y.isFinite)
         #expect(resolved.y >= frame.minY)
+        #expect(resolved.y <= max(frame.minY, frame.maxY - Self.panelSize.height))
+        #expect(Double(resolved.y) == expectedY)
 
         let saved = PillPosition.from(
             origin: CGPoint(x: 9999, y: 9999), in: frame, panelSize: Self.panelSize
