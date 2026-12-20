@@ -1,32 +1,51 @@
-/// The first-run setup's steps, in order.
-public enum SetupStep: Int, CaseIterable, Sendable {
-    case welcome
+import Foundation
+
+/// The four items on the setup card, in order.
+public enum SetupItem: Int, CaseIterable, Sendable {
     case microphone
     case paste
     case models
-    case talkKey
-    case tryIt
-    case agents
+    case cli
+
+    public var number: String {
+        String(format: "%02d", rawValue + 1)
+    }
 
     public var title: String {
         switch self {
-        case .welcome: "Welcome"
         case .microphone: "Microphone"
-        case .paste: "Paste access"
-        case .models: "Models"
-        case .talkKey: "Talk key"
-        case .tryIt: "Try it"
-        case .agents: "Agents"
+        case .paste: "Paste into apps"
+        case .models: "Voice & Speech models"
+        case .cli: "Agent command line"
         }
     }
-
-    public var next: SetupStep? { SetupStep(rawValue: rawValue + 1) }
-    public var previous: SetupStep? { SetupStep(rawValue: rawValue - 1) }
-    /// A step that checks the Mac; until its check passes, moving on is skipping it.
-    public var checksTheMac: Bool { self == .microphone || self == .paste || self == .models }
 }
 
-/// What setup reads from the Mac: the two permissions and the models on disk.
+/// Live progress for the active model or runtime download shown on row 03.
+public struct SetupModelsProgress: Equatable, Sendable {
+    public let label: String
+    public let fraction: Double
+    public let timeLeft: Duration?
+
+    public init(label: String, fraction: Double, timeLeft: Duration? = nil) {
+        self.label = label
+        self.fraction = fraction
+        self.timeLeft = timeLeft
+    }
+
+    public var clampedFraction: Double { min(max(fraction, 0), 1) }
+    public var percent: Int { Int((clampedFraction * 100).rounded()) }
+
+    public var detailText: String {
+        if let timeLeft, timeLeft >= .seconds(1) {
+            let eta = timeLeft.formatted(.units(width: .abbreviated, maximumUnitCount: 1))
+            return "\(label) · \(percent)% · \(eta) left"
+        }
+        return "\(label) · \(percent)%"
+    }
+}
+
+/// What setup reads from the Mac: permissions, models on disk, and the CLI symlink.
 public struct SetupState: Equatable, Sendable {
     public enum Access: Equatable, Sendable {
         case notAsked
@@ -38,43 +57,45 @@ public struct SetupState: Equatable, Sendable {
     public var canPaste: Bool
     public var hasHearing: Bool
     public var hasVoice: Bool
+    public var hasCLI: Bool
 
-    public init(microphone: Access, canPaste: Bool, hasHearing: Bool, hasVoice: Bool) {
+    public init(
+        microphone: Access,
+        canPaste: Bool,
+        hasHearing: Bool,
+        hasVoice: Bool,
+        hasCLI: Bool = false
+    ) {
         self.microphone = microphone
         self.canPaste = canPaste
         self.hasHearing = hasHearing
         self.hasVoice = hasVoice
+        self.hasCLI = hasCLI
     }
 
-    /// The talk key cannot work without these; a voice is optional.
+    /// The talk key cannot work without these; a voice and the CLI are optional.
     public var lacksEssentials: Bool {
         microphone != .allowed || !canPaste || !hasHearing
     }
 
-    /// Setup opens by itself at launch only while an essential is missing and the person has not
-    /// finished or dismissed it.
+    /// Setup opens at launch only while an essential is missing and setup was not dismissed.
     public func opensAtLaunch(dismissed: Bool) -> Bool {
         !dismissed && lacksEssentials
     }
 
-    /// A step that checks the Mac is done when the check passes; the others once the person passed them.
-    public func isDone(_ step: SetupStep, current: SetupStep) -> Bool {
-        switch step {
+    public func isReady(_ item: SetupItem) -> Bool {
+        switch item {
         case .microphone: microphone == .allowed
         case .paste: canPaste
         case .models: hasHearing && hasVoice
-        case .welcome, .talkKey, .tryIt, .agents: step.rawValue < current.rawValue
+        case .cli: hasCLI
         }
     }
 
-    /// Why a test take cannot run yet: it needs the microphone, a hearing model, and paste access,
-    /// since the words are pasted into the setup window.
-    public var tryItBlocker: String? {
-        if microphone != .allowed { return "Allow the microphone first." }
-        if !hasHearing { return "Download a hearing model first." }
-        if !canPaste { return "Turn on paste access first: your words are pasted into the box below." }
-        return nil
-    }
+    public var readyCount: Int { SetupItem.allCases.filter(isReady).count }
+    public var totalCount: Int { SetupItem.allCases.count }
+    public var isAllReady: Bool { readyCount == totalCount }
+    public var progressLabel: String { "\(readyCount) / \(totalCount) READY" }
 
     public static func pastePaneName(macOSMajorVersion: Int) -> String {
         macOSMajorVersion >= 27 ? "Device Control and Data Access" : "Accessibility"
