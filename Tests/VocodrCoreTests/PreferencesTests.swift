@@ -85,6 +85,11 @@ struct PreferencesTests {
         #expect(preferences.hearingModel == "parakeet-tdt-v2")
     }
 
+    @Test func anEmptySavedVoiceFallsBackToTheDefault() {
+        store.set("", forKey: "voiceModel")
+        #expect(Preferences(store: store).voiceModel == "caramel-2-male")
+    }
+
     @Test(arguments: [(3.0, Pace.quicker), (0.1, .slower), (0.93, .slow), (1.04, .normal), (1.16, .quicker)])
     func snapsASavedPaceToTheNearestChoice(_ saved: Double, _ pace: Pace) {
         store.set(saved, forKey: "pace")

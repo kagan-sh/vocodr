@@ -63,22 +63,26 @@ struct MenuContent: View {
             .keyboardShortcut("q")
     }
 
-    // The downloaded voices, with the pick under the title even while another voice stands in.
+    // The downloaded voices, with the pick under the title even while another voice stands in. With
+    // none downloaded it leads to Settings: a picker row there would save an empty pick.
+    @ViewBuilder
     private var voicePicker: some View {
         let voices = library.catalog.entries(of: .voice)
         let ready = voices.filter(library.isReady)
-        return Picker(selection: Binding(get: { preferences.voiceModel }, set: { voice.use($0) })) {
-            if ready.isEmpty {
-                Text("Download a voice in Settings…").tag("")
-            } else {
+        if ready.isEmpty {
+            Menu("Voice") {
+                Button("Download a voice in Settings…") { openWindow.openAndActivate(id: SettingsView.windowID) }
+            }
+        } else {
+            Picker(selection: Binding(get: { preferences.voiceModel }, set: { voice.use($0) })) {
                 ForEach(ready) { entry in
                     Text(entry.name).tag(entry.id)
                 }
-            }
-        } label: {
-            Text("Voice")
-            if let pick = voices.first(where: { $0.id == preferences.voiceModel }) {
-                Text(pick.name)
+            } label: {
+                Text("Voice")
+                if let pick = voices.first(where: { $0.id == preferences.voiceModel }) {
+                    Text(pick.name)
+                }
             }
         }
     }

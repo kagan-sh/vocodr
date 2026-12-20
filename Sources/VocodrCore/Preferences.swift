@@ -95,7 +95,7 @@ public final class Preferences {
         voiceSteps = store.object(forKey: Key.voiceSteps) as? Int ?? 12
         pace = (store.object(forKey: Key.pace) as? Double).map(Pace.init(nearest:)) ?? .normal
         hearingModel = store.string(forKey: Key.hearingModel) ?? "parakeet-tdt-v3"
-        voiceModel = store.string(forKey: Key.voiceModel) ?? "caramel-2-male"
+        voiceModel = store.string(forKey: Key.voiceModel).flatMap { $0.isEmpty ? nil : $0 } ?? "caramel-2-male"
         dismissedSetup = store.bool(forKey: Key.dismissedSetup)
         dictionary =
             store.data(forKey: Key.dictionary)
