@@ -47,6 +47,9 @@ struct MenuContent: View {
         DevicePicker(
             title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection, showsCurrent: true)
         Divider()
+        if preferences.pillPosition != nil {
+            Button("Reset Pill Position") { preferences.pillPosition = nil }
+        }
         if updater.isAvailable {
             let label = updater.availableUpdateVersion.map { "Update Available (v\($0))…" } ?? "Check for Updates…"
             Button(label) { updater.checkForUpdates() }
