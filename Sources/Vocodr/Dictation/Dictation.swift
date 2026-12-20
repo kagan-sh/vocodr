@@ -45,6 +45,7 @@ final class Dictation {
     @ObservationIgnored private let paster = Paster()
     @ObservationIgnored private var hotkey: Hotkey?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    @ObservationIgnored private var coveredFailure: String?
     // The last take, from its release until its words are pasted.
     @ObservationIgnored private var transcription: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
@@ -96,6 +97,7 @@ final class Dictation {
         }
         guard pick != hearing else { return }
         hearing = pick
+        coveredFailure = nil
         if status == .failed(Self.noHearing) { status = .loading }
         Task {
             do {
@@ -148,7 +150,7 @@ final class Dictation {
         let began = ContinuousClock.now
         onWillBeginTake?()
         cancelSend()
-        guard let transcriber else { return refuse(Status.loading.text) }
+        guard let transcriber else { return refuse(notLoadedReason) }
         switch status {
         case .ready, .notice, .sending: break
         case .transcribing: return refuse(Self.stillTranscribing)
@@ -342,12 +344,23 @@ final class Dictation {
         show(message)
     }
 
+    var notLoadedReason: String {
+        if case .failed(let reason) = status { reason } else { coveredFailure ?? Status.loading.text }
+    }
+
     private func show(_ message: String) {
         noticeTask?.cancel()
+        switch status {
+        case .failed(let reason): coveredFailure = reason
+        case .notice: break
+        default: coveredFailure = nil
+        }
         status = .notice(message)
         noticeTask = Task {
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled, status == .notice(message) { status = transcriber == nil ? .loading : .ready }
+            if !Task.isCancelled, status == .notice(message) {
+                status = Status.afterNotice(covering: coveredFailure, modelLoaded: transcriber != nil)
+            }
         }
     }
 

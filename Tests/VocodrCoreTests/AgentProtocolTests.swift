@@ -70,6 +70,18 @@ struct StatusTests {
     func aMessageIsShownAsIs(_ status: Status, _ text: String) {
         #expect(status.text == text)
     }
+
+    @Test(arguments: [
+        (String?.none, false, Status.loading),
+        ("No hearing model.", false, .failed("No hearing model.")),
+        ("No hearing model.", true, .ready),
+        (nil, true, .ready),
+    ])
+    func aNoticeGivesWayToTheFailureItCoveredUntilAModelLoads(
+        _ failure: String?, _ modelLoaded: Bool, _ expected: Status
+    ) {
+        #expect(Status.afterNotice(covering: failure, modelLoaded: modelLoaded) == expected)
+    }
 }
 
 struct PaceTests {

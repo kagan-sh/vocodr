@@ -78,7 +78,7 @@ final class CallModeController {
     func start() {
         guard !isActive else { return }
         guard let transcriber = dictation.loadedTranscriber else {
-            return dictation.showNotice(Status.loading.text)
+            return dictation.showNotice(dictation.notLoadedReason)
         }
         do {
             try paster.checkReady()
