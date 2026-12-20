@@ -18,6 +18,7 @@ final class PillPresenter {
     @ObservationIgnored private let callMode: CallModeController
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private lazy var panel = makePanel()
+    @ObservationIgnored private var isFadingOut = false
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
     @ObservationIgnored private var escapeGesture = EscapeGesture()
     @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge, time in
@@ -48,6 +49,7 @@ final class PillPresenter {
         self.callMode = callMode
         self.preferences = preferences
         follow()
+        followPosition()
         warm()
     }
 
@@ -59,7 +61,36 @@ final class PillPresenter {
     }
 
     private func makePanel() -> PillPanel {
-        PillPanel(content: PillView(presenter: self, dictation: dictation, voice: voice))
+        let panel = PillPanel(content: PillView(presenter: self, dictation: dictation, voice: voice))
+        panel.onMove = { [weak self] position in
+            self?.preferences.pillPosition = position
+        }
+        panel.onRecenter = { [weak self] in
+            self?.recenter()
+        }
+        panel.onDragEnd = { [weak self] in
+            if self?.pill == .idle { self?.fadeOut() }
+        }
+        return panel
+    }
+
+    private func recenter() {
+        if preferences.pillPosition != nil {
+            preferences.pillPosition = nil
+        } else if panel.isVisible {
+            panel.recenter(animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        }
+    }
+
+    private func followPosition() {
+        let position = withObservationTracking {
+            preferences.pillPosition
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followPosition() }
+        }
+        if position == nil, panel.isVisible {
+            panel.recenter(animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        }
     }
 
     private func follow() {
@@ -111,17 +142,21 @@ final class PillPresenter {
     }
 
     private func fadeIn() {
-        guard !panel.isVisible || panel.alphaValue < 1 else { return }
+        let wasFadingOut = isFadingOut
+        isFadingOut = false
+        panel.ignoresMouseEvents = false
+        guard !panel.isVisible || wasFadingOut || panel.alphaValue < 1 else { return }
         if !panel.isVisible {
             panel.alphaValue = 0
-            panel.show()
+            panel.show(at: preferences.pillPosition)
             if !panel.isOnActiveSpace {
                 logger.notice("pill pinned to another Space; a new window joins every Space")
                 panel.orderOut(nil)
                 panel = makePanel()
                 panel.alphaValue = 0
-                panel.show()
+                panel.show(at: preferences.pillPosition)
             }
+            panel.ignoresMouseEvents = false
         }
         NSAnimationContext.runAnimationGroup {
             $0.duration = Self.fade
@@ -130,13 +165,19 @@ final class PillPresenter {
     }
 
     private func fadeOut() {
+        guard !panel.isDragging else { return }
+        isFadingOut = true
         let panel = panel
+        panel.ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup {
             $0.duration = Self.fade
             panel.animator().alphaValue = 0
         } completionHandler: { [weak self] in
             Task { @MainActor in
-                if self?.pill == .idle { panel.orderOut(nil) }
+                if self?.pill == .idle {
+                    self?.isFadingOut = false
+                    panel.orderOut(nil)
+                }
             }
         }
     }
