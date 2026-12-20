@@ -14,17 +14,19 @@ final class MenuBarKnob {
     private(set) var frame: Int?
     @ObservationIgnored private let dictation: Dictation
     @ObservationIgnored private let voice: Voice
+    @ObservationIgnored private let callMode: CallModeController
     @ObservationIgnored private var sweep: Task<Void, Never>?
 
-    init(dictation: Dictation, voice: Voice) {
+    init(dictation: Dictation, voice: Voice, callMode: CallModeController) {
         self.dictation = dictation
         self.voice = voice
+        self.callMode = callMode
         follow()
     }
 
     private func follow() {
         let isActive = withObservationTracking {
-            dictation.status.isListening || voice.isSpeaking
+            dictation.status.isListening || callMode.isActive || voice.isSpeaking
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }

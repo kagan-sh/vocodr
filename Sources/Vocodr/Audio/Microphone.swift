@@ -117,6 +117,22 @@ final class Microphone {
         tap.sink.suffix(seconds: seconds)
     }
 
+    func recent(milliseconds: Int) -> [Float] {
+        tap.sink.suffix(milliseconds: milliseconds)
+    }
+
+    func drainTake() -> [Float] {
+        tap.sink.drain()
+    }
+
+    func trimTake(keepingSeconds: Int) {
+        tap.sink.trim(keepingSeconds: keepingSeconds)
+    }
+
+    func trimTake(keepingMilliseconds: Int) {
+        tap.sink.trim(keepingMilliseconds: keepingMilliseconds)
+    }
+
     func watchLevel(_ report: @escaping @MainActor (Float) -> Void) {
         tap.watchLevel { level in Task { @MainActor in report(level) } }
         users.insert(.level)

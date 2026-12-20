@@ -39,6 +39,7 @@ struct SettingsView: View {
 
     let dictation: Dictation
     let voice: Voice
+    let callMode: CallModeController
     let preferences: Preferences
     let devices: AudioDevices
     let microphone: Microphone
@@ -68,7 +69,9 @@ struct SettingsView: View {
     private var detail: some View {
         switch page {
         case .general:
-            GeneralSettings(dictation: dictation, preferences: preferences, loginItem: loginItem, updater: updater)
+            GeneralSettings(
+                dictation: dictation, callMode: callMode, preferences: preferences, loginItem: loginItem,
+                updater: updater)
         case .sound: SoundSettings(preferences: preferences, devices: devices, level: MicLevel(microphone: microphone))
         case .voice: VoiceSettings(voice: voice, preferences: preferences, library: library)
         case .dictionary: DictionarySettings(preferences: preferences)
@@ -97,6 +100,7 @@ private struct JoinsActiveSpace: NSViewRepresentable {
 
 private struct GeneralSettings: View {
     let dictation: Dictation
+    let callMode: CallModeController
     @Bindable var preferences: Preferences
     let loginItem: LoginItem
     @Bindable var updater: Updater
@@ -105,7 +109,16 @@ private struct GeneralSettings: View {
         Form {
             Section {
                 LabeledContent {
-                    ShortcutRecorder(dictation: dictation, current: preferences.talkShortcut)
+                    ShortcutRecorder(
+                        label: "Talk shortcut",
+                        current: preferences.talkShortcut,
+                        pause: pauseAllHotkeys,
+                        resume: resumeAllHotkeys,
+                        rebind: { shortcut in
+                            let bound = dictation.rebind(to: shortcut)
+                            callMode.resumeHotkey()
+                            return bound
+                        })
                 } label: {
                     Text("Talk shortcut")
                     Text("Hold to talk, tap to toggle")
@@ -113,6 +126,28 @@ private struct GeneralSettings: View {
                 Toggle(isOn: $preferences.tapsOnListen) {
                     Text("Haptic tap")
                     Text("When listening starts and stops")
+                }
+            }
+            Section {
+                LabeledContent {
+                    ShortcutRecorder(
+                        label: "Call Mode shortcut",
+                        current: preferences.callShortcut,
+                        pause: pauseAllHotkeys,
+                        resume: resumeAllHotkeys,
+                        rebind: { shortcut in
+                            let bound = callMode.rebind(to: shortcut)
+                            dictation.resumeHotkey()
+                            return bound
+                        })
+                } label: {
+                    Text("Call Mode shortcut")
+                    Text("Hands-free conversation with barge-in")
+                }
+                Picker("End-of-turn pause", selection: $preferences.callPause) {
+                    ForEach(CallPause.allCases) { pause in
+                        Text(pause.label).tag(pause)
+                    }
                 }
             }
             Section {
@@ -165,6 +200,16 @@ private struct GeneralSettings: View {
             Text(problem)
                 .foregroundStyle(.red)
         }
+    }
+
+    private func pauseAllHotkeys() {
+        dictation.pauseHotkey()
+        callMode.pauseHotkey()
+    }
+
+    private func resumeAllHotkeys() {
+        dictation.resumeHotkey()
+        callMode.resumeHotkey()
     }
 }
 

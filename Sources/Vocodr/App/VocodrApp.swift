@@ -18,12 +18,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         voice: voice, preferences: preferences, devices: devices, library: library, microphone: microphone,
         delivery: Rehearsal.takes == nil ? .paste : .log
     )
-    lazy var commands = AgentCommands(voice: voice, dictation: dictation, preferences: preferences)
+    lazy var callMode = CallModeController(
+        dictation: dictation, voice: voice, preferences: preferences, devices: devices, microphone: microphone
+    )
+    lazy var commands = AgentCommands(voice: voice, dictation: dictation, callMode: callMode, preferences: preferences)
     let loginItem = LoginItem()
     let updater = Updater()
     private var powerObservers: [any NSObjectProtocol] = []
-    lazy var pill = PillPresenter(dictation: dictation, voice: voice, preferences: preferences)
-    lazy var knob = MenuBarKnob(dictation: dictation, voice: voice)
+    lazy var pill = PillPresenter(dictation: dictation, voice: voice, callMode: callMode, preferences: preferences)
+    lazy var knob = MenuBarKnob(dictation: dictation, voice: voice, callMode: callMode)
     lazy var setup = SetupPresenter(
         dictation: dictation, voice: voice, preferences: preferences, library: library, devices: devices,
         microphone: microphone, loginItem: loginItem
@@ -35,7 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         listenForAgents()
         devices.start()
         watchPower()
+        dictation.onWillBeginTake = { [weak self] in self?.callMode.stop() }
         dictation.start()
+        callMode.startHotkey()
         updater.start()
         _ = pill
         library.onChange = { [unowned self] in
@@ -63,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         powerObservers = [
             center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
+                    self?.callMode.stop()
                     _ = self?.dictation.cancelTake()
                     self?.microphone.sleep()
                 }
@@ -94,20 +100,20 @@ struct VocodrApp: App {
     var body: some Scene {
         MenuBarExtra {
             MenuContent(
-                dictation: delegate.dictation, voice: delegate.voice,
+                dictation: delegate.dictation, voice: delegate.voice, callMode: delegate.callMode,
                 preferences: delegate.preferences, library: delegate.library, devices: delegate.devices,
                 setup: delegate.setup, updater: delegate.updater
             )
         } label: {
             MenuBarLabel(
-                knob: delegate.knob, isListening: delegate.dictation.status.isListening,
+                knob: delegate.knob, isListening: delegate.dictation.status.isListening || delegate.callMode.isActive,
                 isSpeaking: delegate.voice.isSpeaking)
         }
         Window("Vocodr Settings", id: SettingsView.windowID) {
             SettingsView(
-                dictation: delegate.dictation, voice: delegate.voice, preferences: delegate.preferences,
-                devices: delegate.devices, microphone: delegate.microphone, loginItem: delegate.loginItem,
-                library: delegate.library, updater: delegate.updater
+                dictation: delegate.dictation, voice: delegate.voice, callMode: delegate.callMode,
+                preferences: delegate.preferences, devices: delegate.devices, microphone: delegate.microphone,
+                loginItem: delegate.loginItem, library: delegate.library, updater: delegate.updater
             )
         }
         .windowResizability(.contentSize)

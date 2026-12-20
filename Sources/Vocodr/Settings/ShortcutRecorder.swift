@@ -5,8 +5,11 @@ import VocodrCore
 /// Click, then type a new talk shortcut. Esc cancels. The live hotkey is paused meanwhile,
 /// so typing the current shortcut does not start dictation.
 struct ShortcutRecorder: View {
-    let dictation: Dictation
+    let label: String
     let current: Shortcut
+    let pause: () -> Void
+    let resume: () -> Void
+    let rebind: (Shortcut) -> Bool
     @State private var isRecording = false
     @State private var problem: String?
     @State private var keys = KeyCapture()
@@ -17,7 +20,7 @@ struct ShortcutRecorder: View {
             Button(isRecording ? "Type a shortcut…" : current.label) {
                 isRecording ? cancel() : record()
             }
-            .accessibilityLabel("Talk shortcut")
+            .accessibilityLabel(label)
             .accessibilityValue(isRecording ? "Recording, type a shortcut or press Escape" : current.label)
             .accessibilityHint("Click, then type a new shortcut")
             if let problem {
@@ -33,7 +36,7 @@ struct ShortcutRecorder: View {
     private func record() {
         problem = nil
         isRecording = true
-        dictation.pauseHotkey()
+        pause()
         keys.start { event in
             if event.keyCode == 53, event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty {
                 return cancel()
@@ -51,15 +54,16 @@ struct ShortcutRecorder: View {
     private func finish(with shortcut: Shortcut) {
         keys.stop()
         isRecording = false
-        if !dictation.rebind(to: shortcut) {
-            problem = "\(shortcut.label) is taken by another app."
+        if !rebind(shortcut) {
+            resume()
+            problem = "\(shortcut.label) is taken by another app or shortcut."
         }
     }
 
     private func cancel() {
         keys.stop()
         isRecording = false
-        dictation.resumeHotkey()
+        resume()
     }
 
     private func modifiers(of event: NSEvent) -> ShortcutModifiers {

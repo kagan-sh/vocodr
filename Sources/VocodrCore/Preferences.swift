@@ -9,6 +9,8 @@ public final class Preferences {
 
     private enum Key {
         static let talkShortcut = "talkShortcut"
+        static let callShortcut = "callShortcut"
+        static let callPause = "callPause"
         static let addsVoiceLine = "addsVoiceLine"
         static let sendsAfterPasting = "sendsAfterPasting"
         static let playsListenClick = "playsListenClick"
@@ -24,6 +26,12 @@ public final class Preferences {
 
     public var talkShortcut: Shortcut {
         didSet { store.set(try? JSONEncoder().encode(talkShortcut), forKey: Key.talkShortcut) }
+    }
+    public var callShortcut: Shortcut {
+        didSet { store.set(try? JSONEncoder().encode(callShortcut), forKey: Key.callShortcut) }
+    }
+    public var callPause: CallPause {
+        didSet { store.set(callPause.rawValue, forKey: Key.callPause) }
     }
     public var addsVoiceLine: Bool {
         didSet { store.set(addsVoiceLine, forKey: Key.addsVoiceLine) }
@@ -70,6 +78,10 @@ public final class Preferences {
         talkShortcut =
             store.data(forKey: Key.talkShortcut)
             .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } ?? .talk
+        callShortcut =
+            store.data(forKey: Key.callShortcut)
+            .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } ?? .call
+        callPause = (store.object(forKey: Key.callPause) as? Double).map(CallPause.init(nearest:)) ?? .normal
         addsVoiceLine = store.object(forKey: Key.addsVoiceLine) as? Bool ?? true
         sendsAfterPasting = store.bool(forKey: Key.sendsAfterPasting)
         playsListenClick = store.object(forKey: Key.playsListenClick) as? Bool ?? true

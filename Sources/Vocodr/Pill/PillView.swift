@@ -30,7 +30,7 @@ struct PillView: View {
 
     private var isGlass: Bool {
         switch presenter.pill {
-        case .listening, .speaking, .sending: false
+        case .listening, .speaking, .call, .sending: false
         case .idle, .working, .message: true
         }
     }
@@ -54,6 +54,13 @@ struct PillView: View {
                     LinearGradient(colors: [Color(hex: 0x1C2338), Pedal.deepNavy], startPoint: .top, endPoint: .bottom)
                 )
                 .overlay(Capsule().strokeBorder(border, lineWidth: 0.75))
+        case .call:
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0x10352A), Color(hex: 0x0B241D)], startPoint: .top, endPoint: .bottom)
+                )
+                .overlay(Capsule().strokeBorder(Color(hex: 0x34B37E).opacity(0.6), lineWidth: 0.75))
         case .idle, .working, .message:
             EmptyView()
         }
@@ -101,6 +108,11 @@ struct PillView: View {
             .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
         case .speaking(let state):
             SpeakingContent(state: state, meter: voice.meter, announcement: presenter.pill.announcement)
+        case .call(let phase):
+            CallContent(
+                phase: phase,
+                meter: phase == .speaking ? voice.meter : dictation.meter,
+                announcement: presenter.pill.announcement)
         case .sending(let left):
             HStack(spacing: 10) {
                 CountdownRing(left: left)
@@ -165,6 +177,47 @@ private struct SpeakingContent: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(announcement ?? "Speaking")
+    }
+}
+
+private struct CallContent: View {
+    private static let emerald = Color(hex: 0x34B37E)
+
+    let phase: CallPhase
+    let meter: LevelMeter
+    let announcement: String?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(Self.emerald)
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            if phase == .thinking {
+                ProgressView()
+                    .controlSize(.small)
+            } else {
+                Wave(meter: meter, tint: Self.emerald)
+            }
+            Text(label)
+                .foregroundStyle(Pedal.cream)
+                .fixedSize()
+            Text("esc to end")
+                .foregroundStyle(Pedal.dim)
+                .fixedSize()
+        }
+        .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(announcement ?? "Call mode")
+    }
+
+    private var label: String {
+        switch phase {
+        case .listening: "Call · Listening"
+        case .capturing: "Call · Hearing you"
+        case .thinking: "Call · Sending"
+        case .speaking: "Call · Speaking"
+        }
     }
 }
 
