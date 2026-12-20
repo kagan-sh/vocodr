@@ -2,7 +2,7 @@
 
 Usage: python voice.py <family> <speaker> <model dir>
 The family is the catalog engine (caramel-2, qwen3-tts); the model dir holds its shared weights.
-stdin: one JSON object per line, {"id": 3, "text": "...", "steps": 12, "tone": "serious"} to make a line, {"cancel": 3} to drop lines up to 3.
+stdin: one JSON object per line, {"id": 3, "text": "...", "steps": 12, "tone": "serious", "speaker": "female"} to make a line (speaker optional), {"cancel": 3} to drop lines up to 3.
 The tone is one of Caramel's styles (normal, serious, thinking, happy); other voices ignore it.
 stdout: frames of 48 kHz audio, as HelperFrameDecoder in VocodrCore reads them. Logs go to stderr.
 Exits when stdin closes.
@@ -150,7 +150,8 @@ def main() -> None:
                 print(f"line {line} failed: {error!r}", file=sys.stderr, flush=True)
             took = time.monotonic() - started
             seconds = made / RATE
-            print(f"line {line}: {seconds:.2f}s of audio in {took:.2f}s at {steps} steps, {tone}", file=sys.stderr, flush=True)
+            active = speaker_override or voice
+            print(f"line {line}: {seconds:.2f}s of audio in {took:.2f}s at {steps} steps, {tone}, {active}", file=sys.stderr, flush=True)
         write_frame(line)
 
 

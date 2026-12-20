@@ -29,6 +29,20 @@ public struct HexColor: Codable, Equatable, Hashable, Sendable {
         String(format: "#%06X", rgb)
     }
 
+    public var liftedForDarkSurface: HexColor {
+        let r = Double((rgb >> 16) & 0xFF) / 255.0
+        let g = Double((rgb >> 8) & 0xFF) / 255.0
+        let b = Double(rgb & 0xFF) / 255.0
+        let luma = 0.299 * r + 0.587 * g + 0.114 * b
+        let floor = 0.42
+        guard luma < floor else { return self }
+        let lift = (floor - luma) / max(1.0 - luma, 0.001)
+        let nr = UInt32(((r + (1.0 - r) * lift) * 255.0).rounded())
+        let ng = UInt32(((g + (1.0 - g) * lift) * 255.0).rounded())
+        let nb = UInt32(((b + (1.0 - b) * lift) * 255.0).rounded())
+        return HexColor(rgb: (nr << 16) | (ng << 8) | nb)
+    }
+
     public static func forSpeaker(_ name: String) -> HexColor {
         let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         var hash: UInt64 = 14_695_981_039_346_656_037
@@ -93,11 +107,14 @@ public enum VoiceResolution: Equatable, Sendable {
                     "Voice '\(requested)' (\(entry.name)) is not downloaded; spoke with \(activeName) instead. "
                     + "Ask the user if they want to download \(entry.name) in Settings > Models.")
         }
-        if let active, entry.engine == active.engine,
-            entry.engine == .caramel2 || entry.engine == .qwen3TTS,
-            let speaker = entry.speaker
-        {
-            return .speaker(speaker)
+        if let active, entry.engine == active.engine {
+            if entry.engine == .caramel2 || entry.engine == .qwen3TTS, let speaker = entry.speaker {
+                return .speaker(speaker)
+            }
+            return .fallback(
+                notice:
+                    "Voice '\(requested)' (\(entry.name)) cannot switch speakers inline on \(activeName); "
+                    + "spoke with \(activeName) instead.")
         }
         return .fallback(
             notice:

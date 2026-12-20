@@ -72,10 +72,15 @@ final class PillPresenter {
         let tabs = next.tabModifiers(talk: talk)
         if tabs != pill.tabModifiers(talk: talk) { takeTab(tabs) }
         if case .speaking = next {} else { escapeGesture.reset() }
-        let wasListening = if case .listening = pill { true } else { false }
+        let previous = pill
+        let wasListening = if case .listening = previous { true } else { false }
         pill = next
         if case .listening(let mode) = next, wasListening {
             AccessibilityNotification.Announcement(mode == .dub ? "Dub mode" : "Text mode").post()
+        } else if case .speaking(let prev) = previous, case .speaking(let curr) = next, prev.speaker == curr.speaker {
+            if curr.queued > prev.queued {
+                AccessibilityNotification.Announcement("\(curr.queued) waiting").post()
+            }
         } else if let announcement = next.announcement {
             AccessibilityNotification.Announcement(announcement).post()
         }

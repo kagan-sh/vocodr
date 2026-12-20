@@ -45,7 +45,7 @@ struct PillView: View {
         case .speaking, .sending:
             let border: Color =
                 if case .speaking(let state) = presenter.pill, let hex = state.speaker.resolvedColor {
-                    Color(hex: hex.rgb).opacity(0.45)
+                    Color(hex: hex.liftedForDarkSurface.rgb).opacity(0.45)
                 } else {
                     .white.opacity(0.12)
                 }
@@ -100,7 +100,7 @@ struct PillView: View {
             }
             .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
         case .speaking(let state):
-            speakingContent(state)
+            SpeakingContent(state: state, meter: voice.meter, announcement: presenter.pill.announcement)
         case .sending(let left):
             HStack(spacing: 10) {
                 CountdownRing(left: left)
@@ -120,11 +120,17 @@ struct PillView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
+}
 
-    private func speakingContent(_ state: SpeakingState) -> some View {
-        let accent = state.speaker.resolvedColor.map { Color(hex: $0.rgb) } ?? Pedal.ember
-        return HStack(spacing: 10) {
-            Wave(meter: voice.meter, tint: accent)
+private struct SpeakingContent: View {
+    let state: SpeakingState
+    let meter: LevelMeter
+    let announcement: String?
+
+    var body: some View {
+        let accent = state.speaker.resolvedColor.map { Color(hex: $0.liftedForDarkSurface.rgb) } ?? Pedal.ember
+        HStack(spacing: 10) {
+            Wave(meter: meter, tint: accent)
             if let name = state.speaker.from {
                 HStack(spacing: 6) {
                     Circle()
@@ -133,6 +139,7 @@ struct PillView: View {
                     Text(name)
                         .foregroundStyle(Pedal.cream)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
@@ -141,20 +148,23 @@ struct PillView: View {
             } else {
                 Text("Speaking")
                     .foregroundStyle(Pedal.cream)
+                    .fixedSize()
             }
             if state.queued > 0 {
                 Text("+\(state.queued)")
                     .font(.caption.bold().monospacedDigit())
                     .foregroundStyle(Pedal.cream)
+                    .fixedSize()
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(.white.opacity(0.12), in: Capsule())
             }
             Text(state.queued > 0 ? "esc skip · 2x stop" : "esc to stop")
                 .foregroundStyle(Pedal.dim)
+                .fixedSize()
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(presenter.pill.announcement ?? "Speaking")
+        .accessibilityLabel(announcement ?? "Speaking")
     }
 }
 

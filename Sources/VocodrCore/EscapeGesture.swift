@@ -11,7 +11,7 @@ public struct EscapeGesture: Sendable {
     public init() {}
 
     public mutating func press(at time: Duration) -> Action {
-        if let previous = lastPress, time - previous <= Self.doublePressWindow {
+        if let previous = lastPress, time >= previous, time - previous <= Self.doublePressWindow {
             lastPress = nil
             return .stopAll
         }

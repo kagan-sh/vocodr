@@ -13,7 +13,7 @@ public struct SpeechQueue: Sendable {
     }
 
     private struct Line {
-        let id: Int
+        var id: Int
         let utteranceID: Int
         let text: String
         let tone: Tone
@@ -140,8 +140,15 @@ public struct SpeechQueue: Sendable {
 
     public mutating func skipCurrent() -> [Effect] {
         guard let currentUtterance = lines.first?.utteranceID else { return [] }
-        let cancelThrough = lines.last(where: { $0.utteranceID == currentUtterance && $0.sent })?.id
+        let cancelThrough = lines.last(where: \.sent)?.id
         lines.removeAll { $0.utteranceID == currentUtterance }
+        for index in lines.indices where lines[index].sent {
+            lastID += 1
+            lines[index].id = lastID
+            lines[index].sent = false
+            lines[index].made = false
+            lines[index].unplayedChunks = 0
+        }
         progressAt = nil
         let cancel: [Effect] = cancelThrough.map { [.cancel(through: $0)] } ?? []
         return cancel + [.flushPlayer] + sendWaiting()
