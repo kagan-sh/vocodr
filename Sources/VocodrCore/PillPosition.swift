@@ -145,6 +145,11 @@ public struct PillPosition: Codable, Equatable, Sendable {
         return PillPosition(x: nx, y: ny)
     }
 
+    public static func screenIndex(holding pill: CGRect, among screens: [CGRect]) -> Int? {
+        let center = CGPoint(x: pill.midX, y: pill.midY)
+        return screens.firstIndex { $0.contains(center) } ?? screens.firstIndex { $0.intersects(pill) }
+    }
+
     private struct Bounds {
         let minX: Double
         let maxX: Double

@@ -203,4 +203,12 @@ struct PillPositionTests {
         let decoded = try JSONDecoder().decode(PillPosition.self, from: data)
         #expect(decoded == original)
     }
+
+    @Test func aWidenedPillAtASharedEdgeStaysOnTheScreenThatHoldsItsCenter() {
+        let primary = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let left = CGRect(x: -1920, y: 0, width: 1920, height: 1080)
+        let pill = CGRect(x: -264, y: 24, width: 300, height: 44)
+        #expect(PillPosition.screenIndex(holding: pill, among: [primary, left]) == 1)
+        #expect(PillPosition.screenIndex(holding: pill.offsetBy(dx: 5000, dy: 0), among: [primary, left]) == nil)
+    }
 }

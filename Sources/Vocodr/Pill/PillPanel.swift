@@ -85,12 +85,7 @@ final class PillPanel: NSPanel {
             )
             return
         }
-        guard isVisible, !isDragging, let visibleFrame = currentVisibleFrame() else { return }
-        setFrameOrigin(
-            PillPosition.clampedPanelOrigin(
-                frame.origin, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
-                bottomInset: PillView.inset)
-        )
+        reclampToScreen()
     }
 
     func reclampToScreen() {
@@ -174,7 +169,9 @@ final class PillPanel: NSPanel {
                 forPanelOrigin: frame.origin, panelSize: frame.size, pillSize: pillSize, bottomInset: PillView.inset)
             probe = NSRect(origin: origin, size: pillSize)
         }
-        return (NSScreen.screens.first { $0.frame.intersects(probe) } ?? screen ?? FrontScreen.find())?.visibleFrame
+        let screens = NSScreen.screens
+        let match = PillPosition.screenIndex(holding: probe, among: screens.map(\.frame)).map { screens[$0] }
+        return (match ?? screen ?? FrontScreen.find())?.visibleFrame
     }
 
     private func move(to target: NSPoint, animated: Bool) {
