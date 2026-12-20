@@ -148,7 +148,6 @@ final class Dictation {
     // Only flips state and shows it: the microphone opens behind the pill, off the main thread.
     private func beginRecording(pressedAt: Duration) {
         let began = ContinuousClock.now
-        onWillBeginTake?()
         cancelSend()
         guard let transcriber else { return refuse(notLoadedReason) }
         switch status {
@@ -176,6 +175,7 @@ final class Dictation {
         default:
             return refuse(Self.micDenied)
         }
+        onWillBeginTake?()
         voice.stop()
         if preferences.playsListenClick { voice.playClick() }
         noticeTask?.cancel()
