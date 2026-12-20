@@ -30,7 +30,12 @@ struct TalkKeyStep: View {
                     HStack {
                         Text("Pick another:")
                             .foregroundStyle(.secondary)
-                        ShortcutRecorder(dictation: setup.dictation, current: shortcut)
+                        ShortcutRecorder(
+                            label: "Talk shortcut",
+                            current: shortcut,
+                            pause: { setup.dictation.pauseHotkey() },
+                            resume: { setup.dictation.resumeHotkey() },
+                            rebind: { setup.dictation.rebind(to: $0) })
                     }
                 }
                 .frame(maxWidth: .infinity)

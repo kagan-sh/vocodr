@@ -5,6 +5,7 @@ import VocodrCore
 struct MenuContent: View {
     let dictation: Dictation
     let voice: Voice
+    let callMode: CallModeController
     let preferences: Preferences
     let library: ModelLibrary
     @Bindable var devices: AudioDevices
@@ -23,6 +24,8 @@ struct MenuContent: View {
         .accessibilityLabel("Vocodr, \(status.text)")
         Text("Hold or tap \(preferences.talkShortcut.label) to talk")
             .font(.caption)
+        Button(callMode.isActive ? "End Call Mode" : "Start Call Mode") { callMode.toggle() }
+            .badge(Text(preferences.callShortcut.label))
         if voice.isSpeaking {
             // The pill's own Escape hotkey stops speech; the badge only names it, so the menu shows
             // "esc" and not the ⎋ glyph a key equivalent draws.

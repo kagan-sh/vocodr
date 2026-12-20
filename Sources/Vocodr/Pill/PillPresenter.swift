@@ -15,6 +15,7 @@ final class PillPresenter {
     private(set) var pill = Pill.idle
     @ObservationIgnored private let dictation: Dictation
     @ObservationIgnored private let voice: Voice
+    @ObservationIgnored private let callMode: CallModeController
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private lazy var panel = makePanel()
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
@@ -30,6 +31,9 @@ final class PillPresenter {
             case .skipCurrent: voice.skipCurrent()
             case .stopAll: voice.stop()
             }
+        case .call:
+            callMode.stop()
+            AccessibilityNotification.Announcement("Call mode ended").post()
         case .idle, .working, .message: voice.stop()
         }
     }
@@ -38,9 +42,10 @@ final class PillPresenter {
         _ = dictation.toggleOutputMode()
     }
 
-    init(dictation: Dictation, voice: Voice, preferences: Preferences) {
+    init(dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences) {
         self.dictation = dictation
         self.voice = voice
+        self.callMode = callMode
         self.preferences = preferences
         follow()
         warm()
@@ -61,7 +66,7 @@ final class PillPresenter {
         let next = withObservationTracking {
             Pill(
                 status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
-                voiceNotice: voice.stallNotice, outputMode: dictation.outputMode)
+                callPhase: callMode.phase, voiceNotice: voice.stallNotice, outputMode: dictation.outputMode)
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }

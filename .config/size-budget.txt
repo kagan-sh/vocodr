@@ -25,8 +25,9 @@
 # +18: macOS 27 paste-pane name in Setup and Paster plus stale-toggle recovery hint in PermissionSidecar.
 # +372: custom word dictionary in Core, `vocodr dict` CLI/socket, dictation/live-transcript rewrite, and Settings page.
 # +401: parallel chat identity flags (--from/--color/--voice), utterance queue skip/stop, dark-surface contrast lift, voice fallback, and badged pill.
-total 9649
-# +51: Dictation toggles Text/Dub mode while listening, exports+pastes dubbed audio, and applies CustomDictionary.
-file Sources/Vocodr/Dictation/Dictation.swift 360
+# +472: hands-free Call Mode (CallTurnDetector, CallPause, CallModeController, Silero VAD barge-in, emerald pill, menu bar toggle, Settings).
+total 10121
+# +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
+file Sources/Vocodr/Dictation/Dictation.swift 367
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
 file Sources/Vocodr/Voice/Voice.swift 332

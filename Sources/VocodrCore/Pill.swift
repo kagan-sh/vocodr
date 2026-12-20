@@ -14,6 +14,7 @@ public enum Pill: Equatable, Sendable {
     case listening(OutputMode)
     case working(OutputMode)
     case speaking(SpeakingState)
+    case call(CallPhase)
     case sending(Int)
     case message(String)
 
@@ -21,9 +22,18 @@ public enum Pill: Equatable, Sendable {
         status: Status,
         isSpeaking: Bool,
         speaking: SpeakingState? = nil,
+        callPhase: CallPhase? = nil,
         voiceNotice: String?,
         outputMode: OutputMode = .text
     ) {
+        if case .notice(let message) = status {
+            self = .message(message)
+            return
+        }
+        if let callPhase {
+            self = .call(callPhase)
+            return
+        }
         switch status {
         case .starting, .recording: self = .listening(outputMode)
         case .transcribing: self = .working(outputMode)
@@ -38,7 +48,7 @@ public enum Pill: Equatable, Sendable {
     public func escapeModifiers(talk: Shortcut) -> Set<ShortcutModifiers> {
         switch self {
         case .listening: [[], talk.modifiers]
-        case .speaking, .sending: [[]]
+        case .speaking, .sending, .call: [[]]
         case .idle, .working, .message: []
         }
     }
@@ -46,7 +56,7 @@ public enum Pill: Equatable, Sendable {
     public func tabModifiers(talk: Shortcut) -> Set<ShortcutModifiers> {
         switch self {
         case .listening: talk.modifiers.contains(.command) ? [[]] : [[], talk.modifiers]
-        case .idle, .working, .speaking, .sending, .message: []
+        case .idle, .working, .speaking, .sending, .message, .call: []
         }
     }
 
@@ -60,8 +70,19 @@ public enum Pill: Equatable, Sendable {
         case .working(.dub): "Dubbing"
         case .speaking(let state):
             Self.speakingAnnouncement(state)
+        case .call(let phase):
+            Self.callAnnouncement(phase)
         case .sending(let left): left == SendCountdown.seconds ? "Sending in \(left). Press Escape to stop." : "\(left)"
         case .message(let message): message
+        }
+    }
+
+    private static func callAnnouncement(_ phase: CallPhase) -> String {
+        switch phase {
+        case .listening: "Call mode active. Listening. Press Escape to end."
+        case .capturing: "Call mode, hearing you."
+        case .thinking: "Call mode, sending."
+        case .speaking: "Call mode, speaking. Speak to interrupt, or press Escape to end."
         }
     }
 

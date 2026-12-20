@@ -43,7 +43,9 @@ struct PillTests {
         #expect(pill.escapeModifiers(talk: .talk).isEmpty)
     }
 
-    @Test(arguments: [Pill.speaking(SpeakingState()), .sending(3), .sending(1)])
+    @Test(arguments: [
+        Pill.speaking(SpeakingState()), .call(.listening), .call(.speaking), .sending(3), .sending(1),
+    ])
     func takesPlainEscapeWhileSpeakingOrSending(_ pill: Pill) {
         #expect(pill.escapeModifiers(talk: .talk) == [[]])
     }
@@ -78,6 +80,12 @@ struct PillTests {
         #expect(
             Pill.speaking(SpeakingState(speaker: SpeakerIdentity(from: "Scout"), queued: 2)).announcement
                 == "Speaking from Scout, 2 waiting. Press Escape to skip, double Escape to stop all.")
+        #expect(Pill(status: .ready, isSpeaking: false, callPhase: .listening, voiceNotice: nil) == .call(.listening))
+        #expect(
+            Pill(status: .notice("Mic denied."), isSpeaking: false, callPhase: .listening, voiceNotice: nil)
+                == .message("Mic denied."))
+        #expect(Pill.call(.listening).announcement == "Call mode active. Listening. Press Escape to end.")
+        #expect(Pill.call(.speaking).announcement == "Call mode, speaking. Speak to interrupt, or press Escape to end.")
         #expect(Pill.sending(3).announcement == "Sending in 3. Press Escape to stop.")
         #expect(Pill.sending(2).announcement == "2")
         #expect(Pill.message("Not pasted.").announcement == "Not pasted.")

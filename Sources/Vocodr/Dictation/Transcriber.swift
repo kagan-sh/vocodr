@@ -48,4 +48,10 @@ actor Transcriber {
         var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
         return try await asr.transcribe(speech, decoderState: &state).text
     }
+
+    func hasSpeech(in samples: [Float]) async -> Bool {
+        guard !samples.isEmpty else { return false }
+        let segments = (try? await vad.segmentSpeech(samples)) ?? []
+        return !segments.isEmpty
+    }
 }

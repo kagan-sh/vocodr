@@ -21,6 +21,20 @@ final class SampleSink: Sendable {
         samples.withLock { Array($0.suffix(seconds * ASRConstants.sampleRate)) }
     }
 
+    func suffix(milliseconds: Int) -> [Float] {
+        let count = max((milliseconds * ASRConstants.sampleRate) / 1000, 1)
+        return samples.withLock { Array($0.suffix(count)) }
+    }
+
+    func trim(keepingSeconds: Int) {
+        let keep = max(keepingSeconds * ASRConstants.sampleRate, 0)
+        samples.withLock { samples in
+            if samples.count > keep * 2 {
+                samples.removeFirst(samples.count - keep)
+            }
+        }
+    }
+
     func drain() -> [Float] {
         samples.withLock { samples in
             defer { samples.removeAll() }

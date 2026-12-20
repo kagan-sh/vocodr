@@ -15,6 +15,8 @@ struct PreferencesTests {
     @Test func defaults() {
         let preferences = Preferences(store: store)
         #expect(preferences.talkShortcut.label == "⌥Space")
+        #expect(preferences.callShortcut.label == "⌥⇧Space")
+        #expect(preferences.callPause == .normal)
         #expect(preferences.addsVoiceLine)
         #expect(!preferences.sendsAfterPasting)
         #expect(preferences.playsListenClick)
@@ -31,6 +33,8 @@ struct PreferencesTests {
     @Test func keepsChangesAcrossLaunches() throws {
         let preferences = Preferences(store: store)
         preferences.talkShortcut = try Shortcut(keyCode: 40, key: "K", modifiers: .command)
+        preferences.callShortcut = try Shortcut(keyCode: 8, key: "C", modifiers: [.option, .shift])
+        preferences.callPause = .relaxed
         preferences.addsVoiceLine = false
         preferences.sendsAfterPasting = true
         preferences.playsListenClick = false
@@ -46,6 +50,8 @@ struct PreferencesTests {
         preferences.dictionary = dictionary
         let again = Preferences(store: store)
         #expect(again.talkShortcut.label == "⌘K")
+        #expect(again.callShortcut.label == "⌥⇧C")
+        #expect(again.callPause == .relaxed)
         #expect(!again.addsVoiceLine)
         #expect(again.sendsAfterPasting)
         #expect(!again.playsListenClick)

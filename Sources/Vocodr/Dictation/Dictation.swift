@@ -36,6 +36,8 @@ final class Dictation {
     @ObservationIgnored private let delivery: Delivery
 
     @ObservationIgnored private var transcriber: Transcriber?
+    var loadedTranscriber: Transcriber? { transcriber }
+    @ObservationIgnored var onWillBeginTake: (() -> Void)?
     /// The hearing model loaded or loading now.
     private(set) var hearing: CatalogEntry?
     private(set) var kept: KeptTake?
@@ -144,6 +146,7 @@ final class Dictation {
     // Only flips state and shows it: the microphone opens behind the pill, off the main thread.
     private func beginRecording(pressedAt: Duration) {
         let began = ContinuousClock.now
+        onWillBeginTake?()
         cancelSend()
         guard let transcriber else { return refuse(Status.loading.text) }
         switch status {
@@ -332,6 +335,10 @@ final class Dictation {
 
     private func refuse(_ message: String) {
         gesture.reset()
+        show(message)
+    }
+
+    func showNotice(_ message: String) {
         show(message)
     }
 
