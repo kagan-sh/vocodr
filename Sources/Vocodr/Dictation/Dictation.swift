@@ -78,6 +78,12 @@ final class Dictation {
         slot.register()
         if let problem = slot.problem { status = .failed(problem) }
         self.slot = slot
+        microphone.onTakeLimit = { [weak self] in
+            guard let self, status.isListening else { return }
+            logger.info("take: reached its length limit")
+            gesture.cancel()
+            finishRecording()
+        }
     }
 
     func use(_ id: String) {
@@ -190,7 +196,7 @@ final class Dictation {
 
     private func openMicrophone(for transcriber: Transcriber) async {
         do throws(MicrophoneError) {
-            try await microphone.beginTake()
+            try await microphone.beginTake(capped: true)
         } catch {
             if status == .starting, error != .closed {
                 outputMode = .text

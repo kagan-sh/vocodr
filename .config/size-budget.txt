@@ -56,10 +56,12 @@
 # +48: ClipboardPaste keeps the saved clipboard across the pre-post delay and supersedes overlapping pastes.
 # +2: dictation rebind clears only the taken-shortcut failure it showed.
 # +7: Call Mode keeps its secure-input notice and reports a refused Return separately from a refused paste.
-total 11370
+# +6: a dictation take is capped and finishes itself when it reaches the length limit.
+total 11376
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
-file Sources/Vocodr/Dictation/Dictation.swift 381
+# +3: a take that reaches the length limit finishes and pastes like a release.
+file Sources/Vocodr/Dictation/Dictation.swift 384
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
 file Sources/Vocodr/Voice/Voice.swift 332
 # +6: the call pill shows its notice, and the pill reports its measured capsule size for edge clamping.
