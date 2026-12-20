@@ -122,12 +122,13 @@ private struct SidecarView: View {
             .font(.callout)
             .foregroundStyle(palette.ink)
             if kind == .paste && !allowed {
-                Text("Already on? Switch it off, remove it with **-**, then drag Vocodr back in.")
+                Text("Already on? Switch it off, remove it with **-**, then add Vocodr again with **+**.")
                     .font(.caption)
                     .foregroundStyle(palette.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(
-                        "Already on? Switch it off, remove it with the minus button, then drag Vocodr back in.")
+                        "Already on? Switch it off, remove it with the minus button, then add Vocodr again with the plus button."
+                    )
             }
             HStack(spacing: 8) {
                 Circle()
@@ -165,10 +166,19 @@ private struct SidecarView: View {
                 .frame(width: 52, height: 52)
                 .offset(x: nudged ? -8 : 0)
                 .onDrag { NSItemProvider(object: Bundle.main.bundleURL as NSURL) }
-                .accessibilityLabel("Vocodr app icon, drag it into the list")
-            Text("**Drag me** into the list if Vocodr is not there.")
-                .font(.caption)
-                .foregroundStyle(palette.inkSoft)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("**Drag me** into the list, or click **+** and choose Vocodr.")
+                    .font(.caption)
+                    .foregroundStyle(palette.inkSoft)
+                Button("Show in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+                }
+                .buttonStyle(.plain)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(palette.accent)
+                .accessibilityLabel("Show Vocodr in Finder")
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
