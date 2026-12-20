@@ -32,6 +32,21 @@ struct SetupTests {
         #expect(!Self.ready.opensAtLaunch(dismissed: false))
     }
 
+    @Test(arguments: [
+        (missing { $0.microphone = .notAsked }, SetupItem.microphone),
+        (missing { $0.microphone = .denied }, SetupItem.microphone),
+        (missing { $0.canPaste = false }, SetupItem.paste),
+        (missing { $0.hasHearing = false }, SetupItem.models),
+        (missing { $0.hasVoice = false }, SetupItem.models),
+        (missing { $0.hasCLI = false }, SetupItem.cli),
+    ])
+    func reportsEachMissingItemAsNotReady(state: SetupState, item: SetupItem) {
+        #expect(!state.isReady(item))
+        #expect(state.readyCount == 3)
+        #expect(!state.isAllReady)
+        #expect(state.progressLabel == "3 / 4 READY")
+    }
+
     @Test func tracksFourItemsAndReadyProgressLabel() {
         let partial = SetupState(
             microphone: .allowed, canPaste: true, hasHearing: true, hasVoice: false, hasCLI: false
@@ -58,17 +73,26 @@ struct SetupTests {
             ])
     }
 
-    @Test func modelsProgressFormatsPercentAndETA() {
+    @Test func modelsProgressFormatsPercentClampsAndHandlesSubSecondETA() {
         let withETA = SetupModelsProgress(label: "Caramel-2", fraction: 0.424, timeLeft: .seconds(14))
         #expect(withETA.percent == 42)
         #expect(withETA.detailText.contains("Caramel-2"))
         #expect(withETA.detailText.contains("42%"))
         #expect(withETA.detailText.contains("left"))
 
-        let clamped = SetupModelsProgress(label: "Installing uv", fraction: 1.4, timeLeft: nil)
-        #expect(clamped.clampedFraction == 1)
-        #expect(clamped.percent == 100)
-        #expect(clamped.detailText == "Installing uv · 100%")
+        let clampedHigh = SetupModelsProgress(label: "Installing uv", fraction: 1.4, timeLeft: nil)
+        #expect(clampedHigh.clampedFraction == 1)
+        #expect(clampedHigh.percent == 100)
+        #expect(clampedHigh.detailText == "Installing uv · 100%")
+
+        let clampedLow = SetupModelsProgress(label: "Parakeet", fraction: -0.2, timeLeft: nil)
+        #expect(clampedLow.clampedFraction == 0)
+        #expect(clampedLow.percent == 0)
+        #expect(clampedLow.detailText == "Parakeet · 0%")
+
+        let subSecond = SetupModelsProgress(label: "Caramel-2", fraction: 0.99, timeLeft: .milliseconds(500))
+        #expect(subSecond.detailText == "Caramel-2 · 99%")
+        #expect(!subSecond.detailText.contains("left"))
     }
 
     @Test(arguments: [

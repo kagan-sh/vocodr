@@ -29,6 +29,9 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private var window: NSWindow?
     @ObservationIgnored private var sidecar: PermissionSidecar?
+    @ObservationIgnored private var permissionPoll: Task<Void, Never>?
+    @ObservationIgnored private var cliRefreshTask: Task<Void, Never>?
+    @ObservationIgnored private var returnTask: Task<Void, Never>?
 
     init(
         dictation: Dictation, voice: Voice, preferences: Preferences, library: ModelLibrary, devices: AudioDevices,
@@ -103,6 +106,11 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        permissions.refresh()
+        uv.refresh()
+        startLiveMeter()
+        startPermissionPolling()
+        startCLIRefresh()
     }
 
     func close(dismissing: Bool = false) {
@@ -120,6 +128,10 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        permissionPoll?.cancel()
+        permissionPoll = nil
+        cliRefreshTask?.cancel()
+        cliRefreshTask = nil
         stopLiveMeter()
         closeSidecar()
         NSApp.demoteIfNoWindows(excluding: window)
@@ -150,8 +162,10 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
 
     func permissionAllowed(_ kind: PermissionSidecar.Kind) {
         guard sidecar?.kind == kind else { return }
-        Task {
+        returnTask?.cancel()
+        returnTask = Task {
             try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
             backToSetup()
         }
     }
@@ -180,42 +194,51 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
 
     func cancelModelsDownload() {
         pendingVoiceDownload = false
+        uv.cancel()
         library.cancel(preferences.hearingModel)
         library.cancel(preferences.voiceModel)
     }
 
-    func refreshCLI() async {
-        let found = await Self.findCLI()
-        cliCommand = found
-        cliInstalledOnPath = found == "vocodr"
+    func installCLI() {
+        switch SetupCLI.install() {
+        case .linked(let path):
+            cliMessage = nil
+            startCLIRefresh(linkedAt: path)
+        case .failed(let message):
+            cliMessage = message
+        }
     }
 
-    func installCLI() {
-        let source = Bundle.main.bundleURL.appending(path: "Contents/Helpers/vocodr")
-        let files = FileManager.default
-        let candidates = [
-            URL(filePath: "/opt/homebrew/bin/vocodr"),
-            URL(filePath: "/usr/local/bin/vocodr"),
-            files.homeDirectoryForCurrentUser.appending(path: ".local/bin/vocodr"),
-        ]
-        for destination in candidates {
-            let folder = destination.deletingLastPathComponent()
-            if destination.path.hasPrefix(files.homeDirectoryForCurrentUser.path) {
-                try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+    // Grants change in System Settings without notifying the app, so poll while setup is open.
+    private func startPermissionPolling() {
+        permissionPoll?.cancel()
+        permissionPoll = Task { [weak self] in
+            while !Task.isCancelled, let self {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { break }
+                permissions.refresh()
             }
-            guard files.isWritableFile(atPath: folder.path(percentEncoded: false)) else { continue }
-            try? files.removeItem(at: destination)
-            do {
-                try files.createSymbolicLink(at: destination, withDestinationURL: source)
+        }
+    }
+
+    private func startCLIRefresh(linkedAt: String? = nil) {
+        cliRefreshTask?.cancel()
+        cliRefreshTask = Task { [weak self] in
+            let found = await SetupCLI.findOnPath()
+            guard !Task.isCancelled, let self else { return }
+            if found == "vocodr" {
                 cliCommand = "vocodr"
                 cliInstalledOnPath = true
                 cliMessage = nil
-                return
-            } catch {
-                continue
+            } else {
+                cliCommand = linkedAt ?? found
+                cliInstalledOnPath = false
+                if let linkedAt {
+                    let folder = URL(filePath: linkedAt).deletingLastPathComponent().path(percentEncoded: false)
+                    cliMessage = "Linked at \(linkedAt). Add \(folder) to your PATH."
+                }
             }
         }
-        cliMessage = "Could not link automatically. Link Contents/Helpers/vocodr into your PATH."
     }
 
     private func showSidecar(kind: PermissionSidecar.Kind) {
@@ -236,6 +259,8 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     private func closeSidecar() {
+        returnTask?.cancel()
+        returnTask = nil
         sidecar?.close()
         sidecar = nil
     }
@@ -252,6 +277,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
         window.styleMask = [.titled, .closable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
+        window.isMovableByWindowBackground = true
         window.title = "Vocodr Setup"
         window.identifier = Self.windowID
         window.isReleasedWhenClosed = false
@@ -259,21 +285,5 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
         window.delegate = self
         window.center()
         return window
-    }
-
-    // Login shell lookup checks the user's real PATH rather than launchd's minimal PATH.
-    private static func findCLI() async -> String {
-        let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        let lookup = Task {
-            try await ChildProcess.run(
-                URL(filePath: shell), ["-ilc", "command -v vocodr"], output: FileHandle.nullDevice)
-        }
-        let timeout = Task {
-            try await Task.sleep(for: .seconds(3))
-            lookup.cancel()
-        }
-        defer { timeout.cancel() }
-        if (try? await lookup.value) == 0 { return "vocodr" }
-        return Bundle.main.bundleURL.appending(path: "Contents/Helpers/vocodr").path(percentEncoded: false)
     }
 }

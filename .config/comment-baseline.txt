@@ -37,12 +37,10 @@ Sources/Vocodr/Settings/Pickers.swift 2
 Sources/Vocodr/Settings/SettingsSidebar.swift 3
 Sources/Vocodr/Settings/SettingsView.swift 3
 Sources/Vocodr/Settings/ShortcutRecorder.swift 3
-Sources/Vocodr/Setup/PermissionSidecar.swift 5
+Sources/Vocodr/Setup/PermissionSidecar.swift 2
 Sources/Vocodr/Setup/Permissions.swift 2
-Sources/Vocodr/Setup/SetupFinishSteps.swift 3
-Sources/Vocodr/Setup/SetupModelsStep.swift 3
-Sources/Vocodr/Setup/SetupPresenter.swift 8
-Sources/Vocodr/Setup/SetupView.swift 7
+Sources/Vocodr/Setup/SetupPresenter.swift 6
+Sources/Vocodr/Setup/SetupView.swift 1
 Sources/Vocodr/Setup/UVInstall.swift 2
 Sources/Vocodr/Voice/Audition.swift 2
 Sources/Vocodr/Voice/FileSpeech.swift 2
@@ -70,7 +68,7 @@ Sources/VocodrCore/Pill.swift 4
 Sources/VocodrCore/Preferences.swift 3
 Sources/VocodrCore/RestartGuard.swift 3
 Sources/VocodrCore/Sentences.swift 4
-Sources/VocodrCore/Setup.swift 9
+Sources/VocodrCore/Setup.swift 5
 Sources/VocodrCore/Shortcut.swift 1
 Sources/VocodrCore/SpeechQueue.swift 9
 Sources/VocodrCore/SpokenText.swift 10

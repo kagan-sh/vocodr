@@ -2,6 +2,83 @@ import AppKit
 import SwiftUI
 import VocodrCore
 
+struct SetupMicrophoneRow: View {
+    let setup: SetupPresenter
+    let palette: SetupPalette
+
+    var body: some View {
+        let access = setup.permissions.microphone
+        let shortcut = setup.preferences.talkShortcut.label
+        let subtitle: String =
+            switch access {
+            case .allowed:
+                if let name = setup.currentMicrophoneName {
+                    "\(name) · Listens only when you hold \(shortcut)"
+                } else {
+                    "Listens only when you hold \(shortcut)"
+                }
+            case .notAsked:
+                "Listens only when you hold \(shortcut). Nothing leaves this Mac."
+            case .denied:
+                "Turn on Vocodr under Privacy & Security › Microphone."
+            }
+        SetupHairlineRow(
+            number: SetupItem.microphone.number,
+            title: SetupItem.microphone.title,
+            subtitle: subtitle,
+            isReady: access == .allowed,
+            palette: palette
+        ) {
+            EmptyView()
+        } action: {
+            switch access {
+            case .allowed:
+                SetupReadyBadge(label: "Ready", palette: palette)
+            case .notAsked:
+                Button("Allow") { Task { await setup.allowMicrophone() } }
+                    .buttonStyle(SetupOutlineButtonStyle(palette: palette))
+                    .accessibilityLabel("Allow microphone access")
+            case .denied:
+                Button("Open Settings") { setup.openMicrophoneSettings() }
+                    .buttonStyle(SetupOutlineButtonStyle(palette: palette))
+                    .accessibilityLabel("Open Microphone privacy settings")
+            }
+        }
+    }
+}
+
+struct SetupPasteRow: View {
+    let setup: SetupPresenter
+    let palette: SetupPalette
+
+    var body: some View {
+        let allowed = setup.permissions.canPaste
+        let pane = SetupState.pastePaneName(
+            macOSMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+        let subtitle =
+            allowed
+            ? "Pastes into any focused chat box and restores your clipboard."
+            : "Allow Vocodr in Privacy & Security › \(pane). If already on, toggle off, remove with -, and add back."
+        SetupHairlineRow(
+            number: SetupItem.paste.number,
+            title: SetupItem.paste.title,
+            subtitle: subtitle,
+            isReady: allowed,
+            palette: palette
+        ) {
+            EmptyView()
+        } action: {
+            if allowed {
+                SetupReadyBadge(label: "Ready", palette: palette)
+            } else {
+                Button("Open Settings") { setup.openPasteSettings() }
+                    .buttonStyle(SetupOutlineButtonStyle(palette: palette))
+                    .accessibilityLabel("Open \(pane) settings for paste access")
+            }
+        }
+    }
+}
+
 struct SetupModelsRow: View {
     let setup: SetupPresenter
     let palette: SetupPalette
@@ -109,6 +186,7 @@ struct SetupCLIRow: View {
                     .strokeBorder(palette.rule, lineWidth: 1)
             )
             .padding(.top, 5)
+            .onChange(of: skillCommand) { _, _ in copied = false }
         } action: {
             if ready {
                 SetupReadyBadge(label: "Installed", palette: palette)
@@ -150,8 +228,6 @@ struct SetupVoiceCheckBar: View {
             .opacity(!speaking && !canTestVoice ? 0.45 : 1)
 
             if !state.lacksEssentials {
-                Button("Settings") { setup.openSettings() }
-                    .buttonStyle(SetupOutlineButtonStyle(palette: palette, minWidth: 74))
                 Button("Done") { setup.finish() }
                     .buttonStyle(SetupPrimaryButtonStyle(palette: palette))
                     .keyboardShortcut(.defaultAction)

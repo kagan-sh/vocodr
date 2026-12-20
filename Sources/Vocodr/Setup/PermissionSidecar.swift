@@ -48,6 +48,7 @@ final class PermissionSidecar {
                 }
                 permissions.refresh()
                 try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { break }
             }
         }
     }

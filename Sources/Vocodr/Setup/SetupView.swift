@@ -13,25 +13,17 @@ struct SetupView: View {
         VStack(alignment: .leading, spacing: 0) {
             chrome(state: state, palette: palette)
             intro(palette: palette)
-            microphoneRow(palette: palette)
-            pasteRow(palette: palette)
+            SetupMicrophoneRow(setup: setup, palette: palette)
+            SetupPasteRow(setup: setup, palette: palette)
             SetupModelsRow(setup: setup, palette: palette)
             SetupCLIRow(setup: setup, palette: palette)
             SetupVoiceCheckBar(setup: setup, palette: palette)
         }
+        .ignoresSafeArea(.container, edges: .top)
         .frame(width: 540)
         .background(HatchedPaperBackground(palette: palette))
         .tint(palette.accent)
         .onExitCommand { setup.close() }
-        .task {
-            await setup.refreshCLI()
-            await watchPermissions()
-        }
-        .onAppear {
-            setup.uv.refresh()
-            setup.startLiveMeter()
-        }
-        .onDisappear { setup.stopLiveMeter() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             setup.permissions.refresh()
             setup.uv.refresh()
@@ -57,11 +49,18 @@ struct SetupView: View {
                 .tracking(-0.045 * 15)
                 .foregroundStyle(palette.ink)
                 .accessibilityLabel("Vocodr")
-            HStack {
+            HStack(spacing: 10) {
                 Spacer()
                 Text(state.progressLabel)
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(palette.inkSoft)
+                    .accessibilityLabel("\(state.readyCount) of \(state.totalCount) setup items ready")
+                Button("Open Settings", systemImage: "gearshape") { setup.openSettings() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.inkSoft)
+                    .help("Open Settings")
             }
         }
         .frame(height: 44)
@@ -88,82 +87,6 @@ struct SetupView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) {
             Rectangle().fill(palette.rule).frame(height: 1)
-        }
-    }
-
-    private func microphoneRow(palette: SetupPalette) -> some View {
-        let access = setup.permissions.microphone
-        let shortcut = setup.preferences.talkShortcut.label
-        let subtitle: String =
-            switch access {
-            case .allowed:
-                if let name = setup.currentMicrophoneName {
-                    "\(name) · Listens only when you hold \(shortcut)"
-                } else {
-                    "Listens only when you hold \(shortcut)"
-                }
-            case .notAsked:
-                "Listens only when you hold \(shortcut). Nothing leaves this Mac."
-            case .denied:
-                "Turn on Vocodr under Privacy & Security › Microphone."
-            }
-        return SetupHairlineRow(
-            number: SetupItem.microphone.number,
-            title: SetupItem.microphone.title,
-            subtitle: subtitle,
-            isReady: access == .allowed,
-            palette: palette
-        ) {
-            EmptyView()
-        } action: {
-            switch access {
-            case .allowed:
-                SetupReadyBadge(label: "Ready", palette: palette)
-            case .notAsked:
-                Button("Allow") { Task { await setup.allowMicrophone() } }
-                    .buttonStyle(SetupOutlineButtonStyle(palette: palette))
-                    .accessibilityLabel("Allow microphone access")
-            case .denied:
-                Button("Open Settings") { setup.openMicrophoneSettings() }
-                    .buttonStyle(SetupOutlineButtonStyle(palette: palette))
-                    .accessibilityLabel("Open Microphone privacy settings")
-            }
-        }
-    }
-
-    private func pasteRow(palette: SetupPalette) -> some View {
-        let allowed = setup.permissions.canPaste
-        let pane = SetupState.pastePaneName(
-            macOSMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
-        let subtitle =
-            allowed
-            ? "Pastes into any focused chat box and restores your clipboard."
-            : "Allow Vocodr in Privacy & Security › \(pane). If already on, toggle off, remove with -, and add back."
-        return SetupHairlineRow(
-            number: SetupItem.paste.number,
-            title: SetupItem.paste.title,
-            subtitle: subtitle,
-            isReady: allowed,
-            palette: palette
-        ) {
-            EmptyView()
-        } action: {
-            if allowed {
-                SetupReadyBadge(label: "Ready", palette: palette)
-            } else {
-                Button("Open Settings") { setup.openPasteSettings() }
-                    .buttonStyle(SetupOutlineButtonStyle(palette: palette))
-                    .accessibilityLabel("Open \(pane) settings for paste access")
-            }
-        }
-    }
-
-    // Grants change in System Settings without notifying the app, so poll while setup is open.
-    private func watchPermissions() async {
-        setup.permissions.refresh()
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(500))
-            setup.permissions.refresh()
         }
     }
 }

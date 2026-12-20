@@ -4,13 +4,13 @@ struct SetupPalette {
     let isDark: Bool
     init(colorScheme: ColorScheme) { isDark = colorScheme == .dark }
 
-    var background: Color { isDark ? Color(hex: 0x0E1424) : Color(hex: 0xF4EFE5) }
+    var background: Color { isDark ? Pedal.deepNavy : Color(hex: 0xF4EFE5) }
     var hatch: Color { isDark ? Pedal.cream.opacity(0.026) : Pedal.navy.opacity(0.026) }
     var ink: Color { isDark ? Pedal.cream : Pedal.navy }
     var inkSoft: Color { isDark ? Color(hex: 0x8F98AC) : Color(hex: 0x565F73) }
     var rule: Color { isDark ? Pedal.cream.opacity(0.13) : Pedal.navy.opacity(0.14) }
     var ruleStrong: Color { isDark ? Pedal.cream.opacity(0.26) : Pedal.navy.opacity(0.28) }
-    var rowHover: Color { isDark ? Pedal.cream.opacity(0.035) : Pedal.navy.opacity(0.03) }
+    var rowHover: Color { isDark ? Pedal.cream.opacity(0.04) : Pedal.navy.opacity(0.04) }
     var chipBackground: Color { isDark ? Pedal.cream.opacity(0.05) : Pedal.navy.opacity(0.05) }
     var accent: Color { isDark ? Pedal.ember : Color(hex: 0xC95B29) }
     var ready: Color { isDark ? Color(hex: 0x38C98A) : Color(hex: 0x1E9E68) }
@@ -47,7 +47,6 @@ struct SetupHairlineRow<Detail: View, Action: View>: View {
     let palette: SetupPalette
     @ViewBuilder let detail: Detail
     @ViewBuilder let action: Action
-    @State private var isHovering = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
@@ -69,9 +68,7 @@ struct SetupHairlineRow<Detail: View, Action: View>: View {
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 15)
-        .background(isHovering ? palette.rowHover : .clear)
         .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
-        .onHover { isHovering = $0 }
     }
 }
 
@@ -95,6 +92,17 @@ struct SetupOutlineButtonStyle: ButtonStyle {
     var minWidth: CGFloat = 88
 
     func makeBody(configuration: Configuration) -> some View {
+        OutlineButtonBody(configuration: configuration, palette: palette, minWidth: minWidth)
+    }
+}
+
+private struct OutlineButtonBody: View {
+    let configuration: ButtonStyle.Configuration
+    let palette: SetupPalette
+    let minWidth: CGFloat
+    @State private var isHovering = false
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
         configuration.label
             .font(.system(size: 12, weight: .semibold))
@@ -102,9 +110,10 @@ struct SetupOutlineButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .frame(minWidth: minWidth)
-            .background(shape.fill(configuration.isPressed ? palette.rowHover : .clear))
-            .overlay(shape.strokeBorder(palette.ruleStrong, lineWidth: 1))
+            .background(shape.fill(configuration.isPressed || isHovering ? palette.rowHover : .clear))
+            .overlay(shape.strokeBorder(isHovering ? palette.ink : palette.ruleStrong, lineWidth: 1))
             .opacity(configuration.isPressed ? 0.8 : 1)
+            .onHover { isHovering = $0 }
     }
 }
 

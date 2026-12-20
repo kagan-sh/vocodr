@@ -13,6 +13,7 @@ final class UVInstall {
     }
 
     private(set) var state = State.missing
+    @ObservationIgnored private var installTask: Task<Void, Never>?
 
     init() {
         refresh()
@@ -31,14 +32,23 @@ final class UVInstall {
     func install() {
         if case .installing = state { return }
         state = .installing(0)
-        Task {
+        installTask = Task {
+            defer { installTask = nil }
             do {
                 try await UV.install { [weak self] bytes in await self?.advance(to: bytes) }
+                guard !Task.isCancelled else { return }
                 state = .found
             } catch {
+                guard !Task.isCancelled else { return }
                 state = .failed(error.localizedDescription)
             }
         }
+    }
+
+    func cancel() {
+        installTask?.cancel()
+        installTask = nil
+        if case .installing = state { state = .missing }
     }
 
     private func advance(to bytes: Int64) {

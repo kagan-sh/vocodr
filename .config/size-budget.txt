@@ -26,7 +26,8 @@
 # +372: custom word dictionary in Core, `vocodr dict` CLI/socket, dictation/live-transcript rewrite, and Settings page.
 # +401: parallel chat identity flags (--from/--color/--voice), utterance queue skip/stop, dark-surface contrast lift, voice fallback, and badged pill.
 # +562: hands-free Call Mode (CallTurnDetector with post-speech echo cooldown, 1s Silero VAD tail window, speaker-ratio barge-in, emerald pill, menu bar, Settings).
-total 10211
+# +80: aligned 1-card setup window with dark/light hatched palette, dual-pane PermissionSidecar, uv cancel, and SetupCLI PATH verification.
+total 10291
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 file Sources/Vocodr/Dictation/Dictation.swift 367
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
