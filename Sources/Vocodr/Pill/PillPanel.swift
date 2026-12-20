@@ -67,9 +67,11 @@ final class PillPanel: NSPanel {
         guard size.width > 0, size.height > 0, size != pillSize else { return }
         let pill = pillOrigin(forPanelOrigin: frame.origin)
         pillSize = size
-        guard isVisible, !isDragging, let visibleFrame = currentVisibleFrame() else { return }
-        let clamped = PillPosition.clampedOrigin(pill, in: visibleFrame, pillSize: pillSize)
-        setFrameOrigin(panelOrigin(forPillOrigin: clamped))
+        clampOrigin(pill)
+    }
+
+    func reclampToScreen() {
+        clampOrigin(pillOrigin(forPanelOrigin: frame.origin))
     }
 
     override func sendEvent(_ event: NSEvent) {
@@ -147,6 +149,12 @@ final class PillPanel: NSPanel {
 
     private func currentVisibleFrame() -> NSRect? {
         (NSScreen.screens.first { $0.frame.intersects(frame) } ?? screen ?? FrontScreen.find())?.visibleFrame
+    }
+
+    private func clampOrigin(_ pill: NSPoint) {
+        guard isVisible, !isDragging, let visibleFrame = currentVisibleFrame() else { return }
+        let clamped = PillPosition.clampedOrigin(pill, in: visibleFrame, pillSize: pillSize)
+        setFrameOrigin(panelOrigin(forPillOrigin: clamped))
     }
 
     private func move(to target: NSPoint, animated: Bool) {

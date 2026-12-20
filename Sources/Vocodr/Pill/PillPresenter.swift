@@ -21,6 +21,7 @@ final class PillPresenter {
     @ObservationIgnored private var isFadingOut = false
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
     @ObservationIgnored private var escapeGesture = EscapeGesture()
+    @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
     @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge, time in
         guard edge == .press, let self else { return }
         switch pill {
@@ -51,6 +52,13 @@ final class PillPresenter {
         follow()
         followPosition()
         warm()
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.panel.reclampToScreen()
+            }
+        }
     }
 
     // Builds the panel and its glass now, so the first press does not wait for them.
