@@ -17,6 +17,7 @@ Press **Esc** anytime to cancel while listening, cancel a pending auto-send, or 
 Vocodr runs in the menu bar with no Dock icon (a Dock icon appears only while Settings or Setup is open).
 
 - **Menu bar icon:** Shows when Vocodr is ready, loading, listening, or speaking.
+- **Dub mode (`Tab`):** Tap **Tab** while listening to switch between `Text` and `Dub` (`⌘Tab` stays reserved for app switching if your talk shortcut uses `⌘`). Vocodr re-voices your speech in your local voice and pastes an `.m4a` voice clip into apps like Telegram or Slack (without the agent voice cue). Resets to `Text` on the next take.
 - **Voice Cue for Agents:** Toggle this off in the menu bar when dictating into non-agent apps (Slack, Mail, Notes) so only your plain words are pasted.
 - **Paste Last Dictation:** Re-pastes your last take (if transcription failed, Vocodr keeps the audio so you can retry).
 - **Read Aloud service:** Select text in any macOS app and choose **Services › Read Aloud with Vocodr**.
@@ -56,12 +57,14 @@ The `vocodr` CLI lives inside `Vocodr.app/Contents/Helpers/vocodr` (linked into 
 vocodr say "Found it. The tests pass now."
 echo "Done." | vocodr say
 vocodr say --tone happy "All checks are green."   # normal, serious, thinking, or happy
+vocodr export --out reply.m4a "Meet me in ten."   # render .m4a or .wav with the active voice
+echo "Done." | vocodr export -o reply.wav
 vocodr stop                                       # stop speaking and clear the queue
 vocodr status                                     # {"queued":0,"state":"ready","voice":"caramel-2-male"}
 vocodr skill                                      # print the voice rules (works without the app)
 ```
 
-If Vocodr isn't running, `vocodr say`, `stop`, and `status` launch it in the background automatically over a user-only Unix socket (`~/Library/Application Support/Vocodr/vocodr.sock`, mode `0600`).
+If Vocodr isn't running, `vocodr say`, `export`, `stop`, and `status` launch it in the background automatically over a user-only Unix socket (`~/Library/Application Support/Vocodr/vocodr.sock`, mode `0600`).
 
 To give Claude Code the voice rules up front:
 
