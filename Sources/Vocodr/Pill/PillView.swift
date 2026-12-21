@@ -211,10 +211,7 @@ private struct CallContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
-                Circle()
-                    .fill(Self.emerald)
-                    .frame(width: 8, height: 8)
-                    .accessibilityHidden(true)
+                Circle().fill(Self.emerald).frame(width: 8, height: 8).accessibilityHidden(true)
                 if phase == .thinking {
                     ProgressView()
                         .controlSize(.small)
@@ -236,7 +233,7 @@ private struct CallContent: View {
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(Self.emerald.opacity(lock == nil ? 0 : 0.22), in: Capsule())
-                .overlay(Capsule().strokeBorder(Self.emerald.opacity(0.5), lineWidth: 0.75))
+                .overlay(Capsule().strokeBorder(Self.emerald.opacity(lock == nil ? 0.25 : 0.5), lineWidth: 0.75))
                 Text("esc to end")
                     .foregroundStyle(Pedal.dim)
                     .fixedSize()
@@ -245,15 +242,18 @@ private struct CallContent: View {
                 Text(notice).font(.caption).foregroundStyle(Pedal.cream.opacity(0.85)).lineLimit(2)
             }
         }
+        .padding(.vertical, 6)
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(announcement ?? "Call mode")
+        .accessibilityHint(lock == nil ? "Click to lock to the focused field." : "Click to unlock and follow focus.")
     }
 
     private var lockTitle: Text {
         guard let lock else { return Text("Follows focus") }
-        let place = Text(lock.place.map { "  \($0)" } ?? "").foregroundStyle(Pedal.cream.opacity(0.6))
-        return Text("\(Text(lock.app).fontWeight(.semibold))\(place)")
+        let app = Text(lock.app).fontWeight(.semibold)
+        guard let place = lock.place else { return app }
+        return Text("\(app)\(Text("  \(place)").foregroundStyle(Pedal.cream.opacity(0.6)))")
     }
 
     private var label: String {

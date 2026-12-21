@@ -265,8 +265,11 @@ final class CallModeController {
     }
 
     private func send(_ text: String, session: Int) async throws {
+        var posted = false
         let deliver = {
+            guard session == self.sessionID, !Task.isCancelled, self.isActive else { return }
             try await self.paster.paste(text)
+            posted = true
             try await Task.sleep(for: Self.postPasteDelay)
             guard session == self.sessionID, !Task.isCancelled, self.isActive else { return }
             do {
@@ -277,10 +280,14 @@ final class CallModeController {
             }
         }
         guard let field = lockedField else { return try await deliver() }
-        let previous = FocusedField.current()
+        var previous: FocusedField?
         let outcome = try await LockedDelivery.run(
-            isGone: { field.isGone }, isFocused: { field.isFocused }, focus: { await field.focus() },
-            deliver: deliver, handBack: { await field.handBack(to: previous) })
+            isGone: { field.isGone }, isFocused: { field.isFocused },
+            focus: {
+                previous = FocusedField.current()
+                return await field.focus()
+            },
+            deliver: deliver, handBack: { await field.handBack(to: previous, waitForKeys: posted) })
         switch outcome {
         case .delivered: break
         case .gone: throw PasteRefusal.lockGone

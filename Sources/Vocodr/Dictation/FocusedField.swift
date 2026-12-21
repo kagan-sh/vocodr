@@ -10,6 +10,7 @@ struct FocusedField {
     private static let postedKeysLandWithin: Duration = .milliseconds(200)
 
     let app: NSRunningApplication
+    private let root: AXUIElement
     private let window: AXUIElement?
     private let element: AXUIElement?
 
@@ -19,8 +20,11 @@ struct FocusedField {
         AXUIElementSetMessagingTimeout(root, messagingTimeout)
         return FocusedField(
             app: app,
-            window: element(root, kAXFocusedWindowAttribute),
-            element: element(root, kAXFocusedUIElementAttribute).flatMap { isSecure($0) ? nil : $0 }
+            root: root,
+            window: element(root, kAXFocusedWindowAttribute, timeout: true),
+            element: element(root, kAXFocusedUIElementAttribute, timeout: true).flatMap {
+                string($0, kAXSubroleAttribute) == kAXSecureTextFieldSubrole ? nil : $0
+            }
         )
     }
 
@@ -34,22 +38,24 @@ struct FocusedField {
     }
 
     var isGone: Bool {
-        app.isTerminated || [window, element].contains { $0.map(Self.isInvalid) ?? false }
+        app.isTerminated || window.map(Self.isInvalid) == true || element.map(Self.isInvalid) == true
     }
 
     var isFocused: Bool {
         guard NSWorkspace.shared.frontmostApplication == app else { return false }
-        let root = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(root, Self.messagingTimeout)
-        return Self.matches(window, Self.element(root, kAXFocusedWindowAttribute))
-            && Self.matches(element, Self.element(root, kAXFocusedUIElementAttribute))
+        return matches(window, attribute: kAXFocusedWindowAttribute)
+            && matches(element, attribute: kAXFocusedUIElementAttribute)
     }
 
     func focus() async -> Bool {
+        guard !app.isTerminated else { return false }
         app.activate()
         if let window {
             AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
             AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        }
+        if let element, NSWorkspace.shared.frontmostApplication == app {
+            AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         }
         let deadline = ContinuousClock.now + Self.focusWait
         while !isFocused {
@@ -63,24 +69,25 @@ struct FocusedField {
         return true
     }
 
-    func handBack(to previous: FocusedField?) async {
-        try? await Task.sleep(for: Self.postedKeysLandWithin)
-        guard let previous, NSWorkspace.shared.frontmostApplication == app else { return }
+    func handBack(to previous: FocusedField?, waitForKeys: Bool) async {
+        guard let previous, !previous.app.isTerminated, NSWorkspace.shared.frontmostApplication == app else { return }
+        if waitForKeys { try? await Task.sleep(for: Self.postedKeysLandWithin) }
+        guard NSWorkspace.shared.frontmostApplication == app else { return }
         _ = await previous.focus()
     }
 
-    private static func matches(_ locked: AXUIElement?, _ focused: AXUIElement?) -> Bool {
+    private func matches(_ locked: AXUIElement?, attribute: String) -> Bool {
         guard let locked else { return true }
-        return focused.map { CFEqual(locked, $0) } ?? false
+        return Self.element(root, attribute, timeout: false).map { CFEqual(locked, $0) } ?? false
     }
 
-    private static func element(_ parent: AXUIElement, _ attribute: String) -> AXUIElement? {
+    private static func element(_ parent: AXUIElement, _ attribute: String, timeout: Bool) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(parent, attribute as CFString, &value) == .success,
             let value, CFGetTypeID(value) == AXUIElementGetTypeID()
         else { return nil }
         let element = unsafeDowncast(value, to: AXUIElement.self)
-        AXUIElementSetMessagingTimeout(element, messagingTimeout)
+        if timeout { AXUIElementSetMessagingTimeout(element, messagingTimeout) }
         return element
     }
 
@@ -88,10 +95,6 @@ struct FocusedField {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         return value as? String
-    }
-
-    private static func isSecure(_ element: AXUIElement) -> Bool {
-        string(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole
     }
 
     private static func isInvalid(_ element: AXUIElement) -> Bool {

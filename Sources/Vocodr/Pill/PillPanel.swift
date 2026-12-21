@@ -51,6 +51,8 @@ final class PillPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     func show(at position: PillPosition?) {
+        pendingClick?.cancel()
+        pendingClick = nil
         dragAnchor = nil
         didDrag = false
         pendingPosition = nil
@@ -103,6 +105,7 @@ final class PillPanel: NSPanel {
         switch event.type {
         case .leftMouseDown:
             pendingClick?.cancel()
+            pendingClick = nil
             if event.clickCount >= 2 {
                 dragAnchor = nil
                 didDrag = false

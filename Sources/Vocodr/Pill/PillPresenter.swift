@@ -169,11 +169,10 @@ final class PillPresenter {
         } else if case .call(_, let previousNotice, let previousLock) = previous,
             case .call(_, let currentNotice, let currentLock) = next
         {
-            if currentLock != previousLock {
-                AccessibilityNotification.Announcement(Pill.lockAnnouncement(currentLock)).post()
-            }
             if currentNotice != previousNotice, let currentNotice {
                 AccessibilityNotification.Announcement(currentNotice).post()
+            } else if currentLock != previousLock {
+                AccessibilityNotification.Announcement(Pill.lockAnnouncement(currentLock)).post()
             }
         } else if let announcement = next.announcement {
             AccessibilityNotification.Announcement(announcement).post()

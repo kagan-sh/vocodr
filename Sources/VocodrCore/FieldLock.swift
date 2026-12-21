@@ -8,8 +8,12 @@ public struct LockName: Equatable, Sendable {
         self.place = trimmed.isEmpty || trimmed.caseInsensitiveCompare(app) == .orderedSame ? nil : trimmed
     }
 
+    private static let maxLabelLength = 40
+
     public var label: String {
-        place.map { "\(app) · \($0)" } ?? app
+        let full = place.map { "\(app) · \($0)" } ?? app
+        guard full.count > Self.maxLabelLength else { return full }
+        return "\(full.prefix(Self.maxLabelLength - 1))…"
     }
 
     public var spoken: String {
@@ -32,11 +36,11 @@ public enum LockedDelivery {
         deliver: () async throws -> Void,
         handBack: () async -> Void
     ) async throws -> Outcome {
-        if isGone() { return .gone }
         if isFocused() {
             try await deliver()
             return .delivered
         }
+        if isGone() { return .gone }
         guard await focus() else {
             await handBack()
             return isGone() ? .gone : .unreachable
