@@ -5,6 +5,8 @@ import VocodrCore
 enum PasteRefusal: Error {
     case secureInput
     case noAccessibility
+    case lockGone
+    case lockUnreachable
 
     var message: String {
         switch self {
@@ -14,6 +16,10 @@ enum PasteRefusal: Error {
             let pane = SetupState.pastePaneName(
                 macOSMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
             return "Allow Vocodr in Privacy & Security > \(pane), then try again."
+        case .lockGone:
+            return "The locked field is gone. Not pasted; following focus now."
+        case .lockUnreachable:
+            return "Could not reach the locked field. Not pasted."
         }
     }
 }

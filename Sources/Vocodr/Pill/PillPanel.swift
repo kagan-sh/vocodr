@@ -18,6 +18,7 @@ final class PillPanel: NSPanel {
     var onMove: ((PillPosition?) -> Void)?
     var onRecenter: (() -> Void)?
     var onDragEnd: (() -> Void)?
+    var onClick: (() -> Void)?
 
     var isDragging: Bool { dragAnchor != nil }
 
@@ -25,6 +26,7 @@ final class PillPanel: NSPanel {
     private var didDrag = false
     private var pillSize = CGSize.zero
     private var pendingPosition: (position: PillPosition, visibleFrame: NSRect)?
+    private var pendingClick: Task<Void, Never>?
 
     init(content: some View) {
         super.init(
@@ -49,6 +51,8 @@ final class PillPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     func show(at position: PillPosition?) {
+        pendingClick?.cancel()
+        pendingClick = nil
         dragAnchor = nil
         didDrag = false
         pendingPosition = nil
@@ -100,6 +104,8 @@ final class PillPanel: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
+            pendingClick?.cancel()
+            pendingClick = nil
             if event.clickCount >= 2 {
                 dragAnchor = nil
                 didDrag = false
@@ -149,6 +155,12 @@ final class PillPanel: NSPanel {
                     move(to: target, animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
                 }
                 onMove?(saved)
+            } else if !moved {
+                pendingClick = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+                    guard !Task.isCancelled else { return }
+                    self?.onClick?()
+                }
             }
             onDragEnd?()
         default:
