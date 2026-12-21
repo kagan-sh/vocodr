@@ -58,7 +58,8 @@
 # +7: Call Mode keeps its secure-input notice and reports a refused Return separately from a refused paste.
 # +6: a dictation take is capped and finishes itself when it reaches the length limit.
 # +5: audit B4 adds the --voice help line and SocketError LocalizedError messages (+9), offset by dead-code and duplication trims.
-total 11381
+# +95: optimize pill show/hide latency, pre-warm assets, O(1) single-screen lookup, cached menu header, in-place meter, and Canvas wave.
+total 11476
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.
@@ -66,4 +67,5 @@ file Sources/Vocodr/Dictation/Dictation.swift 383
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
 file Sources/Vocodr/Voice/Voice.swift 326
 # +6: the call pill shows its notice, and the pill reports its measured capsule size for edge clamping.
-file Sources/Vocodr/Pill/PillView.swift 306
+# +17: ListeningContent isolates transcript observation and Wave draws bars in one Canvas.
+file Sources/Vocodr/Pill/PillView.swift 323

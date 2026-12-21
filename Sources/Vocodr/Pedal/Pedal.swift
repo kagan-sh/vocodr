@@ -53,15 +53,24 @@ struct Enamel: View {
 
 /// White specks at low opacity, tiled from one small image made once.
 struct Grain: View {
-    @MainActor private static let tile: Image = {
+    @MainActor static let tile: Image = {
         let side = 96
+        let count = side * side
         var state: UInt64 = 0x9E37_79B9_7F4A_7C15
-        let pixels = (0..<side * side).flatMap { _ -> [UInt8] in
-            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            let alpha = UInt8(truncatingIfNeeded: (state >> 33) % 24)
-            return [alpha, alpha, alpha, alpha]
+        var pixels = Data(count: count * 4)
+        pixels.withUnsafeMutableBytes { raw in
+            guard let bytes = raw.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+            for index in 0..<count {
+                state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+                let alpha = UInt8(truncatingIfNeeded: (state >> 33) % 24)
+                let offset = index * 4
+                bytes[offset] = alpha
+                bytes[offset + 1] = alpha
+                bytes[offset + 2] = alpha
+                bytes[offset + 3] = alpha
+            }
         }
-        let image = CGDataProvider(data: Data(pixels) as CFData).flatMap {
+        let image = CGDataProvider(data: pixels as CFData).flatMap {
             CGImage(
                 width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
                 space: CGColorSpaceCreateDeviceRGB(),
