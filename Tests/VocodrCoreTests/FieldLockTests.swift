@@ -14,7 +14,7 @@ struct LockNameTests {
         ),
     ])
     func namesTheAppAndPlace(_ app: String, _ place: String?, _ label: String, _ spoken: String) {
-        let name = LockName(app: app, place: place)
+        let name = LockName(app: app, place: place, processID: 1)
         #expect(name.label == label)
         #expect(name.spoken == spoken)
     }

@@ -104,11 +104,7 @@ struct PillView: View {
                 CountdownRing(left: left)
                 Text("Sending")
                     .foregroundStyle(Pedal.cream)
-                Text("esc")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Pedal.dim)
-                    .padding(.horizontal, 5)
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Pedal.dim.opacity(0.6), lineWidth: 0.75))
+                EscKey()
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Sending in \(left). Press Escape to stop.")
@@ -199,70 +195,13 @@ private struct SpeakingContent: View {
     }
 }
 
-private struct CallContent: View {
-    private static let emerald = Color(hex: 0x34B37E)
-
-    let phase: CallPhase
-    let notice: String?
-    let lock: LockName?
-    let meter: LevelMeter
-    let announcement: String?
-
+struct EscKey: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                Circle().fill(Self.emerald).frame(width: 8, height: 8).accessibilityHidden(true)
-                if phase == .thinking {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Wave(meter: meter, tint: Self.emerald)
-                }
-                Text(label)
-                    .foregroundStyle(Pedal.cream)
-                    .fixedSize()
-                Label {
-                    lockTitle
-                } icon: {
-                    Image(systemName: lock == nil ? "lock.open" : "lock.fill")
-                }
-                .font(.caption)
-                .foregroundStyle(lock == nil ? Pedal.dim : Pedal.cream)
-                .lineLimit(1)
-                .frame(maxWidth: 150, alignment: .leading)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(Self.emerald.opacity(lock == nil ? 0 : 0.22), in: Capsule())
-                .overlay(Capsule().strokeBorder(Self.emerald.opacity(lock == nil ? 0.25 : 0.5), lineWidth: 0.75))
-                Text("esc to end")
-                    .foregroundStyle(Pedal.dim)
-                    .fixedSize()
-            }
-            if let notice {
-                Text(notice).font(.caption).foregroundStyle(Pedal.cream.opacity(0.85)).lineLimit(2)
-            }
-        }
-        .padding(.vertical, 6)
-        .environment(\.colorScheme, .dark)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(announcement ?? "Call mode")
-        .accessibilityHint(lock == nil ? "Click to lock to the focused field." : "Click to unlock and follow focus.")
-    }
-
-    private var lockTitle: Text {
-        guard let lock else { return Text("Follows focus") }
-        let app = Text(lock.app).fontWeight(.semibold)
-        guard let place = lock.place else { return app }
-        return Text("\(app)\(Text("  \(place)").foregroundStyle(Pedal.cream.opacity(0.6)))")
-    }
-
-    private var label: String {
-        switch phase {
-        case .listening: "Call · Listening"
-        case .capturing: "Call · Hearing you"
-        case .thinking: "Call · Sending"
-        case .speaking: "Call · Speaking"
-        }
+        Text("esc")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Pedal.dim)
+            .padding(.horizontal, 5)
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Pedal.dim.opacity(0.6), lineWidth: 0.75))
     }
 }
 
@@ -313,9 +252,10 @@ private struct CountdownRing: View {
 }
 
 // Bars from a level meter, newest on the right. Still, as a symbol, with Reduce Motion on.
-private struct Wave: View {
+struct Wave: View {
     let meter: LevelMeter
     let tint: Color
+    var bars = LevelMeter.length
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -325,7 +265,7 @@ private struct Wave: View {
                     .foregroundStyle(tint)
             } else {
                 Canvas { context, size in
-                    let levels = meter.levels
+                    let levels = Array(meter.levels.suffix(bars))
                     let barWidth: CGFloat = 2.5
                     let spacing: CGFloat = 2
                     for index in levels.indices {
@@ -335,7 +275,7 @@ private struct Wave: View {
                         context.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2), with: .color(tint))
                     }
                 }
-                .frame(width: CGFloat(LevelMeter.length) * 4.5 - 2, height: 22)
+                .frame(width: CGFloat(bars) * 4.5 - 2, height: 22)
             }
         }
         .accessibilityHidden(true)

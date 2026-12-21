@@ -1,9 +1,11 @@
 public struct LockName: Equatable, Sendable {
     public let app: String
     public let place: String?
+    public let processID: Int32
 
-    public init(app: String, place: String?) {
+    public init(app: String, place: String?, processID: Int32) {
         self.app = app
+        self.processID = processID
         let trimmed = place?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.place = trimmed.isEmpty || trimmed.caseInsensitiveCompare(app) == .orderedSame ? nil : trimmed
     }

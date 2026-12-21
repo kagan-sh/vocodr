@@ -34,7 +34,7 @@ struct FocusedField {
                 [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute].lazy
                     .compactMap { Self.string(field, $0) }.first { !$0.isEmpty }
             } ?? window.flatMap { Self.string($0, kAXTitleAttribute) }
-        return LockName(app: app.localizedName ?? "App", place: place)
+        return LockName(app: app.localizedName ?? "App", place: place, processID: app.processIdentifier)
     }
 
     var isGone: Bool {

@@ -104,7 +104,7 @@ struct PillTests {
                 == .call(.listening, notice: "Mic denied."))
         #expect(Pill.call(.listening).announcement == "Call mode active. Listening. Press Escape to end.")
         #expect(Pill.call(.speaking).announcement == "Call mode, speaking. Speak to interrupt, or press Escape to end.")
-        let lock = LockName(app: "Kagan", place: "Message")
+        let lock = LockName(app: "Kagan", place: "Message", processID: 1)
         #expect(
             Pill(status: .notice("Kept."), isSpeaking: false, callPhase: .listening, callLock: lock, voiceNotice: nil)
                 == .call(.listening, notice: "Kept.", lock: lock))
