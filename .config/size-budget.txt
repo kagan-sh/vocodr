@@ -60,7 +60,8 @@
 # +5: audit B4 adds the --voice help line and SocketError LocalizedError messages (+9), offset by dead-code and duplication trims.
 # +95: optimize pill show/hide latency, pre-warm assets, O(1) single-screen lookup, cached menu header, in-place meter, and Canvas wave.
 # +233: Call Mode locks turns to the field it started in (FocusedField over Accessibility, LockedDelivery and LockName in Core, pill chip and click, menu item).
-total 11709
+# +9: the lock chip names the app in bold and the field after it, cut at the end.
+total 11718
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.
@@ -70,4 +71,5 @@ file Sources/Vocodr/Voice/Voice.swift 326
 # +6: the call pill shows its notice, and the pill reports its measured capsule size for edge clamping.
 # +17: ListeningContent isolates transcript observation and Wave draws bars in one Canvas.
 # +11: the call pill shows its lock chip.
-file Sources/Vocodr/Pill/PillView.swift 334
+# +9: the lock chip's two-tone title.
+file Sources/Vocodr/Pill/PillView.swift 343

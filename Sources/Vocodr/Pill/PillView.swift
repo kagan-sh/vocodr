@@ -224,16 +224,19 @@ private struct CallContent: View {
                 Text(label)
                     .foregroundStyle(Pedal.cream)
                     .fixedSize()
-                Label(lock?.label ?? "Follows focus", systemImage: lock == nil ? "lock.open" : "lock.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(lock == nil ? Pedal.dim : Pedal.cream)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 170, alignment: .leading)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Self.emerald.opacity(lock == nil ? 0 : 0.22), in: Capsule())
-                    .overlay(Capsule().strokeBorder(Self.emerald.opacity(0.5), lineWidth: 0.75))
+                Label {
+                    lockTitle
+                } icon: {
+                    Image(systemName: lock == nil ? "lock.open" : "lock.fill")
+                }
+                .font(.caption)
+                .foregroundStyle(lock == nil ? Pedal.dim : Pedal.cream)
+                .lineLimit(1)
+                .frame(maxWidth: 150, alignment: .leading)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(Self.emerald.opacity(lock == nil ? 0 : 0.22), in: Capsule())
+                .overlay(Capsule().strokeBorder(Self.emerald.opacity(0.5), lineWidth: 0.75))
                 Text("esc to end")
                     .foregroundStyle(Pedal.dim)
                     .fixedSize()
@@ -245,6 +248,12 @@ private struct CallContent: View {
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(announcement ?? "Call mode")
+    }
+
+    private var lockTitle: Text {
+        guard let lock else { return Text("Follows focus") }
+        let place = Text(lock.place.map { "  \($0)" } ?? "").foregroundStyle(Pedal.cream.opacity(0.6))
+        return Text("\(Text(lock.app).fontWeight(.semibold))\(place)")
     }
 
     private var label: String {
