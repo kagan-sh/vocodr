@@ -14,7 +14,7 @@ public enum Pill: Equatable, Sendable {
     case listening(OutputMode)
     case working(OutputMode)
     case speaking(SpeakingState)
-    case call(CallPhase, notice: String? = nil)
+    case call(CallPhase, notice: String? = nil, lock: LockName? = nil)
     case sending(Int)
     case message(String)
 
@@ -23,12 +23,13 @@ public enum Pill: Equatable, Sendable {
         isSpeaking: Bool,
         speaking: SpeakingState? = nil,
         callPhase: CallPhase? = nil,
+        callLock: LockName? = nil,
         voiceNotice: String?,
         outputMode: OutputMode = .text
     ) {
         if let callPhase {
             let notice: String? = if case .notice(let message) = status { message } else { nil }
-            self = .call(callPhase, notice: notice)
+            self = .call(callPhase, notice: notice, lock: callLock)
             return
         }
         switch status {
@@ -67,8 +68,9 @@ public enum Pill: Equatable, Sendable {
         case .working(.dub): "Dubbing"
         case .speaking(let state):
             Self.speakingAnnouncement(state)
-        case .call(let phase, let notice):
-            if let notice { "\(Self.callAnnouncement(phase)) \(notice)" } else { Self.callAnnouncement(phase) }
+        case .call(let phase, let notice, let lock):
+            [Self.callAnnouncement(phase), lock.map(Self.lockAnnouncement), notice].compactMap(\.self)
+                .joined(separator: " ")
         case .sending(let left): left == SendCountdown.seconds ? "Sending in \(left). Press Escape to stop." : "\(left)"
         case .message(let message): message
         }
@@ -81,6 +83,10 @@ public enum Pill: Equatable, Sendable {
         case .thinking: "Call mode, sending."
         case .speaking: "Call mode, speaking. Speak to interrupt, or press Escape to end."
         }
+    }
+
+    public static func lockAnnouncement(_ lock: LockName?) -> String {
+        lock.map { "Locked to \($0.spoken)." } ?? "Unlocked. Following focus."
     }
 
     private static func speakingAnnouncement(_ state: SpeakingState) -> String {

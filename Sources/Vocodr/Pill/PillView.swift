@@ -94,9 +94,9 @@ struct PillView: View {
             .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
         case .speaking(let state):
             SpeakingContent(state: state, meter: voice.meter, announcement: pill.announcement)
-        case .call(let phase, let notice):
+        case .call(let phase, let notice, let lock):
             CallContent(
-                phase: phase, notice: notice,
+                phase: phase, notice: notice, lock: lock,
                 meter: phase == .speaking ? voice.meter : dictation.meter,
                 announcement: pill.announcement)
         case .sending(let left):
@@ -204,6 +204,7 @@ private struct CallContent: View {
 
     let phase: CallPhase
     let notice: String?
+    let lock: LockName?
     let meter: LevelMeter
     let announcement: String?
 
@@ -223,6 +224,16 @@ private struct CallContent: View {
                 Text(label)
                     .foregroundStyle(Pedal.cream)
                     .fixedSize()
+                Label(lock?.label ?? "Follows focus", systemImage: lock == nil ? "lock.open" : "lock.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(lock == nil ? Pedal.dim : Pedal.cream)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 170, alignment: .leading)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Self.emerald.opacity(lock == nil ? 0 : 0.22), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Self.emerald.opacity(0.5), lineWidth: 0.75))
                 Text("esc to end")
                     .foregroundStyle(Pedal.dim)
                     .fixedSize()

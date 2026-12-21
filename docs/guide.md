@@ -18,6 +18,7 @@ Vocodr runs in the menu bar with no Dock icon (a Dock icon appears only while Se
 
 - **Menu bar icon:** Shows when Vocodr is ready, loading, listening, or speaking.
 - **Dub mode (`Tab`):** Tap **Tab** while listening to switch between `Text` and `Dub` (`⌘Tab` stays reserved for app switching if your talk shortcut uses `⌘`). Vocodr re-voices your speech in your local voice and pastes an `.m4a` voice clip into apps like Telegram or Slack (without the agent voice cue). Resets to `Text` on the next take.
+- **Call Mode lock:** Call Mode locks to the field (or, when the app names no field, the window) that has focus when it starts, and the pill shows where. Move to another field or app and each turn still goes to the locked one: Vocodr brings it forward, pastes, presses Return, and hands focus back. Click the pill, or use the menu bar, to unlock and follow focus; click again to lock to the field you are in. If the locked field closes or cannot be reached, the turn is kept for **Paste Last Dictation**.
 - **Voice Cue for Agents:** Toggle this off in the menu bar when dictating into non-agent apps (Slack, Mail, Notes) so only your plain words are pasted.
 - **Paste Last Dictation:** Re-pastes your last take (if transcription failed, Vocodr keeps the audio so you can retry).
 - **Read Aloud service:** Select text in any macOS app and choose **Services › Read Aloud with Vocodr**.

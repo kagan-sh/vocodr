@@ -89,6 +89,10 @@ final class PillPresenter {
         panel.onRecenter = { [weak self] in
             self?.recenter()
         }
+        panel.onClick = { [weak self] in
+            guard let self, case .call = pill else { return }
+            callMode.toggleLock()
+        }
         panel.onDragEnd = { [weak self] in
             if self?.pill == .idle { self?.fadeOut() }
         }
@@ -123,7 +127,8 @@ final class PillPresenter {
             (
                 Pill(
                     status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
-                    callPhase: callMode.phase, voiceNotice: voice.stallNotice, outputMode: dictation.outputMode),
+                    callPhase: callMode.phase, callLock: callMode.lock, voiceNotice: voice.stallNotice,
+                    outputMode: dictation.outputMode),
                 preferences.talkShortcut
             )
         } onChange: { [weak self] in
@@ -161,7 +166,12 @@ final class PillPresenter {
             if curr.queued > prev.queued {
                 AccessibilityNotification.Announcement("\(curr.queued) waiting").post()
             }
-        } else if case .call(_, let previousNotice) = previous, case .call(_, let currentNotice) = next {
+        } else if case .call(_, let previousNotice, let previousLock) = previous,
+            case .call(_, let currentNotice, let currentLock) = next
+        {
+            if currentLock != previousLock {
+                AccessibilityNotification.Announcement(Pill.lockAnnouncement(currentLock)).post()
+            }
             if currentNotice != previousNotice, let currentNotice {
                 AccessibilityNotification.Announcement(currentNotice).post()
             }

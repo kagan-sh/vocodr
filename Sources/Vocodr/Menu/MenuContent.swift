@@ -27,6 +27,9 @@ struct MenuContent: View {
             .font(.caption)
         Button(callMode.isActive ? "End Call Mode" : "Start Call Mode") { callMode.toggle() }
             .badge(Text(preferences.callShortcut.label))
+        if callMode.isActive {
+            Button(callMode.lock.map { "Unlock from \($0.label)" } ?? "Lock to Focused Field") { callMode.toggleLock() }
+        }
         if voice.isSpeaking {
             // The pill's own Escape hotkey stops speech; the badge only names it, so the menu shows
             // "esc" and not the ⎋ glyph a key equivalent draws.

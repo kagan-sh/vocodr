@@ -13,6 +13,7 @@ final class CallModeController {
     private static let bargeInSpeakerRatio: Float = 1.6
 
     private(set) var phase: CallPhase?
+    private(set) var lock: LockName?
     var isActive: Bool { phase != nil }
 
     @ObservationIgnored private let dictation: Dictation
@@ -26,6 +27,7 @@ final class CallModeController {
     @ObservationIgnored private var loopTask: Task<Void, Never>?
     @ObservationIgnored private var sessionID = 0
     @ObservationIgnored private var securePause = CallSecurePause()
+    @ObservationIgnored private var lockedField: FocusedField?
 
     init(
         dictation: Dictation,
@@ -109,6 +111,7 @@ final class CallModeController {
         securePause = CallSecurePause()
         sessionID += 1
         let session = sessionID
+        lock(to: FocusedField.current())
         phase = .listening
         loopTask = Task { await runLoop(session: session, with: transcriber) }
     }
@@ -123,10 +126,23 @@ final class CallModeController {
         voice.hold(false)
         microphone.dropTake()
         voice.stop()
+        lock(to: nil)
         phase = nil
         if preferences.tapsOnListen {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
+    }
+
+    func toggleLock() {
+        guard isActive else { return }
+        if lockedField != nil { return lock(to: nil) }
+        guard let field = FocusedField.current() else { return dictation.showNotice(Self.nothingToLock) }
+        lock(to: field)
+    }
+
+    private func lock(to field: FocusedField?) {
+        lockedField = field
+        lock = field?.name
     }
 
     private func runLoop(session: Int, with transcriber: Transcriber) async {
@@ -221,16 +237,7 @@ final class CallModeController {
             guard session == sessionID, !Task.isCancelled, isActive else { return }
             if let text = PasteText.compose(corrected, addingVoiceLine: true) {
                 composed = text
-                try await paster.paste(text)
-                composed = nil
-                try await Task.sleep(for: Self.postPasteDelay)
-                guard session == sessionID, !Task.isCancelled, isActive else { return }
-                do {
-                    try paster.pressReturn()
-                } catch {
-                    _ = securePause.update(secureInput: true)
-                    dictation.showNotice(Dictation.notSent)
-                }
+                try await send(text, session: session)
             }
         } catch is CancellationError {
             return
@@ -243,6 +250,7 @@ final class CallModeController {
             } else {
                 dictation.showNotice(refusal.message)
             }
+            if refusal == .lockGone { lock(to: nil) }
             if refusal == .noAccessibility {
                 stop()
                 return
@@ -255,4 +263,30 @@ final class CallModeController {
             phase = voice.isSpeaking ? .speaking : .listening
         }
     }
+
+    private func send(_ text: String, session: Int) async throws {
+        let deliver = {
+            try await self.paster.paste(text)
+            try await Task.sleep(for: Self.postPasteDelay)
+            guard session == self.sessionID, !Task.isCancelled, self.isActive else { return }
+            do {
+                try self.paster.pressReturn()
+            } catch {
+                _ = self.securePause.update(secureInput: true)
+                self.dictation.showNotice(Dictation.notSent)
+            }
+        }
+        guard let field = lockedField else { return try await deliver() }
+        let previous = FocusedField.current()
+        let outcome = try await LockedDelivery.run(
+            isGone: { field.isGone }, isFocused: { field.isFocused }, focus: { await field.focus() },
+            deliver: deliver, handBack: { await field.handBack(to: previous) })
+        switch outcome {
+        case .delivered: break
+        case .gone: throw PasteRefusal.lockGone
+        case .unreachable: throw PasteRefusal.lockUnreachable
+        }
+    }
+
+    private static let nothingToLock = "No field to lock to. Click into one first."
 }
