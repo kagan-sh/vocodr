@@ -12,18 +12,19 @@ struct PillView: View {
     @Namespace private var glass
 
     var body: some View {
+        let shown = presenter.displayedPill
         GlassEffectContainer {
-            if presenter.pill != .idle {
-                content
+            if shown != .idle {
+                content(for: shown)
                     .font(.callout.weight(.medium))
                     .padding(.horizontal, 16)
                     .frame(minWidth: 44, minHeight: 44)
-                    .background { finish }
-                    .glassEffect(isGlass ? .regular : .identity, in: .capsule)
+                    .background { finish(for: shown) }
+                    .glassEffect(isGlass(shown) ? .regular : .identity, in: .capsule)
                     .glassEffectID("pill", in: glass)
-                    .shadow(color: .black.opacity(isGlass ? 0 : 0.25), radius: 10, y: 4)
+                    .shadow(color: .black.opacity(isGlass(shown) ? 0 : 0.25), radius: 10, y: 4)
                     .onGeometryChange(for: CGSize.self) { proxy in
-                        proxy.size
+                        CGSize(width: proxy.size.width.rounded(), height: proxy.size.height.rounded())
                     } action: { size in
                         presenter.pillDidResize(to: size)
                     }
@@ -31,26 +32,28 @@ struct PillView: View {
         }
         .padding(Self.inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: presenter.pill)
+        .animation(
+            reduceMotion || !presenter.morphs ? nil : .snappy(duration: 0.22, extraBounce: 0.06),
+            value: shown)
     }
 
-    private var isGlass: Bool {
-        switch presenter.pill {
+    private func isGlass(_ pill: Pill) -> Bool {
+        switch pill {
         case .listening, .speaking, .call, .sending: false
         case .idle, .working, .message: true
         }
     }
 
     @ViewBuilder
-    private var finish: some View {
-        switch presenter.pill {
+    private func finish(for pill: Pill) -> some View {
+        switch pill {
         case .listening:
             Enamel()
                 .clipShape(.capsule)
                 .overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.75))
         case .speaking, .sending:
             let border: Color =
-                if case .speaking(let state) = presenter.pill, let hex = state.speaker.resolvedColor {
+                if case .speaking(let state) = pill, let hex = state.speaker.resolvedColor {
                     Color(hex: hex.liftedForDarkSurface.rgb).opacity(0.45)
                 } else {
                     .white.opacity(0.12)
@@ -73,35 +76,12 @@ struct PillView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
-        switch presenter.pill {
+    private func content(for pill: Pill) -> some View {
+        switch pill {
         case .idle:
             EmptyView()
         case .listening(let mode):
-            HStack(spacing: 10) {
-                RockingKnob()
-                Wave(meter: dictation.meter, tint: Pedal.navy)
-                Text(dictation.transcript.text.isEmpty ? "Listening…" : dictation.transcript.text)
-                    .foregroundStyle(Pedal.navy)
-                    .lineLimit(1)
-                    .truncationMode(.head)
-                    .contentTransition(.opacity)
-                if mode == .dub {
-                    Label("Dub", systemImage: "waveform")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Pedal.cream)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(Pedal.navy, in: Capsule())
-                        .fixedSize()
-                } else if dictation.transcript.text.isEmpty {
-                    Text("tab · dub")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Pedal.navy)
-                        .accessibilityHidden(true)
-                }
-            }
-            .accessibilityElement(children: .combine)
+            ListeningContent(mode: mode, meter: dictation.meter, transcript: dictation.transcript)
         case .working(let mode):
             HStack(spacing: 8) {
                 ProgressView()
@@ -113,12 +93,12 @@ struct PillView: View {
             }
             .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
         case .speaking(let state):
-            SpeakingContent(state: state, meter: voice.meter, announcement: presenter.pill.announcement)
+            SpeakingContent(state: state, meter: voice.meter, announcement: pill.announcement)
         case .call(let phase, let notice):
             CallContent(
                 phase: phase, notice: notice,
                 meter: phase == .speaking ? voice.meter : dictation.meter,
-                announcement: presenter.pill.announcement)
+                announcement: pill.announcement)
         case .sending(let left):
             HStack(spacing: 10) {
                 CountdownRing(left: left)
@@ -137,6 +117,39 @@ struct PillView: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+private struct ListeningContent: View {
+    let mode: OutputMode
+    let meter: LevelMeter
+    let transcript: LiveTranscript
+
+    var body: some View {
+        HStack(spacing: 10) {
+            RockingKnob()
+            Wave(meter: meter, tint: Pedal.navy)
+            Text(transcript.text.isEmpty ? "Listening…" : transcript.text)
+                .foregroundStyle(Pedal.navy)
+                .lineLimit(1)
+                .truncationMode(.head)
+                .contentTransition(.opacity)
+            if mode == .dub {
+                Label("Dub", systemImage: "waveform")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Pedal.cream)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Pedal.navy, in: Capsule())
+                    .fixedSize()
+            } else if transcript.text.isEmpty {
+                Text("tab · dub")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Pedal.navy)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -242,6 +255,7 @@ private struct RockingKnob: View {
     var body: some View {
         ChickenHeadView(angle: 0)
             .frame(width: 24, height: 24)
+            .drawingGroup()
             .rotationEffect(.degrees(rocked ? 27 : -27))
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: rocked)
             .onAppear { rocked = !reduceMotion }
@@ -290,15 +304,18 @@ private struct Wave: View {
                 Image(systemName: "waveform")
                     .foregroundStyle(tint)
             } else {
-                HStack(spacing: 2) {
-                    ForEach(Array(meter.levels.enumerated()), id: \.offset) { _, level in
-                        Capsule()
-                            .fill(tint)
-                            .frame(width: 2.5, height: 3 + CGFloat(level) * 19)
+                Canvas { context, size in
+                    let levels = meter.levels
+                    let barWidth: CGFloat = 2.5
+                    let spacing: CGFloat = 2
+                    for index in levels.indices {
+                        let height = 3 + CGFloat(levels[index]) * 19
+                        let x = CGFloat(index) * (barWidth + spacing)
+                        let rect = CGRect(x: x, y: (size.height - height) / 2, width: barWidth, height: height)
+                        context.fill(Path(roundedRect: rect, cornerRadius: barWidth / 2), with: .color(tint))
                     }
                 }
-                .frame(height: 22)
-                .animation(.linear(duration: 0.08), value: meter.levels)
+                .frame(width: CGFloat(LevelMeter.length) * 4.5 - 2, height: 22)
             }
         }
         .accessibilityHidden(true)

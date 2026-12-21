@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import OSLog
 import Observation
+import QuartzCore
 import SwiftUI
 import VocodrCore
 
@@ -10,15 +11,21 @@ import VocodrCore
 @MainActor
 @Observable
 final class PillPresenter {
-    private static let fade = 0.2
+    private static let fadeInDuration = 0.11
+    private static let fadeOutDuration = 0.12
+    private static let easeOut = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
+    private static let easeIn = CAMediaTimingFunction(controlPoints: 0.4, 0, 1, 1)
 
     private(set) var pill = Pill.idle
+    private(set) var displayedPill = Pill.idle
+    private(set) var morphs = false
     @ObservationIgnored private let dictation: Dictation
     @ObservationIgnored private let voice: Voice
     @ObservationIgnored private let callMode: CallModeController
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private lazy var panel = makePanel()
     @ObservationIgnored private var isFadingOut = false
+    @ObservationIgnored private var fadeGeneration: UInt64 = 0
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
     @ObservationIgnored private var escapeGesture = EscapeGesture()
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
@@ -64,9 +71,14 @@ final class PillPresenter {
 
     // Builds the panel and its glass now, so the first press does not wait for them.
     private func warm() {
+        _ = Grain.tile
+        _ = Logo.menuBarSweep
+        displayedPill = .listening(.text)
         panel.alphaValue = 0
         panel.orderFrontRegardless()
+        panel.contentView?.layoutSubtreeIfNeeded()
         panel.orderOut(nil)
+        displayedPill = .idle
     }
 
     private func makePanel() -> PillPanel {
@@ -117,15 +129,32 @@ final class PillPresenter {
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
+        if next != pill {
+            if case .speaking = next {} else { escapeGesture.reset() }
+            let previous = pill
+            let wasListening = if case .listening = previous { true } else { false }
+            pill = next
+            if next == .idle {
+                fadeOut()
+            } else {
+                morphs = previous != .idle && !isFadingOut
+                displayedPill = next
+                fadeIn()
+            }
+            announce(from: previous, to: next, wasListening: wasListening)
+            if case .listening = next, !wasListening {
+                logger.info(
+                    "take: pill shown \(Dictation.milliseconds(Duration.eventNow - self.dictation.pressedAt)) ms after the key"
+                )
+            }
+        }
         let current = PillShortcuts(pill: next, talk: talk)
         if current.escapes != shortcuts.escapes { takeEscape(current.escapes) }
         if current.tabs != shortcuts.tabs { takeTab(current.tabs) }
         shortcuts = current
-        guard next != pill else { return }
-        if case .speaking = next {} else { escapeGesture.reset() }
-        let previous = pill
-        let wasListening = if case .listening = previous { true } else { false }
-        pill = next
+    }
+
+    private func announce(from previous: Pill, to next: Pill, wasListening: Bool) {
         if case .listening(let mode) = next, wasListening {
             AccessibilityNotification.Announcement(mode == .dub ? "Dub mode" : "Text mode").post()
         } else if case .speaking(let prev) = previous, case .speaking(let curr) = next, prev.speaker == curr.speaker {
@@ -138,12 +167,6 @@ final class PillPresenter {
             }
         } else if let announcement = next.announcement {
             AccessibilityNotification.Announcement(announcement).post()
-        }
-        next == .idle ? fadeOut() : fadeIn()
-        if case .listening = next, !wasListening {
-            logger.info(
-                "take: pill shown \(Dictation.milliseconds(Duration.eventNow - self.dictation.pressedAt)) ms after the key"
-            )
         }
     }
 
@@ -162,6 +185,7 @@ final class PillPresenter {
     private func fadeIn() {
         let wasFadingOut = isFadingOut
         isFadingOut = false
+        fadeGeneration &+= 1
         guard !panel.isVisible || wasFadingOut || panel.alphaValue < 1 else { return }
         if !panel.isVisible {
             panel.alphaValue = 0
@@ -174,25 +198,42 @@ final class PillPresenter {
                 panel.show(at: preferences.pillPosition)
             }
         }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            panel.alphaValue = 1
+            return
+        }
         NSAnimationContext.runAnimationGroup {
-            $0.duration = Self.fade
+            $0.duration = Self.fadeInDuration
+            $0.timingFunction = Self.easeOut
             panel.animator().alphaValue = 1
         }
     }
 
     private func fadeOut() {
         guard !panel.isDragging else { return }
-        isFadingOut = true
+        fadeGeneration &+= 1
+        let generation = fadeGeneration
         let panel = panel
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            isFadingOut = false
+            panel.alphaValue = 0
+            panel.orderOut(nil)
+            morphs = false
+            displayedPill = .idle
+            return
+        }
+        isFadingOut = true
         NSAnimationContext.runAnimationGroup {
-            $0.duration = Self.fade
+            $0.duration = Self.fadeOutDuration
+            $0.timingFunction = Self.easeIn
             panel.animator().alphaValue = 0
         } completionHandler: { [weak self] in
             Task { @MainActor in
-                if self?.pill == .idle {
-                    self?.isFadingOut = false
-                    panel.orderOut(nil)
-                }
+                guard let self, self.fadeGeneration == generation, self.pill == .idle else { return }
+                self.isFadingOut = false
+                panel.orderOut(nil)
+                self.morphs = false
+                self.displayedPill = .idle
             }
         }
     }

@@ -9,17 +9,22 @@ import VocodrCore
 enum Logo {
     static let menuBar = knob(pointingAt: 45)
     static let menuBarSweep = KnobSweep.angles.map { knob(pointingAt: $0, lit: $0) }
+    private static var headerCache: [StatusLine: NSImage] = [:]
 
     /// The menu's header row, the wordmark and the status, in the menu's light or dark appearance.
     static func header(_ status: StatusLine) -> NSImage {
+        if let cached = headerCache[status] { return cached }
         let light = render(MenuHeader(status: status), scheme: .light)
         let dark = render(MenuHeader(status: status), scheme: .dark)
         let size = light?.size ?? NSSize(width: 120, height: 18)
-        return NSImage(size: size, flipped: false) { rect in
+        let image = NSImage(size: size, flipped: false) { rect in
             let isDark = NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             (isDark ? dark : light)?.draw(in: rect)
             return true
         }
+        if headerCache.count >= 16 { headerCache.removeAll(keepingCapacity: true) }
+        headerCache[status] = image
+        return image
     }
 
     private static func render<Content: View>(_ view: Content, scheme: ColorScheme) -> NSImage? {

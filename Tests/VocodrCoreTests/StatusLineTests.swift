@@ -52,4 +52,11 @@ struct StatusLineTests {
         #expect(ready.text == "Ready")
         #expect(ready.dot == .ready)
     }
+
+    @Test func startingAndRecordingShareTheSameHeaderKey() {
+        let starting = StatusLine(dictation: .starting, voice: .ready, notice: nil, isSpeaking: false)
+        let recording = StatusLine(dictation: .recording, voice: .ready, notice: nil, isSpeaking: false)
+        #expect(starting == recording)
+        #expect(Set([starting, recording]).count == 1)
+    }
 }

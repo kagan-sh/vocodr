@@ -24,10 +24,23 @@ final class LevelMeter {
     private(set) var levels = [Float](repeating: 0, count: length)
 
     func push(_ new: [Float]) {
-        levels = Array((levels + new).suffix(Self.length))
+        guard !new.isEmpty else { return }
+        let take = min(new.count, Self.length)
+        let keep = Self.length - take
+        if keep > 0 {
+            for index in 0..<keep {
+                levels[index] = levels[index + take]
+            }
+        }
+        let start = new.count - take
+        for index in 0..<take {
+            levels[keep + index] = new[start + index]
+        }
     }
 
     func reset() {
-        levels = Array(repeating: 0, count: Self.length)
+        for index in levels.indices {
+            levels[index] = 0
+        }
     }
 }

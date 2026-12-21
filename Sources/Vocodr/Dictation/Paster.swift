@@ -45,9 +45,9 @@ final class Paster {
     /// system dialog on every press. The first ask puts Vocodr in the list in System Settings.
     @discardableResult
     static func askForAccessibility() -> Bool {
-        let options = ["AXTrustedCheckOptionPrompt": !asked] as CFDictionary
+        if asked { return AXIsProcessTrusted() }
         asked = true
-        return AXIsProcessTrustedWithOptions(options)
+        return AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
     func checkReady() throws(PasteRefusal) {

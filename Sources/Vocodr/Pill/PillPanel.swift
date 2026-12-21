@@ -53,7 +53,7 @@ final class PillPanel: NSPanel {
         didDrag = false
         pendingPosition = nil
         if let screen = FrontScreen.find()?.visibleFrame {
-            setFrameOrigin(
+            setOriginIfNeeded(
                 PillPosition.resolvedPanelOrigin(
                     for: position, in: screen, panelSize: frame.size, pillSize: pillSize,
                     bottomInset: PillView.inset)
@@ -78,7 +78,7 @@ final class PillPanel: NSPanel {
         pillSize = size
         if firstSize, let pending = pendingPosition {
             pendingPosition = nil
-            setFrameOrigin(
+            setOriginIfNeeded(
                 PillPosition.resolvedPanelOrigin(
                     for: pending.position, in: pending.visibleFrame, panelSize: frame.size, pillSize: pillSize,
                     bottomInset: PillView.inset)
@@ -90,7 +90,7 @@ final class PillPanel: NSPanel {
 
     func reclampToScreen() {
         guard isVisible, !isDragging, let visibleFrame = currentVisibleFrame() else { return }
-        setFrameOrigin(
+        setOriginIfNeeded(
             PillPosition.clampedPanelOrigin(
                 frame.origin, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
                 bottomInset: PillView.inset)
@@ -157,10 +157,14 @@ final class PillPanel: NSPanel {
     }
 
     private func activeVisibleFrame(for pointer: NSPoint) -> NSRect? {
-        (NSScreen.screens.first { $0.frame.contains(pointer) } ?? screen ?? FrontScreen.find())?.visibleFrame
+        let screens = NSScreen.screens
+        if screens.count <= 1 { return (screens.first ?? screen ?? NSScreen.main)?.visibleFrame }
+        return (screens.first { $0.frame.contains(pointer) } ?? screen ?? FrontScreen.find())?.visibleFrame
     }
 
     private func currentVisibleFrame() -> NSRect? {
+        let screens = NSScreen.screens
+        if screens.count <= 1 { return (screens.first ?? screen ?? NSScreen.main)?.visibleFrame }
         let probe: NSRect
         if pillSize == .zero {
             probe = frame
@@ -169,9 +173,13 @@ final class PillPanel: NSPanel {
                 forPanelOrigin: frame.origin, panelSize: frame.size, pillSize: pillSize, bottomInset: PillView.inset)
             probe = NSRect(origin: origin, size: pillSize)
         }
-        let screens = NSScreen.screens
         let match = PillPosition.screenIndex(holding: probe, among: screens.map(\.frame)).map { screens[$0] }
         return (match ?? screen ?? FrontScreen.find())?.visibleFrame
+    }
+
+    private func setOriginIfNeeded(_ target: NSPoint) {
+        guard hypot(frame.origin.x - target.x, frame.origin.y - target.y) > 0.5 else { return }
+        setFrameOrigin(target)
     }
 
     private func move(to target: NSPoint, animated: Bool) {
@@ -192,6 +200,8 @@ final class PillPanel: NSPanel {
 @MainActor
 enum FrontScreen {
     static func find() -> NSScreen? {
+        let screens = NSScreen.screens
+        if screens.count <= 1 { return screens.first ?? NSScreen.main }
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
             let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[CFString: Any]],
@@ -199,10 +209,10 @@ enum FrontScreen {
                 $0[kCGWindowOwnerPID] as? pid_t == pid && $0[kCGWindowLayer] as? Int == 0
             }),
             let bounds = (front[kCGWindowBounds] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
-            let primary = NSScreen.screens.first
+            let primary = screens.first
         else { return NSScreen.main }
         // Window bounds are measured from the top left of the primary screen; NSScreen from its bottom left.
         let center = NSPoint(x: bounds.midX, y: primary.frame.maxY - bounds.midY)
-        return NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main
+        return screens.first { $0.frame.contains(center) } ?? NSScreen.main
     }
 }

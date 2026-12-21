@@ -4,8 +4,8 @@ public enum VoicePhase: Equatable, Sendable {
     case failed(String)
 }
 
-public struct StatusLine: Equatable, Sendable {
-    public enum Dot: Equatable, Sendable {
+public struct StatusLine: Equatable, Hashable, Sendable {
+    public enum Dot: Equatable, Hashable, Sendable {
         case ready
         case busy
     }
