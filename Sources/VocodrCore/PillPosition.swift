@@ -150,19 +150,6 @@ public struct PillPosition: Codable, Equatable, Sendable {
         return PillPosition(x: nx, y: ny)
     }
 
-    public static func origin(
-        beside square: CGRect, in visibleFrame: CGRect, pillSize: CGSize, gap: Double = 8
-    ) -> CGPoint {
-        let isRight = square.midX < visibleFrame.midX
-        let x = isRight ? Double(square.maxX) + gap : Double(square.minX - pillSize.width) - gap
-        let level = clampedOrigin(
-            CGPoint(x: x, y: Double(square.midY - pillSize.height / 2)), in: visibleFrame, pillSize: pillSize)
-        guard CGRect(origin: level, size: pillSize).intersects(square) else { return level }
-        let isAbove = square.midY < visibleFrame.midY
-        let y = isAbove ? Double(square.maxY) + gap : Double(square.minY - pillSize.height) - gap
-        return clampedOrigin(CGPoint(x: x, y: y), in: visibleFrame, pillSize: pillSize)
-    }
-
     public static func screenIndex(holding pill: CGRect, among screens: [CGRect]) -> Int? {
         let center = CGPoint(x: pill.midX, y: pill.midY)
         return screens.firstIndex { $0.contains(center) } ?? screens.firstIndex { $0.intersects(pill) }

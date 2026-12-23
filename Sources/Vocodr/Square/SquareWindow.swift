@@ -4,11 +4,6 @@ import VocodrCore
 
 @MainActor
 final class SquareWindow {
-    private static let goodbye = Duration.seconds(1.8)
-
-    var onMove: ((NSRect) -> Void)?
-    var frame: NSRect { window.panel.pillFrame }
-
     private let dictation: Dictation
     private let voice: Voice
     private let callMode: CallModeController
@@ -19,9 +14,13 @@ final class SquareWindow {
     private lazy var life = SquareLife(
         view: view, mood: { [preferences] in preferences.squareMood },
         drift: { [weak self] in self?.drift() })
+    private lazy var flight = SquareFlight(
+        view: view, panel: { [unowned self] in window.panel },
+        savedHome: { [preferences] in preferences.squarePosition }, onLeft: { [weak self] in self?.hide() })
+    private var pill = Pill.idle
+    private var stays = false
     private var face: SquareFace?
     private var levels = 0
-    private var leaving: Task<Void, Never>?
     private var isCovered = false { didSet { life.isSeen = !isCovered && !isAsleep } }
     private var isAsleep = false { didSet { life.isSeen = !isCovered && !isAsleep } }
     private var observers: [any NSObjectProtocol] = []
@@ -44,7 +43,6 @@ final class SquareWindow {
                 MainActor.assumeIsolated {
                     guard let self, self.face != nil else { return }
                     self.window.panel.reclampToScreen()
-                    self.onMove?(self.frame)
                 }
             },
             NSWorkspace.shared.notificationCenter.addObserver(
@@ -71,90 +69,98 @@ final class SquareWindow {
     }
 
     func show(_ pill: Pill, stays: Bool) {
+        let previous = (pill: self.pill, face: face, stays: self.stays)
         let next = SquareFace(pill)
-        let isCall = if case .call = pill { true } else { false }
+        self.pill = pill
+        self.stays = stays
+        guard next != .resting || stays || previous.face != nil else { return }
         view.setAccessibilityLabel(pill.label ?? "Vocodr")
-        guard next != .resting || stays else { return leave() }
-        leaving?.cancel()
-        leaving = nil
-        view.show(next, inCall: isCall)
-        guard next != face else { return }
-        let previous = face
+        view.show(next, inCall: isInCall)
+        defer { refreshSign() }
+        guard next != previous.face || stays != previous.stays else { return }
+        if next == .resting, previous.face == .resting, !stays { return flight.leaveNow() }
         face = next
-        if previous == .resting { window.panel.stopMoving() }
+        if previous.face == .resting { window.panel.stopMoving() }
         view.draw(contrast: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
-        appear(resting: next == .resting, from: previous)
+        appear()
         life.begin(next)
+        flight.begin(next, after: previous.pill, leaves: !stays)
         followLevels(of: next)
-        if previous == .speaking, next == .resting { life.smile() }
+        followWords()
+        if previous.face == .speaking, next == .resting { life.smile() }
+    }
+
+    func greet() {
+        show(.idle, stays: true)
+        stays = false
+        flight.begin(.resting, after: .idle, leaves: true)
+        life.smile()
     }
 
     func hide() {
-        leaving?.cancel()
-        leaving = nil
         guard face != nil else { return }
         face = nil
         levels += 1
+        view.show(nil, opensRight: true)
         life.end()
+        flight.end()
         isCovered = false
         window.panel.stopMoving()
         window.hide {}
     }
 
-    func recenter() {
+    private func recenter() {
+        settle()
         window.recenter()
     }
 
-    private func leave() {
-        guard face != nil, leaving == nil else { return }
-        guard face != .resting else { return hide() }
-        face = .resting
-        levels += 1
-        view.show(.resting, inCall: false)
-        window.panel.collectionBehavior.remove(.fullScreenAuxiliary)
-        life.begin(.resting)
-        life.smile()
-        leaving = Task { [weak self] in
-            try? await Task.sleep(for: Self.goodbye)
-            guard !Task.isCancelled else { return }
-            self?.hide()
-        }
+    private func settle() {
+        flight.end()
+        if face == .resting { flight.begin(.resting, after: .idle, leaves: !stays) }
     }
 
-    private func appear(resting: Bool, from previous: SquareFace?) {
+    private var isInCall: Bool { if case .call = pill { true } else { false } }
+
+    private func appear() {
         let panel = window.panel
-        if resting {
+        if face == .resting, stays {
             panel.collectionBehavior.remove(.fullScreenAuxiliary)
         } else {
             panel.collectionBehavior.insert(.fullScreenAuxiliary)
         }
         let wasVisible = panel.isVisible
         window.show()
-        if !wasVisible {
-            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { view.arrive() }
-        } else if previous == .resting, !resting, let front = FrontScreen.find(), front != panel.screen {
-            panel.show(at: preferences.squarePosition)
-        }
-        onMove?(frame)
+        if !wasVisible { flight.enter() }
+    }
+
+    private func refreshSign() {
+        guard face != nil, !window.panel.isMoving else { return }
+        let square = window.panel.pillFrame
+        let middle = window.panel.screen?.visibleFrame.midX ?? square.maxX
+        let words = preferences.squareShowsWords ? dictation.transcript.text : ""
+        view.show(SquareSign(pill, words: words), opensRight: flight.opensRight ?? (square.midX < middle))
     }
 
     private func makePanel() -> FloatingPanel {
         let panel = FloatingPanel(
             content: view, size: SquareView.panelSize, bottomInset: SquareView.bottomInset,
             pillSize: SquareView.bodySize, home: .corner)
-        panel.onMove = { [weak self] in self?.preferences.squarePosition = $0 }
-        panel.onFrameChange = { [weak self] in
-            guard let self, face != nil else { return }
-            onMove?(frame)
+        panel.onMove = { [weak self] in
+            guard let self else { return }
+            preferences.squarePosition = $0
+            settle()
         }
+        panel.onFrameChange = { [weak self] in self?.refreshSign() }
         panel.onRecenter = { [weak self] in
             self?.preferences.squarePosition = nil
             self?.recenter()
         }
-        panel.onPress = { [weak self] in self?.window.panel.stopMoving() }
+        panel.onPress = { [weak self] in
+            self?.window.panel.stopMoving()
+            self?.settle()
+        }
         panel.onDragEnd = { [weak self] in
-            guard let self else { return }
-            if face == nil { window.hide {} } else { onMove?(frame) }
+            if self?.face == nil { self?.window.hide {} }
         }
         panel.onClick = { [weak self] in
             guard let self else { return }
@@ -165,23 +171,21 @@ final class SquareWindow {
 
     private func drift() -> (side: Double, duration: Double)? {
         let panel = window.panel
-        guard !panel.isDragging, let visibleFrame = panel.screen?.visibleFrame else { return nil }
+        guard !panel.isDragging, !flight.isAway, let visibleFrame = panel.screen?.visibleFrame else { return nil }
         let size = SquareView.bodySize
         let home = PillPosition.resolvedOrigin(
-            for: preferences.squarePosition ?? .corner, in: visibleFrame, pillSize: size)
+            for: preferences.squarePosition ?? flight.corner, in: visibleFrame, pillSize: size)
         let target = SquareDrift.target(from: home, in: visibleFrame, size: size, using: &generator)
         let start = panel.pillFrame.origin
         let duration = SquareDrift.duration(over: hypot(target.x - start.x, target.y - start.y))
-        let origin = PillPosition.panelOrigin(
-            forPillOrigin: target, panelSize: panel.frame.size, pillSize: size, bottomInset: SquareView.bottomInset)
-        panel.move(to: origin, over: duration)
+        panel.movePill(to: target, over: duration)
         return (target.x < start.x ? -1 : 1, duration)
     }
 
     private func followOcclusion() {
         guard face != nil else { return }
         isCovered = !window.panel.occlusionState.contains(.visible)
-        if isCovered { window.panel.stopMoving() }
+        if isCovered, !flight.isAway { window.panel.stopMoving() }
     }
 
     private func followSettings() {
@@ -205,6 +209,20 @@ final class SquareWindow {
         case .hearing: follow(dictation.meter, as: shown, turn: levels)
         case .speaking: follow(voice.meter, as: shown, turn: levels)
         case .resting, .thinking, .waiting, .muted, .alert: break
+        }
+    }
+
+    private func followWords() {
+        guard preferences.squareShowsWords, face == .hearing else { return }
+        let turn = levels
+        withObservationTracking {
+            _ = dictation.transcript.text
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self, turn == self.levels else { return }
+                self.refreshSign()
+                self.followWords()
+            }
         }
     }
 

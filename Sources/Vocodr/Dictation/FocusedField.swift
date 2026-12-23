@@ -4,7 +4,7 @@ import VocodrCore
 
 @MainActor
 struct FocusedField {
-    private static let messagingTimeout: Float = 0.25
+    nonisolated private static let messagingTimeout: Float = 0.25
     private static let focusWait: Duration = .milliseconds(400)
     private static let focusPoll: Duration = .milliseconds(20)
     private static let postedKeysLandWithin: Duration = .milliseconds(200)
@@ -81,7 +81,7 @@ struct FocusedField {
         return Self.element(root, attribute, timeout: false).map { CFEqual(locked, $0) } ?? false
     }
 
-    private static func element(_ parent: AXUIElement, _ attribute: String, timeout: Bool) -> AXUIElement? {
+    nonisolated static func element(_ parent: AXUIElement, _ attribute: String, timeout: Bool) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(parent, attribute as CFString, &value) == .success,
             let value, CFGetTypeID(value) == AXUIElementGetTypeID()
@@ -91,7 +91,7 @@ struct FocusedField {
         return element
     }
 
-    private static func string(_ element: AXUIElement, _ attribute: String) -> String? {
+    nonisolated static func string(_ element: AXUIElement, _ attribute: String) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         return value as? String

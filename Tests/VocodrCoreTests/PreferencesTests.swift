@@ -30,7 +30,7 @@ struct PreferencesTests {
         #expect(preferences.pillPosition == nil)
         #expect(preferences.look == .pill)
         #expect(preferences.squareMood == .lively)
-        #expect(preferences.squareStaysOnScreen)
+        #expect(!preferences.squareStaysOnScreen)
         #expect(!preferences.squareShowsWords)
         #expect(preferences.squarePosition == nil)
     }
@@ -55,13 +55,13 @@ struct PreferencesTests {
         preferences.pillPosition = PillPosition(x: 0.25, y: 0.75)
         preferences.look = .square
         preferences.squareMood = .calm
-        preferences.squareStaysOnScreen = false
+        preferences.squareStaysOnScreen = true
         preferences.squareShowsWords = true
         preferences.squarePosition = PillPosition(x: 1, y: 0.5)
         let again = Preferences(store: store)
         #expect(again.look == .square)
         #expect(again.squareMood == .calm)
-        #expect(!again.squareStaysOnScreen)
+        #expect(again.squareStaysOnScreen)
         #expect(again.squareShowsWords)
         #expect(again.squarePosition == PillPosition(x: 1, y: 0.5))
         #expect(again.talkShortcut.label == "⌘K")

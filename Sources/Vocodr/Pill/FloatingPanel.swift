@@ -20,12 +20,13 @@ final class FloatingPanel: NSPanel {
     var onClick: (() -> Void)?
     var onPress: (() -> Void)?
     var onFrameChange: (() -> Void)?
-    private(set) var neighbor: NSRect?
 
     var isDragging: Bool { dragAnchor != nil }
+    var isMoving: Bool { moving != nil }
 
     private var dragAnchor: DragAnchor?
     private var didDrag = false
+    private var moving: UUID?
     private var pillSize: CGSize
     private let bottomInset: Double
     private let home: PillPosition?
@@ -65,22 +66,7 @@ final class FloatingPanel: NSPanel {
         orderFrontRegardless()
     }
 
-    func stand(beside neighbor: NSRect?, or position: PillPosition?) {
-        guard neighbor != self.neighbor else { return }
-        self.neighbor = neighbor
-        if isVisible { place(at: position) }
-    }
-
     private func place(at position: PillPosition?) {
-        if let neighbor {
-            let screens = NSScreen.screens
-            let index = PillPosition.screenIndex(holding: neighbor, among: screens.map(\.frame))
-            guard let visibleFrame = index.map({ screens[$0].visibleFrame }) else { return }
-            let pill = PillPosition.origin(beside: neighbor, in: visibleFrame, pillSize: pillSize)
-            return setOriginIfNeeded(
-                PillPosition.panelOrigin(
-                    forPillOrigin: pill, panelSize: frame.size, pillSize: pillSize, bottomInset: bottomInset))
-        }
         guard let screen = FrontScreen.find()?.visibleFrame else { return }
         setOriginIfNeeded(origin(for: position, in: screen))
         if pillSize == .zero, let position {
@@ -101,7 +87,7 @@ final class FloatingPanel: NSPanel {
     }
 
     func recenter(animated: Bool) {
-        guard neighbor == nil, let visibleFrame = (screen ?? FrontScreen.find())?.visibleFrame else { return }
+        guard let visibleFrame = (screen ?? FrontScreen.find())?.visibleFrame else { return }
         move(to: origin(for: nil, in: visibleFrame), over: animated ? Self.snapDuration : 0)
     }
 
@@ -118,7 +104,6 @@ final class FloatingPanel: NSPanel {
     }
 
     func reclampToScreen() {
-        if neighbor != nil { return place(at: nil) }
         guard isVisible, !isDragging, let visibleFrame = currentVisibleFrame() else { return }
         setOriginIfNeeded(
             PillPosition.clampedPanelOrigin(
@@ -133,7 +118,7 @@ final class FloatingPanel: NSPanel {
             pendingClick?.cancel()
             pendingClick = nil
             onPress?()
-            if event.clickCount >= 2, neighbor == nil {
+            if event.clickCount >= 2 {
                 dragAnchor = nil
                 didDrag = false
                 onRecenter?()
@@ -142,7 +127,7 @@ final class FloatingPanel: NSPanel {
             dragAnchor = DragAnchor(pointer: NSEvent.mouseLocation, origin: frame.origin)
             didDrag = false
         case .leftMouseDragged:
-            guard let anchor = dragAnchor, neighbor == nil else {
+            guard let anchor = dragAnchor else {
                 super.sendEvent(event)
                 return
             }
@@ -218,21 +203,38 @@ final class FloatingPanel: NSPanel {
             $0.duration = 0
             animator().setFrame(frame, display: true)
         }
+        guard isMoving else { return }
+        moving = nil
+        onFrameChange?()
+    }
+
+    func movePill(to origin: NSPoint, over duration: TimeInterval) {
+        move(
+            to: PillPosition.panelOrigin(
+                forPillOrigin: origin, panelSize: frame.size, pillSize: pillSize, bottomInset: bottomInset),
+            over: duration)
     }
 
     func move(to target: NSPoint, over duration: TimeInterval) {
         guard hypot(frame.origin.x - target.x, frame.origin.y - target.y) > 0.5 else { return }
         guard duration > 0 else {
+            moving = nil
             setFrameOrigin(target)
             onFrameChange?()
             return
         }
+        let move = UUID()
+        moving = move
         NSAnimationContext.runAnimationGroup {
             $0.duration = duration
             $0.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             animator().setFrame(NSRect(origin: target, size: frame.size), display: true)
         } completionHandler: { [weak self] in
-            Task { @MainActor in self?.onFrameChange?() }
+            Task { @MainActor in
+                guard let self, self.moving == move else { return }
+                self.moving = nil
+                self.onFrameChange?()
+            }
         }
     }
 }

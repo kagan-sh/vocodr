@@ -17,18 +17,17 @@ struct SquareTests {
     }
 
     @Test(arguments: [
-        (Pill.idle, SquareFace.resting, false), (.listening(.dub), .hearing, false),
-        (.working(.text), .thinking, false),
-        (.speaking(SpeakingState()), .speaking, false), (.sending(2), .alert, true),
-        (.message("No mic."), .alert, true),
-        (.call(.listening), .waiting, false), (.call(.capturing), .hearing, false),
-        (.call(.thinking), .thinking, false),
-        (.call(.speaking), .speaking, false), (.call(.muted), .muted, true),
-        (.call(.listening, notice: "Not pasted."), .waiting, true),
+        (Pill.idle, SquareFace.resting), (.listening(.dub), .hearing),
+        (.working(.text), .thinking),
+        (.speaking(SpeakingState()), .speaking), (.sending(2), .alert),
+        (.message("No mic."), .alert),
+        (.call(.listening), .waiting), (.call(.capturing), .hearing),
+        (.call(.thinking), .thinking),
+        (.call(.speaking), .speaking), (.call(.muted), .muted),
+        (.call(.listening, notice: "Not pasted."), .waiting),
     ])
-    func eachPillHasAFace(_ pill: Pill, _ face: SquareFace, _ needsWords: Bool) {
+    func eachPillHasAFace(_ pill: Pill, _ face: SquareFace) {
         #expect(SquareFace(pill) == face)
-        #expect(pill.needsWords == needsWords)
     }
 
     @Test(arguments: SquareFace.allCases)
@@ -121,27 +120,72 @@ struct SquareTests {
         }
     }
 
-    @Test func thePillStandsBesideTheSquareOnTheSideWithRoom() {
-        let screen = CGRect(x: 0, y: 0, width: 1720, height: 1000)
-        let pill = CGSize(width: 300, height: 44)
-        let right = CGRect(x: 1628, y: 24, width: 68, height: 65)
-        let left = CGRect(x: 24, y: 500, width: 68, height: 65)
-        let beforeRight = PillPosition.origin(beside: right, in: screen, pillSize: pill)
-        let afterLeft = PillPosition.origin(beside: left, in: screen, pillSize: pill)
-        #expect(beforeRight.x + pill.width == right.minX - 8)
-        #expect(afterLeft.x == left.maxX + 8)
-        #expect(afterLeft.y + pill.height / 2 == left.midY)
+    @Test(arguments: [
+        (Pill.listening(.text), "Listening", "tab dubs · esc cancels" as String?),
+        (.sending(3), "Sending in 3", "esc stops"),
+        (.call(.muted), "Call · mic off", "esc ends the call"),
+        (.call(.listening, notice: "Not pasted."), "Call · listening", "Not pasted."),
+        (.speaking(SpeakingState(speaker: SpeakerIdentity(from: "Docs"), queued: 2)), "Docs", "+2 waiting · esc skips"),
+        (.message("No mic."), "No mic.", nil),
+    ])
+    func theSignSaysWhatHappens(_ pill: Pill, _ title: String, _ detail: String?) throws {
+        let sign = try #require(SquareSign(pill))
+        #expect(sign.title == title)
+        #expect(sign.detail == detail)
     }
 
-    @Test(arguments: [0.45, 0.5, 0.55], [0.0, 1.0])
-    func aWidePillNeverCoversTheSquare(x: Double, y: Double) {
-        let screen = CGRect(x: 0, y: 0, width: 1024, height: 740)
-        let size = CGSize(width: 68, height: 65)
-        let square = CGRect(origin: PillPosition(x: x, y: y).origin(in: screen, pillSize: size), size: size)
-        let pill = CGSize(width: 536, height: 44)
-        let origin = PillPosition.origin(beside: square, in: screen, pillSize: pill)
-        #expect(!CGRect(origin: origin, size: pill).intersects(square))
-        #expect(screen.contains(CGRect(origin: origin, size: pill)))
+    @Test func theSignIsEmptyAtRestAndKeepsTheLastWords() {
+        #expect(SquareSign(.idle) == nil)
+        let words = "these are the first words and these are the last"
+        #expect(SquareSign(.listening(.text), words: words)?.detail == "…ords and these are the last")
+        #expect(SquareSign(.listening(.text), words: "hello")?.detail == "hello")
+    }
+
+    @Test func aSentTurnWaitsForItsAnswer() {
+        var patience = SquarePatience()
+        #expect(patience.wait(after: .idle, at: 0) == SquarePatience.idle)
+        #expect(patience.wait(after: .sending(1), at: 10) == SquarePatience.answer)
+        #expect(patience.wait(after: .listening(.text), at: 60) == SquarePatience.answer - 50)
+        #expect(patience.wait(after: .speaking(SpeakingState()), at: 70) == SquarePatience.idle)
+        #expect(patience.wait(after: .working(.text), at: 80) == SquarePatience.answer)
+        #expect(patience.wait(after: .message("No mic."), at: 300) == SquarePatience.idle)
+    }
+
+    @Test func theSquareLeavesOverTheNearestFreeEdge() {
+        let screen = CGRect(x: 0, y: 0, width: 1720, height: 1000)
+        let right = CGRect(x: 1720, y: 0, width: 1720, height: 1000)
+        let corner = CGRect(x: 1650, y: 30, width: 61, height: 59)
+        #expect(SquarePerch.exit(from: corner.offsetBy(dx: 0, dy: 300), screen: screen, others: []).x > screen.maxX)
+        #expect(SquarePerch.exit(from: corner.offsetBy(dx: 0, dy: 300), screen: screen, others: [right]).y < 0)
+    }
+
+    @Test(arguments: [
+        CGRect(x: 500, y: 40, width: 700, height: 60), CGRect(x: 0, y: 40, width: 1720, height: 60),
+        CGRect(x: 1400, y: 900, width: 300, height: 30), CGRect(x: 0, y: 0, width: 1720, height: 1000),
+        CGRect(x: 0, y: 0, width: 860, height: 1000),
+    ])
+    func thePerchIsNearTheTextAndNeverOnIt(field: CGRect) throws {
+        let screen = CGRect(x: 0, y: 0, width: 1720, height: 1000)
+        let size = CGSize(width: 61, height: 59)
+        for x in [0.0, 0.5, 0.99] {
+            let caret = CGRect(x: field.minX + field.width * x, y: field.midY, width: 1, height: 18)
+            let line = field.height > 160 ? caret : field
+            let origin = try #require(SquarePerch.origin(beside: field, caret: caret, in: screen, size: size))
+            let square = CGRect(origin: origin, size: size)
+            #expect(!square.intersects(line))
+            #expect(screen.contains(square))
+            #expect(square.insetBy(dx: -40, dy: -40).intersects(field))
+        }
+    }
+
+    @Test func theQuietCornerIsAwayFromTheText() {
+        let screen = CGRect(x: 0, y: 0, width: 1720, height: 1000)
+        let size = CGSize(width: 61, height: 59)
+        let low = CGRect(x: 900, y: 40, width: 800, height: 60)
+        let middle = CGRect(x: 400, y: 40, width: 600, height: 60)
+        #expect(SquarePerch.corner(awayFrom: low, in: screen, size: size) == PillPosition(x: 1, y: 1))
+        #expect(SquarePerch.corner(awayFrom: middle, in: screen, size: size) == .corner)
+        #expect(SquarePerch.corner(awayFrom: screen, in: screen, size: size) == .corner)
     }
 
     @Test func theSquareSnapsBackToItsCorner() {

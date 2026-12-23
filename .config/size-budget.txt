@@ -66,7 +66,8 @@
 # +72: Call Mode mute (CallMicrophone in Core, ⌥⇧M while the call pill shows, menu item, muted pill and VoiceOver).
 # +1430: the floating square in place of the pill: its motion, tricks and limits in Core, its layers and window, Settings and menu.
 # +33: the square follows live accessibility and power changes, a wide pill goes above or below it, and the countdown keeps a full VoiceOver label.
-total 13283
+# +471: the square flies to the text and to replies, hops off the screen when idle, and says its state on a screen of its own; the pill beside it is gone.
+total 13754
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 file Sources/Vocodr/Dictation/CallModeController.swift 322
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.

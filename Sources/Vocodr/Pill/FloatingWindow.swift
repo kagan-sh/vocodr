@@ -39,10 +39,8 @@ final class FloatingWindow {
             panel.show(at: position())
             if !panel.isOnActiveSpace {
                 logger.notice("pill pinned to another Space; a new window joins every Space")
-                let neighbor = panel.neighbor
                 panel.orderOut(nil)
                 panel = makePanel()
-                panel.stand(beside: neighbor, or: nil)
                 panel.alphaValue = 0
                 panel.show(at: position())
             }
@@ -82,11 +80,6 @@ final class FloatingWindow {
                 done()
             }
         }
-    }
-
-    func stand(beside neighbor: NSRect?) {
-        if isFadingOut, neighbor != panel.neighbor { panel.orderOut(nil) }
-        panel.stand(beside: neighbor, or: position())
     }
 
     func recenter() {

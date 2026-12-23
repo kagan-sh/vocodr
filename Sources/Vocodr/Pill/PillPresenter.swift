@@ -23,6 +23,7 @@ final class PillPresenter {
         position: { [preferences] in preferences.pillPosition }, makePanel: { [unowned self] in makePanel() })
     @ObservationIgnored private var square: SquareWindow?
     @ObservationIgnored private var shownPill = Pill.idle
+    @ObservationIgnored private var shownLook: Look?
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
     @ObservationIgnored private var escapeGesture = EscapeGesture()
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
@@ -121,21 +122,20 @@ final class PillPresenter {
     }
 
     private func follow() {
-        let (next, talk, look, showsWords, stays) = withObservationTracking {
+        let (next, talk, look, stays) = withObservationTracking {
             (
                 Pill(
                     status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
                     callPhase: callMode.phase, callLock: callMode.lock, voiceNotice: voice.stallNotice,
                     outputMode: dictation.outputMode),
-                preferences.talkShortcut, preferences.look, preferences.squareShowsWords,
-                preferences.squareStaysOnScreen
+                preferences.talkShortcut, preferences.look, preferences.squareStaysOnScreen
             )
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
         let previous = pill
         if next != previous { pill = next }
-        showPill(look == .pill || showsWords || next.needsWords ? next : .idle)
+        showPill(look == .pill ? next : .idle)
         showSquare(for: next, look: look, stays: stays)
         if next != previous {
             if case .speaking = next {} else { escapeGesture.reset() }
@@ -157,17 +157,14 @@ final class PillPresenter {
     private func showSquare(for next: Pill, look: Look, stays: Bool) {
         guard look == .square else {
             square?.hide()
-            window.stand(beside: nil)
+            shownLook = look
             return
         }
-        (square ?? makeSquare()).show(next, stays: stays)
-    }
-
-    private func makeSquare() -> SquareWindow {
-        let made = SquareWindow(dictation: dictation, voice: voice, callMode: callMode, preferences: preferences)
-        made.onMove = { [weak self] in self?.window.stand(beside: $0) }
-        square = made
-        return made
+        let square =
+            square ?? SquareWindow(dictation: dictation, voice: voice, callMode: callMode, preferences: preferences)
+        self.square = square
+        if shownLook == .pill, next == .idle, !stays { square.greet() } else { square.show(next, stays: stays) }
+        shownLook = look
     }
 
     private func showPill(_ next: Pill) {

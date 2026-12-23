@@ -121,7 +121,7 @@ public final class Preferences {
         pillPosition = Self.position(in: store, forKey: Key.pillPosition)
         look = store.string(forKey: Key.look).flatMap(Look.init) ?? .pill
         squareMood = store.string(forKey: Key.squareMood).flatMap(SquareMood.init) ?? .lively
-        squareStaysOnScreen = store.object(forKey: Key.squareStaysOnScreen) as? Bool ?? true
+        squareStaysOnScreen = store.object(forKey: Key.squareStaysOnScreen) as? Bool ?? false
         squareShowsWords = store.bool(forKey: Key.squareShowsWords)
         squarePosition = Self.position(in: store, forKey: Key.squarePosition)
     }

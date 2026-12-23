@@ -33,13 +33,3 @@ public enum SquareFace: Equatable, Sendable, CaseIterable {
         }
     }
 }
-
-extension Pill {
-    public var needsWords: Bool {
-        switch self {
-        case .sending, .message, .call(.muted, _, _): true
-        case .call(_, let notice, _): notice != nil
-        case .idle, .listening, .working, .speaking: false
-        }
-    }
-}

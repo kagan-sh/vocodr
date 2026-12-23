@@ -3,12 +3,13 @@ import QuartzCore
 import VocodrCore
 
 final class SquareView: NSView {
-    static let panelSize = NSSize(width: 160, height: 160)
-    static let bodySize = NSSize(width: 68, height: 65)
+    static let panelSize = NSSize(width: 2 * SquareSignLayer.reach + 8, height: 160)
+    static let bodySize = NSSize(width: 61, height: 59)
     static let bottomInset = (panelSize.height - bodySize.height) / 2
-    private static let unit = 0.74
+    private static let unit = 0.666
     private static let feet = 64.0
 
+    private let sign = SquareSignLayer()
     private let stage = CALayer()
     private let hover = CALayer()
     private let body = CALayer()
@@ -41,6 +42,7 @@ final class SquareView: NSView {
         litTicks.lineCap = .round
         addPointer()
         addCallLight()
+        layer?.addSublayer(sign)
         layer?.addSublayer(stage)
         stage.addSublayer(hover)
         hover.addSublayer(body)
@@ -75,6 +77,7 @@ final class SquareView: NSView {
         litTicks.lineWidth = contrast ? 5.4 : 3.4
         litTicks.strokeColor = SquareInk.color(contrast ? 0xFFFFFF : 0xFFFBE9)
         face.setScale(scale)
+        sign.setScale(scale)
         CATransaction.commit()
     }
 
@@ -171,8 +174,23 @@ final class SquareView: NSView {
         didSet { if bouncesDots != oldValue { face.setBouncing(bouncesDots) } }
     }
 
-    func arrive() {
-        ease(stage, from: stage.position.y + 26)
+    func show(_ words: SquareSign?, opensRight: Bool) {
+        sign.show(
+            words, opensRight: opensRight, from: stage.position,
+            isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    func fly(side: Double, over duration: Double) {
+        let lean = CAKeyframeAnimation(keyPath: "transform.rotation.z")
+        lean.values = [0, side * 0.24, side * 0.16, -side * 0.07, 0]
+        let hop = CAKeyframeAnimation(keyPath: "position.y")
+        hop.values = [0, -16, 0]
+        hop.isAdditive = true
+        for (animation, key) in [(lean, "lean"), (hop, "hop")] {
+            animation.calculationMode = .cubic
+            animation.duration = duration
+            stage.add(animation, forKey: key)
+        }
     }
 
     private func ease(_ layer: CALayer, from y: Double) {

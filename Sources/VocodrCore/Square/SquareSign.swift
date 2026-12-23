@@ -1,0 +1,63 @@
+public struct SquareSign: Equatable, Sendable {
+    public enum Tint: Sendable {
+        case ember, amber, green, coral
+    }
+
+    private static let longestWords = 27
+
+    public let title: String
+    public let detail: String?
+    public let tint: Tint
+
+    public init?(_ pill: Pill, words: String = "") {
+        switch pill {
+        case .idle: return nil
+        case .listening(let mode):
+            title = mode == .dub ? "Listening · dub" : "Listening"
+            detail =
+                words.isEmpty
+                ? mode == .text ? "tab dubs · esc cancels" : "esc cancels"
+                : words.count > Self.longestWords ? "…" + words.suffix(Self.longestWords) : words
+            tint = .ember
+        case .working(let mode): (title, detail, tint) = (mode == .dub ? "Dubbing" : "Transcribing", nil, .ember)
+        case .speaking(let state):
+            title = state.speaker.from ?? "Speaking"
+            detail = state.queued > 0 ? "+\(state.queued) waiting · esc skips" : "speaking · esc stops"
+            tint = .amber
+        case .call(let phase, let notice, let lock):
+            title = "Call · \(Self.words(for: phase))"
+            detail = notice ?? lock.map { "in \($0.app) · esc ends" } ?? "esc ends the call"
+            tint = phase == .muted ? .coral : .green
+        case .sending(let left): (title, detail, tint) = ("Sending in \(left)", "esc stops", .amber)
+        case .message(let message): (title, detail, tint) = (message, nil, .coral)
+        }
+    }
+
+    private static func words(for phase: CallPhase) -> String {
+        switch phase {
+        case .listening: "listening"
+        case .capturing: "hearing you"
+        case .thinking: "sending"
+        case .speaking: "speaking"
+        case .muted: "mic off"
+        }
+    }
+}
+
+public struct SquarePatience: Sendable {
+    public static let idle = 8.0
+    public static let answer = 150.0
+
+    private var answerDue = 0.0
+
+    public init() {}
+
+    public mutating func wait(after pill: Pill, at now: Double) -> Double {
+        switch pill {
+        case .working, .sending: answerDue = now + Self.answer
+        case .speaking, .call: answerDue = 0
+        case .idle, .listening, .message: break
+        }
+        return max(Self.idle, answerDue - now)
+    }
+}
