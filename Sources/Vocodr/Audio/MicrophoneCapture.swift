@@ -25,9 +25,9 @@ struct MicrophoneDemand: Equatable, Sendable {
     var lifecycle = MicrophoneLifecycle.Demand(prepared: false, running: false, generation: 0)
 }
 
-/// The one input engine, built once per microphone and kept prepared, so a take is only a start and a
-/// stop. It lives on its own serial queue: CoreAudio can block for seconds, which must stall neither
-/// the main thread nor Swift's shared threads. Its tap is installed once and stays.
+/// The one input engine, kept prepared, so a take is only a start and a stop. It has its own serial queue, because
+/// CoreAudio can block for seconds. Its tap is installed once and stays. An engine is never freed: AVFAudio may
+/// still have a device change queued for it, which would then read freed memory.
 actor MicrophoneCapture {
     static let bufferSize: AVAudioFrameCount = 1024
 
@@ -90,7 +90,7 @@ actor MicrophoneCapture {
     private func build(for device: AudioDeviceID?, generation: UInt64) throws(MicrophoneError) {
         let started = ContinuousClock.now
         defer { logger.info("built for device \(device ?? 0) in \(ContinuousClock.now - started, privacy: .public)") }
-        let engine = AVAudioEngine()
+        let engine = Unmanaged.passRetained(AVAudioEngine()).takeUnretainedValue()
         let input = engine.inputNode
         if let device {
             do {
