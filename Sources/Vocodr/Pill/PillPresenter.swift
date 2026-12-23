@@ -2,19 +2,15 @@ import AppKit
 import Carbon.HIToolbox
 import OSLog
 import Observation
-import QuartzCore
 import SwiftUI
 import VocodrCore
 
-/// Shows the pill for what dictation and the voice are doing, takes Esc while the pill offers it, and
-/// tells VoiceOver when the pill changes.
+/// Shows the pill or the square for what dictation and the voice are doing, takes Esc while the pill offers
+/// it, and tells VoiceOver when the pill changes.
 @MainActor
 @Observable
 final class PillPresenter {
-    private static let fadeInDuration = 0.11
-    private static let fadeOutDuration = 0.12
-    private static let easeOut = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
-    private static let easeIn = CAMediaTimingFunction(controlPoints: 0.4, 0, 1, 1)
+    private static let panelSize = NSSize(width: 560, height: 96)
 
     private(set) var pill = Pill.idle
     private(set) var displayedPill = Pill.idle
@@ -23,9 +19,10 @@ final class PillPresenter {
     @ObservationIgnored private let voice: Voice
     @ObservationIgnored private let callMode: CallModeController
     @ObservationIgnored private let preferences: Preferences
-    @ObservationIgnored private lazy var panel = makePanel()
-    @ObservationIgnored private var isFadingOut = false
-    @ObservationIgnored private var fadeGeneration: UInt64 = 0
+    @ObservationIgnored private lazy var window = FloatingWindow(
+        position: { [preferences] in preferences.pillPosition }, makePanel: { [unowned self] in makePanel() })
+    @ObservationIgnored private var square: SquareWindow?
+    @ObservationIgnored private var shownPill = Pill.idle
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "pill")
     @ObservationIgnored private var escapeGesture = EscapeGesture()
     @ObservationIgnored private var screenObserver: (any NSObjectProtocol)?
@@ -51,6 +48,10 @@ final class PillPresenter {
         guard edge == .press, let self, case .listening = pill else { return }
         dictation.toggleOutputMode()
     }
+    @ObservationIgnored private lazy var mute = Hotkey(id: 5) { [weak self] edge, _ in
+        guard edge == .press else { return }
+        self?.callMode.toggleMute()
+    }
 
     init(dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences) {
         self.dictation = dictation
@@ -64,7 +65,7 @@ final class PillPresenter {
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.panel.reclampToScreen()
+                self?.window.panel.reclampToScreen()
             }
         }
     }
@@ -74,15 +75,14 @@ final class PillPresenter {
         _ = Grain.tile
         _ = Logo.menuBarSweep
         displayedPill = .listening(.text)
-        panel.alphaValue = 0
-        panel.orderFrontRegardless()
-        panel.contentView?.layoutSubtreeIfNeeded()
-        panel.orderOut(nil)
+        window.warm()
         displayedPill = .idle
     }
 
-    private func makePanel() -> PillPanel {
-        let panel = PillPanel(content: PillView(presenter: self, dictation: dictation, voice: voice))
+    private func makePanel() -> FloatingPanel {
+        let host = NSHostingView(rootView: PillView(presenter: self, dictation: dictation, voice: voice))
+        host.sizingOptions = []
+        let panel = FloatingPanel(content: host, size: Self.panelSize, bottomInset: PillView.inset)
         panel.onMove = { [weak self] position in
             self?.preferences.pillPosition = position
         }
@@ -94,20 +94,20 @@ final class PillPresenter {
             callMode.toggleLock()
         }
         panel.onDragEnd = { [weak self] in
-            if self?.pill == .idle { self?.fadeOut() }
+            if self?.shownPill == .idle { self?.hidePill() }
         }
         return panel
     }
 
     func pillDidResize(to size: CGSize) {
-        panel.updatePillSize(size)
+        window.panel.updatePillSize(size)
     }
 
     private func recenter() {
         if preferences.pillPosition != nil {
             preferences.pillPosition = nil
-        } else if panel.isVisible {
-            panel.recenter(animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        } else {
+            window.recenter()
         }
     }
 
@@ -117,35 +117,29 @@ final class PillPresenter {
         } onChange: { [weak self] in
             Task { @MainActor in self?.followPosition() }
         }
-        if position == nil, panel.isVisible {
-            panel.recenter(animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        }
+        if position == nil { window.recenter() }
     }
 
     private func follow() {
-        let (next, talk) = withObservationTracking {
+        let (next, talk, look, showsWords, stays) = withObservationTracking {
             (
                 Pill(
                     status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
                     callPhase: callMode.phase, callLock: callMode.lock, voiceNotice: voice.stallNotice,
                     outputMode: dictation.outputMode),
-                preferences.talkShortcut
+                preferences.talkShortcut, preferences.look, preferences.squareShowsWords,
+                preferences.squareStaysOnScreen
             )
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
-        if next != pill {
+        let previous = pill
+        if next != previous { pill = next }
+        showPill(look == .pill || showsWords || next.needsWords ? next : .idle)
+        showSquare(for: next, look: look, stays: stays)
+        if next != previous {
             if case .speaking = next {} else { escapeGesture.reset() }
-            let previous = pill
             let wasListening = if case .listening = previous { true } else { false }
-            pill = next
-            if next == .idle {
-                fadeOut()
-            } else {
-                morphs = previous != .idle && !isFadingOut
-                displayedPill = next
-                fadeIn()
-            }
             announce(from: previous, to: next, wasListening: wasListening)
             if case .listening = next, !wasListening {
                 logger.info(
@@ -156,7 +150,40 @@ final class PillPresenter {
         let current = PillShortcuts(pill: next, talk: talk)
         if current.escapes != shortcuts.escapes { takeEscape(current.escapes) }
         if current.tabs != shortcuts.tabs { takeTab(current.tabs) }
+        if current.offersMute != shortcuts.offersMute { takeMute(current.offersMute) }
         shortcuts = current
+    }
+
+    private func showSquare(for next: Pill, look: Look, stays: Bool) {
+        guard look == .square else {
+            square?.hide()
+            window.stand(beside: nil)
+            return
+        }
+        (square ?? makeSquare()).show(next, stays: stays)
+    }
+
+    private func makeSquare() -> SquareWindow {
+        let made = SquareWindow(dictation: dictation, voice: voice, callMode: callMode, preferences: preferences)
+        made.onMove = { [weak self] in self?.window.stand(beside: $0) }
+        square = made
+        return made
+    }
+
+    private func showPill(_ next: Pill) {
+        guard next != shownPill else { return }
+        morphs = shownPill != .idle && !window.isFadingOut
+        shownPill = next
+        guard next != .idle else { return hidePill() }
+        displayedPill = next
+        window.show()
+    }
+
+    private func hidePill() {
+        window.hide { [weak self] in
+            self?.morphs = false
+            self?.displayedPill = .idle
+        }
     }
 
     private func announce(from previous: Pill, to next: Pill, wasListening: Bool) {
@@ -166,10 +193,12 @@ final class PillPresenter {
             if curr.queued > prev.queued {
                 AccessibilityNotification.Announcement("\(curr.queued) waiting").post()
             }
-        } else if case .call(_, let previousNotice, let previousLock) = previous,
-            case .call(_, let currentNotice, let currentLock) = next
+        } else if case .call(let previousPhase, let previousNotice, let previousLock) = previous,
+            case .call(let currentPhase, let currentNotice, let currentLock) = next
         {
-            if currentNotice != previousNotice, let currentNotice {
+            if let change = Pill.muteAnnouncement(from: previousPhase, to: currentPhase) {
+                AccessibilityNotification.Announcement(change).post()
+            } else if currentNotice != previousNotice, let currentNotice {
                 AccessibilityNotification.Announcement(currentNotice).post()
             } else if currentLock != previousLock {
                 AccessibilityNotification.Announcement(Pill.lockAnnouncement(currentLock)).post()
@@ -191,59 +220,9 @@ final class PillPresenter {
         if status != noErr { logger.error("Tab is taken: \(status)") }
     }
 
-    private func fadeIn() {
-        let wasFadingOut = isFadingOut
-        isFadingOut = false
-        fadeGeneration &+= 1
-        guard !panel.isVisible || wasFadingOut || panel.alphaValue < 1 else { return }
-        if !panel.isVisible {
-            panel.alphaValue = 0
-            panel.show(at: preferences.pillPosition)
-            if !panel.isOnActiveSpace {
-                logger.notice("pill pinned to another Space; a new window joins every Space")
-                panel.orderOut(nil)
-                panel = makePanel()
-                panel.alphaValue = 0
-                panel.show(at: preferences.pillPosition)
-            }
-        }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            panel.alphaValue = 1
-            return
-        }
-        NSAnimationContext.runAnimationGroup {
-            $0.duration = Self.fadeInDuration
-            $0.timingFunction = Self.easeOut
-            panel.animator().alphaValue = 1
-        }
-    }
-
-    private func fadeOut() {
-        guard !panel.isDragging else { return }
-        fadeGeneration &+= 1
-        let generation = fadeGeneration
-        let panel = panel
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            isFadingOut = false
-            panel.alphaValue = 0
-            panel.orderOut(nil)
-            morphs = false
-            displayedPill = .idle
-            return
-        }
-        isFadingOut = true
-        NSAnimationContext.runAnimationGroup {
-            $0.duration = Self.fadeOutDuration
-            $0.timingFunction = Self.easeIn
-            panel.animator().alphaValue = 0
-        } completionHandler: { [weak self] in
-            Task { @MainActor in
-                guard let self, self.fadeGeneration == generation, self.pill == .idle else { return }
-                self.isFadingOut = false
-                panel.orderOut(nil)
-                self.morphs = false
-                self.displayedPill = .idle
-            }
-        }
+    private func takeMute(_ offered: Bool) {
+        guard offered else { return mute.unregister() }
+        let status = mute.register(.mute)
+        if status != noErr { logger.error("\(Shortcut.mute.label, privacy: .public) is taken: \(status)") }
     }
 }

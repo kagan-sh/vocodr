@@ -1,6 +1,10 @@
 import Foundation
 import Observation
 
+public enum Look: String, CaseIterable, Sendable {
+    case pill, square
+}
+
 /// The person's settings, saved in `UserDefaults`.
 @MainActor
 @Observable
@@ -22,6 +26,11 @@ public final class Preferences {
         static let dismissedSetup = "dismissedSetup"
         static let dictionary = "customDictionary"
         static let pillPosition = "pillPosition"
+        static let look = "look"
+        static let squareMood = "squareMood"
+        static let squareStaysOnScreen = "squareStaysOnScreen"
+        static let squareShowsWords = "squareShowsWords"
+        static let squarePosition = "squarePosition"
     }
 
     public var talkShortcut: Shortcut {
@@ -68,13 +77,22 @@ public final class Preferences {
         didSet { store.set(try? JSONEncoder().encode(dictionary), forKey: Key.dictionary) }
     }
     public var pillPosition: PillPosition? {
-        didSet {
-            if let pillPosition {
-                store.set(try? JSONEncoder().encode(pillPosition), forKey: Key.pillPosition)
-            } else {
-                store.removeObject(forKey: Key.pillPosition)
-            }
-        }
+        didSet { save(pillPosition, forKey: Key.pillPosition) }
+    }
+    public var look: Look {
+        didSet { store.set(look.rawValue, forKey: Key.look) }
+    }
+    public var squareMood: SquareMood {
+        didSet { store.set(squareMood.rawValue, forKey: Key.squareMood) }
+    }
+    public var squareStaysOnScreen: Bool {
+        didSet { store.set(squareStaysOnScreen, forKey: Key.squareStaysOnScreen) }
+    }
+    public var squareShowsWords: Bool {
+        didSet { store.set(squareShowsWords, forKey: Key.squareShowsWords) }
+    }
+    public var squarePosition: PillPosition? {
+        didSet { save(squarePosition, forKey: Key.squarePosition) }
     }
 
     @ObservationIgnored private let store: UserDefaults
@@ -100,8 +118,23 @@ public final class Preferences {
         dictionary =
             store.data(forKey: Key.dictionary)
             .flatMap { try? JSONDecoder().decode(CustomDictionary.self, from: $0) } ?? CustomDictionary()
-        pillPosition =
-            store.data(forKey: Key.pillPosition)
-            .flatMap { try? JSONDecoder().decode(PillPosition.self, from: $0) }
+        pillPosition = Self.position(in: store, forKey: Key.pillPosition)
+        look = store.string(forKey: Key.look).flatMap(Look.init) ?? .pill
+        squareMood = store.string(forKey: Key.squareMood).flatMap(SquareMood.init) ?? .lively
+        squareStaysOnScreen = store.object(forKey: Key.squareStaysOnScreen) as? Bool ?? true
+        squareShowsWords = store.bool(forKey: Key.squareShowsWords)
+        squarePosition = Self.position(in: store, forKey: Key.squarePosition)
+    }
+
+    private func save(_ position: PillPosition?, forKey key: String) {
+        if let position {
+            store.set(try? JSONEncoder().encode(position), forKey: key)
+        } else {
+            store.removeObject(forKey: key)
+        }
+    }
+
+    private static func position(in store: UserDefaults, forKey key: String) -> PillPosition? {
+        store.data(forKey: key).flatMap { try? JSONDecoder().decode(PillPosition.self, from: $0) }
     }
 }

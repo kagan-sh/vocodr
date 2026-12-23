@@ -97,6 +97,27 @@ struct CallModeTests {
         #expect(Shortcut.call.label == "⌥⇧Space")
     }
 
+    @Test func muteClosesTheMicrophoneUntilUnmuted() {
+        var line = CallMicrophone()
+        let first = line.claimOpening()
+        #expect(first)
+        let repeated = line.claimOpening()
+        #expect(!repeated)
+
+        line.toggleMute()
+        #expect(line.isMuted)
+        #expect(!line.isOpen)
+        let whileMuted = line.claimOpening()
+        #expect(!whileMuted)
+
+        line.toggleMute()
+        #expect(!line.isMuted)
+        #expect(!line.isOpen)
+        let reopened = line.claimOpening()
+        #expect(reopened)
+        #expect(line.isOpen)
+    }
+
     @Test func callAudioDetectsSignalAboveLoudnessFloor() {
         #expect(!CallAudio.hasSignal([]))
         #expect(!CallAudio.hasSignal([Float](repeating: 0, count: 16_000)))

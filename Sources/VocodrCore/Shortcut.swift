@@ -36,6 +36,7 @@ public struct Shortcut: Codable, Hashable, Sendable {
 
     public static let talk = Shortcut(unchecked: 49, key: "Space", modifiers: .option)
     public static let call = Shortcut(unchecked: 49, key: "Space", modifiers: [.option, .shift])
+    public static let mute = Shortcut(unchecked: 46, key: "M", modifiers: [.option, .shift])
     public static let f13ToF20KeyCodes: Set<UInt32> = [105, 107, 113, 106, 64, 79, 80, 90]
 
     public init(keyCode: UInt32, key: String, modifiers: ShortcutModifiers) throws(ShortcutRefusal) {

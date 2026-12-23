@@ -33,6 +33,7 @@ So these are not run there:
 |---|---|
 | Hotkey press and release (Carbon events) | `HotkeyGestureTests` (hold, tap, toggle from timed edges) |
 | Microphone capture | `DeviceChoiceTests` (which microphone and speaker to use); on a Mac, `Vocodr --transcribe <file>` runs a file through the microphone's path |
+| The floating square: windows, animation, power use | `SquareTests` (faces, motion, tricks, limits, places) |
 | Paste into another app (Accessibility, ⌘V) | `PasteTextTests` (the voice line and the text pasted) |
 | Speaking with a real voice | `SpeechQueueTests`, `SentencesTests`, `SpokenTextTests`, the stub helper; on a Mac, `Vocodr --speak <voice> <text> <out.wav>` |
 | Downloading real models | `ModelFetchTests` against a local server; `CatalogTests` reads the shipped catalog |

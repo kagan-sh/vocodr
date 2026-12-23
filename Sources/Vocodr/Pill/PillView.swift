@@ -107,7 +107,7 @@ struct PillView: View {
                 EscKey()
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Sending in \(left). Press Escape to stop.")
+            .accessibilityLabel(pill.label ?? "")
         case .message(let message):
             Label(message, systemImage: "exclamationmark.circle")
                 .lineLimit(2)

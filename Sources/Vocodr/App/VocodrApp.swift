@@ -108,7 +108,8 @@ struct VocodrApp: App {
             )
         } label: {
             MenuBarLabel(
-                knob: delegate.knob, isListening: delegate.dictation.status.isListening || delegate.callMode.isActive,
+                knob: delegate.knob,
+                isListening: delegate.dictation.status.isListening || delegate.callMode.isListening,
                 isSpeaking: delegate.voice.isSpeaking, setup: delegate.setup)
         }
         Window("Vocodr Settings", id: SettingsView.windowID) {

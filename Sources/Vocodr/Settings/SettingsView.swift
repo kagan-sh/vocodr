@@ -133,6 +133,7 @@ private struct GeneralSettings: View {
                     }
                 }
             }
+            LookSettings(preferences: preferences)
             Section {
                 Toggle(
                     "Open at login",

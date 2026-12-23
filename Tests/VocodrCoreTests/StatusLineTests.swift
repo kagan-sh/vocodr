@@ -53,6 +53,14 @@ struct StatusLineTests {
         #expect(ready.dot == .ready)
     }
 
+    @Test(arguments: [VoicePhase.ready, .loading, .failed("No voice.")])
+    func mutedShowsUnlessTheVoiceSpeaks(voice: VoicePhase) {
+        let muted = StatusLine(dictation: .ready, voice: voice, notice: nil, isSpeaking: false, isMuted: true)
+        #expect(muted.text == "Muted")
+        let speaking = StatusLine(dictation: .ready, voice: .ready, notice: nil, isSpeaking: true, isMuted: true)
+        #expect(speaking.text == "Speaking")
+    }
+
     @Test func startingAndRecordingShareTheSameHeaderKey() {
         let starting = StatusLine(dictation: .starting, voice: .ready, notice: nil, isSpeaking: false)
         let recording = StatusLine(dictation: .recording, voice: .ready, notice: nil, isSpeaking: false)

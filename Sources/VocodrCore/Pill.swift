@@ -71,9 +71,13 @@ public enum Pill: Equatable, Sendable {
         case .call(let phase, let notice, let lock):
             [Self.callAnnouncement(phase), lock.map(Self.lockAnnouncement), notice].compactMap(\.self)
                 .joined(separator: " ")
-        case .sending(let left): left == SendCountdown.seconds ? "Sending in \(left). Press Escape to stop." : "\(left)"
+        case .sending(let left): left == SendCountdown.seconds ? label : "\(left)"
         case .message(let message): message
         }
+    }
+
+    public var label: String? {
+        if case .sending(let left) = self { "Sending in \(left). Press Escape to stop." } else { announcement }
     }
 
     private static func callAnnouncement(_ phase: CallPhase) -> String {
@@ -82,7 +86,13 @@ public enum Pill: Equatable, Sendable {
         case .capturing: "Call mode, hearing you."
         case .thinking: "Call mode, sending."
         case .speaking: "Call mode, speaking. Speak to interrupt, or press Escape to end."
+        case .muted: "Call mode, microphone muted. Press Escape to end."
         }
+    }
+
+    public static func muteAnnouncement(from previous: CallPhase, to next: CallPhase) -> String? {
+        guard (previous == .muted) != (next == .muted) else { return nil }
+        return next == .muted ? "Microphone muted" : "Microphone on"
     }
 
     public static func lockAnnouncement(_ lock: LockName?) -> String {
@@ -101,9 +111,11 @@ public enum Pill: Equatable, Sendable {
 public struct PillShortcuts: Equatable, Sendable {
     public let escapes: Set<ShortcutModifiers>
     public let tabs: Set<ShortcutModifiers>
+    public let offersMute: Bool
 
     public init(pill: Pill, talk: Shortcut) {
         escapes = pill.escapeModifiers(talk: talk)
         tabs = pill.tabModifiers(talk: talk)
+        offersMute = if case .call = pill { true } else { false }
     }
 }

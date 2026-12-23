@@ -31,6 +31,7 @@ struct QuickGuideTests {
         #expect(items[0].detail.contains("Tab"))
         #expect(items[1].detail.contains("barge-in"))
         #expect(items[1].detail.contains("Esc"))
+        #expect(items[1].detail.contains(Shortcut.mute.label))
         #expect(items[2].detail.contains("--from"))
         #expect(items[2].detail.contains("--color"))
         #expect(items[2].detail.contains("--voice"))

@@ -42,6 +42,8 @@ struct CallContent: View {
                 if phase == .thinking {
                     ProgressView()
                         .controlSize(.small)
+                } else if phase == .muted {
+                    Image(systemName: "mic.slash.fill").foregroundStyle(Pedal.ember)
                 } else {
                     Wave(meter: meter, tint: Self.emerald, bars: 8)
                 }
@@ -67,6 +69,7 @@ struct CallContent: View {
         case .capturing: "Hearing you"
         case .thinking: "Sending"
         case .speaking: "Speaking"
+        case .muted: "Muted"
         }
     }
 }

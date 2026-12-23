@@ -15,8 +15,8 @@ struct MenuContent: View {
 
     var body: some View {
         let status = StatusLine(
-            dictation: callMode.isActive ? .recording : dictation.status, voice: voice.phase, notice: voice.notice,
-            isSpeaking: voice.isSpeaking)
+            dictation: callMode.isListening ? .recording : dictation.status, voice: voice.phase, notice: voice.notice,
+            isSpeaking: voice.isSpeaking, isMuted: callMode.isMuted)
         Label {
             Text(verbatim: "")
         } icon: {
@@ -28,6 +28,8 @@ struct MenuContent: View {
         Button(callMode.isActive ? "End Call Mode" : "Start Call Mode") { callMode.toggle() }
             .badge(Text(preferences.callShortcut.label))
         if callMode.isActive {
+            Button(callMode.isMuted ? "Unmute Microphone" : "Mute Microphone") { callMode.toggleMute() }
+                .badge(Text(Shortcut.mute.label))
             Button(callMode.lock.map { "Unlock from \($0.label)" } ?? "Lock to Focused Field") { callMode.toggleLock() }
         }
         if voice.isSpeaking {
@@ -50,7 +52,11 @@ struct MenuContent: View {
         DevicePicker(
             title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection, showsCurrent: true)
         Divider()
-        if preferences.pillPosition != nil {
+        if preferences.look == .square {
+            Button(preferences.squareStaysOnScreen ? "Hide Floating Square" : "Show Floating Square") {
+                preferences.squareStaysOnScreen.toggle()
+            }
+        } else if preferences.pillPosition != nil {
             Button("Reset Pill Position") { preferences.pillPosition = nil }
         }
         if updater.isAvailable {

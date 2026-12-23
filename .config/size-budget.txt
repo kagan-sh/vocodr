@@ -63,7 +63,12 @@
 # +9: the lock chip names the app in bold and the field after it, cut at the end.
 # +16: Call Mode field-lock review fixes (cached AX root, lazy previous capture, bounded hand-back, truncated menu label, pill notice padding and VoiceOver hint).
 # +14: the call pill shows the locked app's icon with a lock badge, a short wave and an esc key; its views move to CallContent.swift.
-total 11748
+# +72: Call Mode mute (CallMicrophone in Core, ⌥⇧M while the call pill shows, menu item, muted pill and VoiceOver).
+# +1430: the floating square in place of the pill: its motion, tricks and limits in Core, its layers and window, Settings and menu.
+# +33: the square follows live accessibility and power changes, a wide pill goes above or below it, and the countdown keeps a full VoiceOver label.
+total 13283
+# +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
+file Sources/Vocodr/Dictation/CallModeController.swift 322
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.

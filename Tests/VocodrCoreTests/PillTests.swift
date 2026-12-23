@@ -45,6 +45,23 @@ struct PillTests {
         #expect(pill.announcement == "Call mode, sending. Not pasted.")
     }
 
+    @Test func muteKeyIsOfferedOnlyDuringACall() {
+        #expect(PillShortcuts(pill: .call(.listening), talk: .talk).offersMute)
+        #expect(PillShortcuts(pill: .call(.muted), talk: .talk).offersMute)
+        #expect(!PillShortcuts(pill: .listening(.text), talk: .talk).offersMute)
+        #expect(!PillShortcuts(pill: .idle, talk: .talk).offersMute)
+        #expect(Shortcut.mute.label == "⌥⇧M")
+    }
+
+    @Test func mutedCallKeepsEscapeAndAnnouncesOnlyTheChange() {
+        #expect(Pill.call(.muted).escapeModifiers(talk: .talk) == [[]])
+        #expect(Pill.call(.muted).announcement == "Call mode, microphone muted. Press Escape to end.")
+        #expect(Pill.muteAnnouncement(from: .capturing, to: .muted) == "Microphone muted")
+        #expect(Pill.muteAnnouncement(from: .muted, to: .speaking) == "Microphone on")
+        #expect(Pill.muteAnnouncement(from: .muted, to: .muted) == nil)
+        #expect(Pill.muteAnnouncement(from: .listening, to: .capturing) == nil)
+    }
+
     @Test func workingAndMessagesWinOverSpeaking() {
         #expect(Pill(status: .transcribing, isSpeaking: true, voiceNotice: nil) == .working(.text))
         #expect(Pill(status: .sending(3), isSpeaking: true, voiceNotice: "Skipped.") == .sending(3))
@@ -114,6 +131,8 @@ struct PillTests {
         #expect(Pill.lockAnnouncement(nil) == "Unlocked. Following focus.")
         #expect(Pill.sending(3).announcement == "Sending in 3. Press Escape to stop.")
         #expect(Pill.sending(2).announcement == "2")
+        #expect(Pill.sending(2).label == "Sending in 2. Press Escape to stop.")
+        #expect(Pill.listening(.dub).label == "Listening, Dub mode")
         #expect(Pill.message("Not pasted.").announcement == "Not pasted.")
     }
 }

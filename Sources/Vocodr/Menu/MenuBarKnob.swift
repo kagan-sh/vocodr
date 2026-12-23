@@ -26,7 +26,7 @@ final class MenuBarKnob {
 
     private func follow() {
         let isActive = withObservationTracking {
-            dictation.status.isListening || callMode.isActive || voice.isSpeaking
+            dictation.status.isListening || callMode.isListening || voice.isSpeaking
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }

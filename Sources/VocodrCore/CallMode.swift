@@ -27,6 +27,25 @@ public enum CallPhase: Equatable, Sendable {
     case capturing
     case thinking
     case speaking
+    case muted
+}
+
+public struct CallMicrophone: Equatable, Sendable {
+    public private(set) var isMuted = false
+    public private(set) var isOpen = false
+
+    public init() {}
+
+    public mutating func toggleMute() {
+        isMuted.toggle()
+        isOpen = false
+    }
+
+    public mutating func claimOpening() -> Bool {
+        guard !isMuted, !isOpen else { return false }
+        isOpen = true
+        return true
+    }
 }
 
 public enum CallAudio {

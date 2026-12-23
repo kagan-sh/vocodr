@@ -14,7 +14,11 @@ final class CallModeController {
 
     private(set) var phase: CallPhase?
     private(set) var lock: LockName?
+    private var line = CallMicrophone()
     var isActive: Bool { phase != nil }
+    var isMuted: Bool { line.isMuted }
+    var isListening: Bool { isActive && !isMuted }
+    private var restingPhase: CallPhase { isMuted ? .muted : voice.isSpeaking ? .speaking : .listening }
 
     @ObservationIgnored private let dictation: Dictation
     @ObservationIgnored private let voice: Voice
@@ -127,10 +131,22 @@ final class CallModeController {
         microphone.dropTake()
         voice.stop()
         lock(to: nil)
+        line = CallMicrophone()
         phase = nil
         if preferences.tapsOnListen {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
+    }
+
+    func toggleMute() {
+        guard isActive else { return }
+        line.toggleMute()
+        if isMuted {
+            detector.reset()
+            voice.hold(false)
+            microphone.dropTake()
+        }
+        phase = restingPhase
     }
 
     func toggleLock() {
@@ -145,22 +161,30 @@ final class CallModeController {
         lock = field?.name
     }
 
-    private func runLoop(session: Int, with transcriber: Transcriber) async {
+    private func openMicrophone(session: Int) async -> Bool {
         do throws(MicrophoneError) {
             try await microphone.beginTake()
+            return true
         } catch {
-            guard session == sessionID, !Task.isCancelled else { return }
+            guard session == sessionID, !Task.isCancelled else { return false }
+            guard line.isOpen else { return true }
             if isActive, error != .closed {
                 dictation.showNotice(error.message)
             }
             stop()
-            return
+            return false
         }
+    }
 
+    private func runLoop(session: Int, with transcriber: Transcriber) async {
         let origin = ContinuousClock.now
         while !Task.isCancelled, session == sessionID, isActive {
+            if line.claimOpening() {
+                guard await openMicrophone(session: session) else { return }
+            }
             try? await Task.sleep(for: Self.pollInterval)
             guard !Task.isCancelled, session == sessionID, isActive else { break }
+            guard line.isOpen else { continue }
 
             let secureInput = IsSecureEventInputEnabled()
             if securePause.update(secureInput: secureInput) {
@@ -170,8 +194,7 @@ final class CallModeController {
                 detector.reset()
                 voice.hold(false)
                 _ = microphone.drainTake()
-                let next: CallPhase = voice.isSpeaking ? .speaking : .listening
-                if phase != next { phase = next }
+                if phase != restingPhase { phase = restingPhase }
                 continue
             }
 
@@ -180,6 +203,7 @@ final class CallModeController {
                 CallAudio.hasSignal(window)
                 ? await transcriber.hasRecentSpeech(in: window) : false
             guard !Task.isCancelled, session == sessionID, isActive else { break }
+            guard line.isOpen else { continue }
 
             let agentSpeaking = voice.isSpeaking
             let peakLevel = microphone.meter.levels.last ?? 0
@@ -216,8 +240,7 @@ final class CallModeController {
                     } else {
                         microphone.trimTake(keepingSeconds: 1)
                     }
-                    let next: CallPhase = agentSpeaking ? .speaking : .listening
-                    if phase != next { phase = next }
+                    if phase != restingPhase { phase = restingPhase }
                 }
             }
         }
@@ -226,7 +249,7 @@ final class CallModeController {
     private func commitTurn(session: Int, with transcriber: Transcriber) async {
         let samples = microphone.drainTake()
         guard !samples.isEmpty else {
-            if session == sessionID, isActive { phase = voice.isSpeaking ? .speaking : .listening }
+            if session == sessionID, isActive { phase = restingPhase }
             return
         }
         phase = .thinking
@@ -260,7 +283,7 @@ final class CallModeController {
             dictation.showNotice("Call Mode failed: \(error.localizedDescription)")
         }
         if session == sessionID, !Task.isCancelled, isActive {
-            phase = voice.isSpeaking ? .speaking : .listening
+            phase = restingPhase
         }
     }
 

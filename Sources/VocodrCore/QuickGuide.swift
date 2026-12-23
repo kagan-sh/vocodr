@@ -29,7 +29,8 @@ public struct QuickGuideItem: Identifiable, Equatable, Sendable {
                 number: "02",
                 title: "Hands-Free Call Mode",
                 shortcut: callShortcut,
-                detail: "Continuous listening with natural pause auto-send and voice barge-in. Press Esc to end."
+                detail:
+                    "Continuous listening with natural pause auto-send and voice barge-in. \(Shortcut.mute.label) mutes the microphone; Esc ends."
             ),
             Self(
                 id: "parallel-chats",
@@ -43,7 +44,7 @@ public struct QuickGuideItem: Identifiable, Equatable, Sendable {
                 number: "04",
                 title: "Custom Words & Pill",
                 detail:
-                    "Teach spellings with vocodr dict add or Settings > Dictionary. Drag the pill anywhere; double-click to recenter."
+                    "Teach spellings with vocodr dict add or Settings > Dictionary. Drag the pill anywhere; double-click to recenter. Settings can swap it for a floating square."
             ),
         ]
     }

@@ -18,7 +18,9 @@ Vocodr runs in the menu bar with no Dock icon (a Dock icon appears only while Se
 
 - **Menu bar icon:** Shows when Vocodr is ready, loading, listening, or speaking.
 - **Dub mode (`Tab`):** Tap **Tab** while listening to switch between `Text` and `Dub` (`⌘Tab` stays reserved for app switching if your talk shortcut uses `⌘`). Vocodr re-voices your speech in your local voice and pastes an `.m4a` voice clip into apps like Telegram or Slack (without the agent voice cue). Resets to `Text` on the next take.
-- **Call Mode lock:** Call Mode locks to the field (or, when the app names no field, the window) that has focus when it starts, and the pill shows that app's icon with a small lock. Move to another field or app and each turn still goes to the locked one: Vocodr brings it forward, pastes, presses Return, and hands focus back. Click the pill, or use the menu bar, to unlock and follow focus; click again to lock to the field you are in. If the locked field closes or cannot be reached, the turn is kept for **Paste Last Dictation**.
+- **Call Mode lock:** Call Mode locks to the field (or, when the app names no field, the window) that has focus when it starts, and the pill shows that app's icon with a small lock. Move to another field or app and each turn still goes to the locked one: Vocodr brings it forward, pastes, presses Return, and hands focus back. Click the pill or the square, or use the menu bar, to unlock and follow focus; click again to lock to the field you are in. If the locked field closes or cannot be reached, the turn is kept for **Paste Last Dictation**.
+- **Floating square:** In **Settings › General**, set **Show Vocodr as** to **Floating square** to swap the pill for a small living face. It listens, thinks and talks with you, and does small tricks while it waits. Lit marks round its dial always mean the microphone is on. Drag it anywhere, or double-click to send it back to its corner. Errors, the send countdown and mute still show the pill beside it; turn on **Show words beside it** to see your words as well. Choose **Calm** for fewer tricks, or turn off **Keep it on screen** to have it leave after each reply. It keeps still while you type and with Reduce Motion or Low Power Mode on. It shows in screen recordings and shared screens.
+- **Call Mode mute (`⌥⇧M`):** During Call Mode, press **⌥⇧M** or choose **Mute Microphone** in the menu bar to turn the microphone off; do it again to turn it back on. Agents can still speak while you are muted. Words you had not sent yet are dropped. Each call starts unmuted.
 - **Voice Cue for Agents:** Toggle this off in the menu bar when dictating into non-agent apps (Slack, Mail, Notes) so only your plain words are pasted.
 - **Paste Last Dictation:** Re-pastes your last take (if transcription failed, Vocodr keeps the audio so you can retry).
 - **Read Aloud service:** Select text in any macOS app and choose **Services › Read Aloud with Vocodr**.
@@ -29,7 +31,7 @@ Vocodr runs in the menu bar with no Dock icon (a Dock icon appears only while Se
 
 Open **Settings…** (`⌘,`) from the menu bar:
 
-- **General:** Customize the talk shortcut (supports `⌘`, `⌥`, `⌃`, or standalone `F13`–`F20`), haptic feedback, open at login, voice cue toggle, auto-send countdown, and live microphone meter.
+- **General:** Customize the talk shortcut (supports `⌘`, `⌥`, `⌃`, or standalone `F13`–`F20`), haptic feedback, open at login, voice cue toggle, auto-send countdown, live microphone meter, and whether Vocodr shows as the pill or the floating square.
 - **Voice:** Pick your voice, quality steps (for Caramel-2), and speaking pace (`0.85×` to `1.2×`), and play a sample.
 - **Sound:** Choose your microphone and speaker, or follow **System Default** automatically. Unplugging a picked device falls back to System Default and switches back when reconnected.
 - **Models:** Download or delete hearing and voice models.
