@@ -84,7 +84,8 @@
 # voice and panel seams.
 # +584: sound in, hearing, annotation surface, paste and desktop seams for headless dictation and Call Mode.
 # +26: the sign says what Escape does while drawing, and a click makes no photo.
-total 19039
+# +158: optional talk and draw setup row, Screen Recording sidecar step, quick guide item, and headless renders.
+total 19197
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 # +3: the microphone opens after the cue, which it would hear as a word.

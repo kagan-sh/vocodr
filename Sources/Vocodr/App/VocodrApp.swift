@@ -64,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var knob = MenuBarKnob(dictation: dictation, voice: voice, callMode: callMode)
     lazy var setup = SetupPresenter(
         dictation: dictation, voice: voice, preferences: preferences, library: library, devices: devices,
-        microphone: microphone
+        microphone: microphone, annotation: annotation
     )
 
     override init() {

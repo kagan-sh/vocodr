@@ -24,7 +24,8 @@ struct QuickGuideView: View {
             }
             SetupCardIntro(
                 title: "Quick Guide",
-                subtitle: "Five essentials for dictation, hands-free calls, agent speech, and the floating square.",
+                subtitle:
+                    "Six essentials for dictation, hands-free calls, agent speech, talk and draw, and the floating square.",
                 palette: palette
             )
             ForEach(items) { item in

@@ -32,6 +32,7 @@ struct SetupView: View {
             SetupPasteRow(setup: setup, palette: palette)
             SetupModelsRow(setup: setup, palette: palette)
             SetupCLIRow(setup: setup, palette: palette)
+            SetupTalkAndDrawRow(setup: setup, palette: palette)
             SetupLookRow(preferences: setup.preferences, palette: palette)
             SetupVoiceCheckBar(setup: setup, palette: palette)
         }

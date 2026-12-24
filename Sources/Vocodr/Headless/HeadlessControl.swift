@@ -97,6 +97,10 @@
                 }
                 delegate.dictation.paste(entry)
                 return ["ok": true]
+            case "setupTalkAndDraw":
+                guard let delegate else { return ["ok": false, "error": "not started"] }
+                delegate.setup.turnOnTalkAndDraw()
+                return state()
             case "png":
                 return render(object)
             case "quit":
@@ -250,6 +254,10 @@
                 data = Render.menu(delegate)
             case "settings":
                 data = Render.settings(delegate, page: object["page"] as? String ?? "general")
+            case "setup":
+                data = Render.setup(delegate)
+            case "guide":
+                data = Render.guide(delegate)
             default:
                 data = nil
             }

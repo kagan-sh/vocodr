@@ -15,7 +15,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     @ObservationIgnored let preferences: Preferences
     @ObservationIgnored let library: ModelLibrary
     @ObservationIgnored let devices: AudioDevices
-    @ObservationIgnored let permissions = Permissions()
+    @ObservationIgnored let permissions: Permissions
     @ObservationIgnored let uv = UVInstall()
     @ObservationIgnored let micLevel: MicLevel
     @ObservationIgnored var onOpenSettings: (@MainActor () -> Void)?
@@ -26,6 +26,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     private(set) var pendingVoiceDownload = false
 
     @ObservationIgnored private let microphone: Microphone
+    @ObservationIgnored private let annotation: AnnotationSession
     @ObservationIgnored private var window: NSWindow?
     @ObservationIgnored private var sidecar: PermissionSidecar?
     @ObservationIgnored private var permissionPoll: Task<Void, Never>?
@@ -33,7 +34,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
 
     init(
         dictation: Dictation, voice: Voice, preferences: Preferences, library: ModelLibrary, devices: AudioDevices,
-        microphone: Microphone
+        microphone: Microphone, annotation: AnnotationSession
     ) {
         self.dictation = dictation
         self.voice = voice
@@ -41,18 +42,23 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
         self.library = library
         self.devices = devices
         self.microphone = microphone
+        self.annotation = annotation
+        self.permissions = Permissions(annotation: annotation)
         self.micLevel = MicLevel(microphone: microphone)
     }
 
     var currentMicrophoneName: String? { devices.microphones.current?.name }
 
     var state: SetupState {
-        SetupState(
+        let talkAndDraw: TalkAndDrawSetup =
+            !preferences.talkAndDraw ? .off : (permissions.screenRecording ? .ready : .needsScreenRecording)
+        return SetupState(
             microphone: permissions.microphone,
             canPaste: permissions.canPaste,
             hasHearing: library.catalog.entries(of: .hearing).contains(where: library.isReady),
             hasVoice: library.catalog.entries(of: .voice).contains(where: library.isReady),
-            hasCLI: cliInstalledOnPath)
+            hasCLI: cliInstalledOnPath,
+            talkAndDraw: talkAndDraw)
     }
 
     var activeModelsProgress: SetupModelsProgress? {
@@ -156,6 +162,17 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
         Paster.askForAccessibility()
         open(pane: "Privacy_Accessibility")
         showSidecar(kind: .paste)
+    }
+
+    func turnOnTalkAndDraw() {
+        preferences.talkAndDraw = true
+        annotation.requestScreenRecordingPermission()
+        permissions.refresh()
+    }
+
+    func openScreenRecordingSettings() {
+        open(pane: "Privacy_ScreenCapture")
+        showSidecar(kind: .screen)
     }
 
     func downloadModels() {

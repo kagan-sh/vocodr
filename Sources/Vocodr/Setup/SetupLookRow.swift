@@ -7,7 +7,7 @@ struct SetupLookRow: View {
 
     var body: some View {
         SetupHairlineRow(
-            number: "05",
+            number: "06",
             title: "How Vocodr looks",
             subtitle: "Pick the pill or the floating square. You can change it later in Settings.",
             isReady: false,

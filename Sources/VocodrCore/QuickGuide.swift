@@ -53,6 +53,14 @@ public struct QuickGuideItem: Identifiable, Equatable, Sendable {
                 detail:
                     "Vocodr shows as a floating square or a pill: pick in Settings > General. \(Look.square.sentence)"
             ),
+            Self(
+                id: "talk-and-draw",
+                number: "06",
+                title: "Talk and Draw",
+                shortcut: Shortcut.draw.label,
+                detail:
+                    "Turn it on in Settings > General. Drag to circle; a click alone makes no photo. ⌫ removes the last one. In Call Mode Esc sends the words and photos."
+            ),
         ]
     }
 }

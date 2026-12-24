@@ -225,6 +225,11 @@ struct HeadlessScenarios {
                 #expect(image.prefix(8) == Data([137, 80, 78, 71, 13, 10, 26, 10]))
                 #expect(image.count > 1000)
             }
+            for kind in ["setup", "guide"] {
+                let image = try app.png(kind: kind)
+                #expect(image.prefix(8) == Data([137, 80, 78, 71, 13, 10, 26, 10]))
+                #expect(image.count > 1000)
+            }
             _ = try await app.cli(["stop"])
         }
     }
@@ -275,6 +280,20 @@ struct HeadlessScenarios {
             #expect(pastes.count == 1)
             #expect(pastes[0]["text"] as? String == PasteText.compose("Hello there.", addingVoiceLine: true))
             try await endCall(app)
+        }
+    }
+
+    @Test func setupAsksForScreenAccessOnlyFromItsTalkAndDrawButton() async throws {
+        try await withHeadless(seeded: ["dismissedSetup": true, "talkAndDraw": false]) { app in
+            _ = try app.png(kind: "setup")
+            #expect(try app.state()["talkAndDraw"] as? Bool == false)
+            #expect(try app.events().filter { $0["type"] as? String == "screenAccess" }.isEmpty)
+            let pressed = try app.send(["command": "setupTalkAndDraw"])
+            #expect(pressed["ok"] as? Bool == true)
+            #expect(pressed["talkAndDraw"] as? Bool == true)
+            #expect(try app.state()["talkAndDraw"] as? Bool == true)
+            let requests = try app.events().filter { $0["type"] as? String == "screenAccess" }
+            #expect(requests.count == 1)
         }
     }
 

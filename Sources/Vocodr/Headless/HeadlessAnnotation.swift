@@ -14,7 +14,11 @@
         }
 
         func hasPermission() -> Bool { true }
-        func requestPermission() -> Bool { true }
+
+        func requestPermission() -> Bool {
+            events.add("screenAccess", ["requested": true])
+            return true
+        }
 
         func panels(
             onSample: @escaping () -> Int, onStroke: @escaping (FinishedStroke) -> Void

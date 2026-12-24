@@ -46,6 +46,18 @@
             return image(view, size: CGSize(width: 660, height: 520))
         }
 
+        static func setup(_ delegate: AppDelegate) -> Data? {
+            let view = SetupView(setup: delegate.setup)
+                .environment(\.colorScheme, .dark)
+            return image(view, size: CGSize(width: 540, height: 760))
+        }
+
+        static func guide(_ delegate: AppDelegate) -> Data? {
+            let view = QuickGuideView(preferences: delegate.preferences)
+                .environment(\.colorScheme, .dark)
+            return image(view, size: CGSize(width: 540, height: 760))
+        }
+
         private static func image<Content: View>(_ view: Content, size: CGSize) -> Data? {
             let renderer = ImageRenderer(content: view)
             renderer.proposedSize = ProposedViewSize(size)

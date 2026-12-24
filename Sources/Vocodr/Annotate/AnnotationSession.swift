@@ -52,6 +52,12 @@ final class AnnotationSession {
         self.surface = surface ?? LiveAnnotationSurface()
     }
 
+    var hasScreenRecordingPermission: Bool { surface.hasPermission() }
+
+    func requestScreenRecordingPermission() {
+        _ = surface.requestPermission()
+    }
+
     func start() {
         expire()
         followPreference()

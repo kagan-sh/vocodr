@@ -66,11 +66,24 @@ struct SetupTests {
     }
 
     @Test func itemsHaveArchitecturalNumbersAndTitles() {
-        #expect(SetupItem.allCases.map(\.number) == ["01", "02", "03", "04"])
+        #expect(SetupItem.allCases.map(\.number) == ["01", "02", "03", "04", "05"])
         #expect(
             SetupItem.allCases.map(\.title) == [
-                "Microphone", "Paste into apps", "Voice & Speech models", "Agent command line",
+                "Microphone", "Paste into apps", "Voice & Speech models", "Agent command line", "Talk and draw",
             ])
+        #expect(SetupItem.allCases.filter(\.isOptional) == [.talkAndDraw])
+    }
+
+    @Test(arguments: [TalkAndDrawSetup.off, .needsScreenRecording, .ready])
+    func talkAndDrawIsOptionalAndNeverChangesReadyCount(_ talkAndDraw: TalkAndDrawSetup) {
+        let state = Self.missing { $0.talkAndDraw = talkAndDraw }
+        #expect(state.readyCount == 4)
+        #expect(state.totalCount == 4)
+        #expect(state.progressLabel == "4 / 4 READY")
+        #expect(state.isAllReady)
+        #expect(!state.lacksEssentials)
+        #expect(!state.opensAtLaunch(dismissed: false))
+        #expect(state.isReady(.talkAndDraw) == (talkAndDraw == .ready))
     }
 
     @Test func modelsProgressFormatsPercentClampsAndHandlesSubSecondETA() {
