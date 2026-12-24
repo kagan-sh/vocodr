@@ -14,9 +14,9 @@ final class Dictation {
 
     private(set) var status = Status.loading {
         didSet {
-            voice.hold(status.isListening)
-            if status.isListening != oldValue.isListening, preferences.tapsOnListen {
-                Haptics.perform(.levelChange)
+            if status.isListening != oldValue.isListening {
+                voice.hold(status.isListening)
+                if preferences.tapsOnListen { Haptics.perform(.levelChange) }
             }
         }
     }
