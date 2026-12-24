@@ -10,10 +10,6 @@ final class Permissions {
     private(set) var microphone = SetupState.Access.notAsked
     private(set) var canPaste = false
 
-    init() {
-        refresh()
-    }
-
     func refresh() {
         let microphone = Microphone.access
         if microphone != self.microphone { self.microphone = microphone }

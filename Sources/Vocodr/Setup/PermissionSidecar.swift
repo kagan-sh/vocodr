@@ -39,14 +39,13 @@ final class PermissionSidecar {
         follow = Task { [weak self] in
             var seen = false
             while !Task.isCancelled, let self {
-                let windows = Self.windows()
-                if let settings = windows.settings, !windows.alert, Self.isForeground() {
+                let windows = Self.isForeground() ? Self.windows() : (settings: nil, alert: false)
+                if let settings = windows.settings, !windows.alert {
                     seen = true
                     dock(beside: settings)
                 } else if seen || windows.alert {
                     panel.orderOut(nil)
                 }
-                permissions.refresh()
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { break }
             }

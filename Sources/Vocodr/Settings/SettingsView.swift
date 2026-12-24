@@ -208,7 +208,7 @@ private struct SoundSettings: View {
         Form {
             Section {
                 DevicePicker(title: "Microphone", route: devices.microphones, selection: $devices.microphoneSelection)
-                LabeledContent("Level") { meter }
+                LabeledContent("Level") { SoundMeter(level: level) }
             } footer: {
                 if let standIn {
                     Text(standIn)
@@ -241,18 +241,20 @@ private struct SoundSettings: View {
         return "\(systemDefault.name) would switch to call quality while you talk, so Vocodr listens with "
             + "\(used.name). Pick \(systemDefault.name) above to use it anyway."
     }
+}
 
-    @ViewBuilder
-    private var meter: some View {
-        switch level?.state ?? .off {
-        case .running, .off:
+private struct SoundMeter: View {
+    let level: MicLevel?
+
+    var body: some View {
+        if level?.state == .notAllowed {
+            Text("Allow the microphone to see the level")
+                .foregroundStyle(.secondary)
+        } else {
             ProgressView(value: level?.level ?? 0)
                 .frame(width: 180)
                 .accessibilityLabel("Microphone level")
                 .accessibilityValue("\(Int((level?.level ?? 0) * 100)) percent")
-        case .notAllowed:
-            Text("Allow the microphone to see the level")
-                .foregroundStyle(.secondary)
         }
     }
 }

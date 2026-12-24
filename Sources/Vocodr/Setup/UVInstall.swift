@@ -16,10 +16,6 @@ final class UVInstall {
     @ObservationIgnored private var installTask: Task<Void, Never>?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
-    init() {
-        refresh()
-    }
-
     /// Picks up a uv installed meanwhile, say with Homebrew, or notices that Vocodr's own copy changed.
     func refresh() {
         if case .installing = state { return }

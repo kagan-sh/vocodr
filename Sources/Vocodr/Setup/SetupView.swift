@@ -49,8 +49,5 @@ struct SetupView: View {
                 setup.startLiveMeter()
             }
         }
-        .onChange(of: setup.uv.state) { _, _ in
-            setup.completePendingVoiceDownloadIfNeeded()
-        }
     }
 }
