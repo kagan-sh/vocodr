@@ -59,6 +59,15 @@ struct HeadlessScenarios {
         (try app.state()["microphone"] as? [String: Any] ?? [:])["samples"] as? Int ?? 0
     }
 
+    private func holdTalk(_ app: Headless) async throws {
+        try await started(app) {
+            (try app.state()["dictation"] as? [String: Any] ?? [:])["status"] as? String == "recording"
+        }
+        try await started(app) {
+            try self.samples(app) >= 6000
+        }
+    }
+
     private func started(_ app: Headless, timeout: Duration = .seconds(12), _ condition: @escaping () throws -> Bool)
         async throws
     {
@@ -387,12 +396,7 @@ struct HeadlessScenarios {
             try app.audio(wav)
             try app.hearing(text: "Hello world.")
             #expect(try app.key("talk", "press")["delivered"] as? Bool == true)
-            try await started(app) {
-                (try app.state()["dictation"] as? [String: Any] ?? [:])["status"] as? String == "recording"
-            }
-            try await started(app) {
-                try self.samples(app) >= 6000
-            }
+            try await holdTalk(app)
             #expect(try app.key("talk", "release")["delivered"] as? Bool == true)
             try await started(app, timeout: .seconds(8)) {
                 try self.pasteEvents(app).count == 1
@@ -420,12 +424,7 @@ struct HeadlessScenarios {
             try app.audio(wav)
             try app.hearing(text: "Hello there.")
             #expect(try app.key("talk", "press")["delivered"] as? Bool == true)
-            try await started(app) {
-                (try app.state()["dictation"] as? [String: Any] ?? [:])["status"] as? String == "recording"
-            }
-            try await started(app) {
-                try self.samples(app) >= 6000
-            }
+            try await holdTalk(app)
             try app.desktop("secureInput", ["value": true])
             #expect(try app.key("talk", "release")["delivered"] as? Bool == true)
             try await started(app) {
