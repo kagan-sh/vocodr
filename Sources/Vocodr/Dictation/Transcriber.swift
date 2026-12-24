@@ -55,7 +55,8 @@ actor Transcriber {
         guard let first = segments.first, let last = segments.last else { return Transcript(text: "", words: []) }
         let rate = ASRConstants.sampleRate
         let offset = first.startSample(sampleRate: rate)
-        let speech = Array(samples[offset..<min(last.endSample(sampleRate: rate), samples.count)])
+        let end = min(last.endSample(sampleRate: rate), samples.count)
+        let speech = offset == 0 && end == samples.count ? samples : Array(samples[offset..<end])
         guard speech.count >= ASRConstants.minimumRequiredSamples(forSampleRate: rate) else {
             return Transcript(text: "", words: [])
         }
