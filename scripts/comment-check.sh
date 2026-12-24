@@ -29,13 +29,19 @@ if [ ! -s "$tmp/files" ]; then
   exit 0
 fi
 
-while IFS= read -r f; do
-  mkdir -p "$tmp/src/${f%/*}"
-  if [ "$mode" = index ]; then git show ":$f" > "$tmp/src/$f"; else cp -- "$f" "$tmp/src/$f"; fi
-done < "$tmp/files"
+scan=Sources
+prefix=
+if [ "$mode" = index ]; then
+  while IFS= read -r f; do
+    mkdir -p "$tmp/src/${f%/*}"
+    git show ":$f" > "$tmp/src/$f"
+  done < "$tmp/files"
+  scan="$tmp/src"
+  prefix="$tmp/src/"
+fi
 
 set +e
-scripts/tools.sh run ast-grep scan -c .config/sgconfig.yml --json=stream "$tmp/src" > "$tmp/hits" 2> "$tmp/err"
+scripts/tools.sh run ast-grep scan -c .config/sgconfig.yml --json=stream "$scan" > "$tmp/hits" 2> "$tmp/err"
 rc=$?
 set -e
 if [ "$rc" -gt 1 ] || { [ -s "$tmp/err" ] && ! grep -q 'error(s) found' "$tmp/err"; }; then
@@ -44,7 +50,7 @@ if [ "$rc" -gt 1 ] || { [ -s "$tmp/err" ] && ! grep -q 'error(s) found' "$tmp/er
   exit 1
 fi
 
-python3 -I - "$tmp/src/" "$tmp/hits" > "$tmp/counts" 2> "$tmp/fails" <<'PY'
+python3 -I - "$prefix" "$tmp/hits" > "$tmp/counts" 2> "$tmp/fails" <<'PY'
 import collections, json, sys
 prefix, hits = sys.argv[1], sys.argv[2]
 count = collections.Counter()

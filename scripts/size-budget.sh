@@ -9,15 +9,12 @@ tmp=$(mktemp -d)
 trap 'rm -rf -- "${tmp:?}"' EXIT
 
 scripts/product-files.sh > "$tmp/files"
-while IFS= read -r f; do
-  printf '%s %s\n' "$f" "$(wc -l < "$f" | tr -d '[:space:]')"
-done < "$tmp/files" > "$tmp/lines"
 grep '\.swift$' "$tmp/files" | tr '\n' '\0' |
   xargs -0 scripts/tools.sh run ast-grep scan -r .config/ast-grep/measure/function.yml --json=stream > "$tmp/functions"
 
-python3 -I - "$budget" "$tmp/lines" "$tmp/functions" <<'PY'
+python3 -I - "$budget" "$tmp/files" "$tmp/functions" <<'PY'
 import json, sys
-budget_path, lines_path, functions_path = sys.argv[1:]
+budget_path, files_path, functions_path = sys.argv[1:]
 file_cap, function_cap, total_cap, fails = {}, {}, None, []
 for number, raw in enumerate(open(budget_path, encoding="utf-8"), 1):
     words = raw.split("#", 1)[0].split()
@@ -32,7 +29,10 @@ for number, raw in enumerate(open(budget_path, encoding="utf-8"), 1):
             function_cap[path] = int(n)
         case _:
             fails.append(f"{budget_path}:{number}: bad line: {raw.strip()}")
-lines = dict((path, int(n)) for path, n in (raw.split() for raw in open(lines_path, encoding="utf-8")))
+lines = {}
+for path in open(files_path, encoding="utf-8").read().splitlines():
+    with open(path, "rb") as f:
+        lines[path] = f.read().count(b"\n")
 total = sum(lines.values())
 if total_cap is None:
     fails.append(f'{budget_path} needs a "total <lines>" line')
