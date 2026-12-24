@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 public struct DictionaryEntry: Codable, Equatable, Hashable, Identifiable, Sendable {
     public var aliases: [String]
@@ -81,21 +82,16 @@ public struct CustomDictionary: Codable, Equatable, Sendable {
         guard !term.isEmpty else { return false }
         let key = term.lowercased()
 
-        if let entryIndex = entries.firstIndex(where: { $0.replacement.lowercased() == key }) {
-            entries.remove(at: entryIndex)
+        if let entry = entries.firstIndex(where: { $0.replacement.lowercased() == key }) {
+            entries.remove(at: entry)
             return true
         }
-
-        for index in entries.indices {
-            if let aliasIndex = entries[index].aliases.firstIndex(where: { $0.lowercased() == key }) {
-                entries[index].aliases.remove(at: aliasIndex)
-                if entries[index].aliases.isEmpty {
-                    entries.remove(at: index)
-                }
-                return true
-            }
+        guard let index = entries.firstIndex(where: { $0.aliases.contains { $0.lowercased() == key } }) else {
+            return false
         }
-        return false
+        entries[index].aliases.removeAll { $0.lowercased() == key }
+        if entries[index].aliases.isEmpty { entries.remove(at: index) }
+        return true
     }
 
     public func apply(to text: String) -> String {
@@ -117,7 +113,7 @@ public struct CustomDictionary: Codable, Equatable, Sendable {
         aliases.sort { $0.count > $1.count }
         let alternatives = aliases.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
         let pattern = #"(?<![\p{L}\p{N}_])(?:"# + alternatives + #")(?![\p{L}\p{N}_])"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
+        guard let regex = Self.regex(for: pattern) else { return text }
 
         let nsText = text as NSString
         let matches = regex.matches(in: text, range: NSRange(location: 0, length: nsText.length))
@@ -138,5 +134,16 @@ public struct CustomDictionary: Codable, Equatable, Sendable {
             output += nsText.substring(from: cursor)
         }
         return output
+    }
+
+    private static let compiled = Mutex<(pattern: String, regex: NSRegularExpression?)?>(nil)
+
+    private static func regex(for pattern: String) -> NSRegularExpression? {
+        compiled.withLock { cache in
+            if cache?.pattern != pattern {
+                cache = (pattern, try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]))
+            }
+            return cache?.regex
+        }
     }
 }
