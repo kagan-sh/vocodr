@@ -67,19 +67,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         microphone: microphone
     )
 
-    init(headless: Bool = false) {
-        self.headless = headless
+    override init() {
         #if DEBUG
+            headless = Headless.isActive
             preferences = headless ? Preferences(store: Headless.shared.defaults) : Preferences()
-        #else
-            preferences = Preferences()
-        #endif
-        microphone = Microphone()
-        #if DEBUG
             paster = headless ? Paster(pasteboard: Headless.shared.pasteboard) : Paster()
         #else
+            headless = false
+            preferences = Preferences()
             paster = Paster()
         #endif
+        microphone = Microphone()
         super.init()
     }
 

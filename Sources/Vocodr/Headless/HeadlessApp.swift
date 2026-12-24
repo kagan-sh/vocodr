@@ -82,7 +82,8 @@
             }
             Haptics.perform = { pattern in shared.events.add("haptic", ["pattern": "\(pattern)"]) }
             Announcement.post = { message in shared.events.add("announce", ["text": message]) }
-            let delegate = AppDelegate(headless: true)
+            let classAsSwiftUIStartsIt: NSObject.Type = AppDelegate.self
+            guard let delegate = classAsSwiftUIStartsIt.init() as? AppDelegate else { exit(1) }
             shared.delegate = delegate
             app.delegate = delegate
             let parent = getppid()
