@@ -128,10 +128,12 @@ public struct PillShortcuts: Equatable, Sendable {
     public let escapes: Set<ShortcutModifiers>
     public let tabs: Set<ShortcutModifiers>
     public let offersMute: Bool
+    public let offersUndo: Bool
 
-    public init(pill: Pill, talk: Shortcut) {
+    public init(pill: Pill, talk: Shortcut, annotation: AnnotationStatus = AnnotationStatus()) {
         escapes = pill.escapeModifiers(talk: talk)
         tabs = pill.tabModifiers(talk: talk)
         offersMute = if case .call = pill { true } else { false }
+        offersUndo = annotation.isDrawing && annotation.photoCount > 0
     }
 }

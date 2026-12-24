@@ -31,7 +31,7 @@ final class MicrophoneTap: Sendable {
     }
 
     /// Ends the take and returns all it heard.
-    func close() -> [Float] {
+    func close() -> (samples: [Float], first: Int) {
         routes.withLock { $0.take = nil }
         return sink.drain()
     }

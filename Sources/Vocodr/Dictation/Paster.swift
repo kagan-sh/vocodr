@@ -7,6 +7,8 @@ enum PasteRefusal: Error {
     case noAccessibility
     case lockGone
     case lockUnreachable
+    case targetChanged
+    case clipboardChanged
 
     var message: String {
         switch self {
@@ -20,6 +22,10 @@ enum PasteRefusal: Error {
             return "The locked field is gone. Not pasted; following focus now."
         case .lockUnreachable:
             return "Could not reach the locked field. Not pasted."
+        case .targetChanged:
+            return "The front app changed while pasting. Not pasted."
+        case .clipboardChanged:
+            return "Your clipboard changed while pasting. Not pasted."
         }
     }
 }
@@ -61,28 +67,53 @@ final class Paster {
         if !Self.askForAccessibility() { throw .noAccessibility }
     }
 
-    /// Returns as soon as Cmd-V is sent; the clipboard is restored after.
-    func paste(_ text: String) async throws {
-        let item = NSPasteboardItem()
-        for (type, data) in PasteText.pasteboardItem(text) {
-            item.setData(data, forType: NSPasteboard.PasteboardType(type))
-        }
-        try await pasteObjects([item], restoreAfter: Self.restoreDelay)
-    }
-
     func pasteFile(at url: URL) async throws {
-        let item = NSPasteboardItem()
-        for (type, data) in PasteText.filePasteboardItem(url) {
-            item.setData(data, forType: NSPasteboard.PasteboardType(type))
-        }
-        try await pasteObjects([item], restoreAfter: .milliseconds(500))
+        try await pastePieces([.file(url)], gap: .zero, restoreAfter: .milliseconds(500))
     }
 
-    private func pasteObjects(_ objects: [NSPasteboardItem], restoreAfter delay: Duration)
-        async throws
-    {
+    @discardableResult
+    func paste(
+        _ message: Message, addingVoiceLine: Bool,
+        target: (@MainActor () async -> Bool)? = nil
+    ) async throws -> NSRunningApplication? {
+        let pieces = message.pieces(addingVoiceLine: addingVoiceLine)
+        guard !pieces.isEmpty else { return nil }
+        let initialApp = NSWorkspace.shared.frontmostApplication
+        try await pastePieces(
+            pieces, gap: PasteTiming.betweenPastes, restoreAfter: Self.restoreDelay
+        ) { index in
+            guard index > 0 else { return }
+            if let target {
+                guard await target() else { throw PasteRefusal.targetChanged }
+            } else if let initialApp, NSWorkspace.shared.frontmostApplication != initialApp {
+                throw PasteRefusal.targetChanged
+            }
+        }
+        return initialApp
+    }
+
+    private func pastePieces(
+        _ pieces: [PastePiece], gap: Duration, restoreAfter delay: Duration,
+        beforeWrite: (@MainActor (Int) async throws -> Void)? = nil
+    ) async throws {
         try checkReady()
-        try await clipboard.paste(objects, restoreAfter: delay)
+        let objects = pieces.map { piece in
+            let item = NSPasteboardItem()
+            let data =
+                switch piece {
+                case .file(let url): PasteText.filePasteboardItem(url)
+                case .text(let text): PasteText.pasteboardItem(text)
+                }
+            for (type, value) in data {
+                item.setData(value, forType: NSPasteboard.PasteboardType(type))
+            }
+            return item
+        }
+        do {
+            try await clipboard.paste(objects, gap: gap, restoreAfter: delay, beforeWrite: beforeWrite)
+        } catch ClipboardPasteError.clipboardChanged {
+            throw PasteRefusal.clipboardChanged
+        }
     }
 
     private static func copy(_ item: NSPasteboardItem) -> NSPasteboardItem {

@@ -1,8 +1,10 @@
-/// What the last take left, kept until the next take ends: its audio until it has text, then the text.
-/// A failed transcription or paste so loses nothing, and Paste Last Dictation tries again.
+import Foundation
+
+/// What the last take left: its audio and marks until it has a message, then the message.
+/// A failed transcription or paste loses nothing, and Paste Last Dictation tries again.
 public enum KeptTake: Equatable, Sendable {
-    case audio([Float])
-    case text(String)
+    case audio([Float], marks: [Mark])
+    case message(Message)
 
     public enum Outcome: Sendable {
         case pasted
@@ -11,25 +13,28 @@ public enum KeptTake: Equatable, Sendable {
     }
 
     nonisolated(nonsending) public func paste(
-        transcribe: ([Float]) async throws -> String?, paste: (String) async throws -> Void
+        transcribe: ([Float], [Mark]) async throws -> Message?,
+        paste: (Message) async throws -> Void
     ) async -> (kept: KeptTake?, outcome: Outcome) {
-        let text: String
+        let message: Message
         switch self {
-        case .text(let kept):
-            text = kept
-        case .audio(let samples):
+        case .message(let kept):
+            message = kept
+        case .audio(let samples, let marks):
             do {
-                guard let heard = try await transcribe(samples) else { return (nil, .heardNothing) }
-                text = heard
+                guard let composed = try await transcribe(samples, marks) else {
+                    return (nil, .heardNothing)
+                }
+                message = composed
             } catch {
                 return (self, .failed(error))
             }
         }
         do {
-            try await paste(text)
-            return (.text(text), .pasted)
+            try await paste(message)
+            return (.message(message), .pasted)
         } catch {
-            return (.text(text), .failed(error))
+            return (.message(message), .failed(error))
         }
     }
 }
@@ -37,11 +42,21 @@ public enum KeptTake: Equatable, Sendable {
 extension KeptTake {
     private static let longestLabel = 48
 
+    public var photos: [URL] {
+        switch self {
+        case .audio(_, let marks): marks.map(\.photo)
+        case .message(let message): message.photos
+        }
+    }
+
     public var label: String {
-        guard case .text(let text) = self else { return "Not transcribed yet" }
-        let words = text.replacing(PasteText.voiceLine, with: "").split(whereSeparator: \.isWhitespace)
-            .joined(separator: " ")
-        return words.count > Self.longestLabel ? "\(words.prefix(Self.longestLabel - 1))…" : words
+        guard case .message(let message) = self else { return "Not transcribed yet" }
+        let words = message.text.replacingOccurrences(of: PasteText.voiceLine, with: "")
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if !words.isEmpty {
+            return words.count > Self.longestLabel ? "\(words.prefix(Self.longestLabel - 1))…" : words
+        }
+        return AnnotationText.photos(message.photos.count) ?? ""
     }
 }
 
@@ -57,6 +72,10 @@ public struct KeptTakes: Sendable {
     private var added = 0
 
     public init() {}
+
+    public var photos: Set<URL> {
+        Set(entries.flatMap { $0.take.photos })
+    }
 
     @discardableResult
     public mutating func add(_ take: KeptTake) -> Int {

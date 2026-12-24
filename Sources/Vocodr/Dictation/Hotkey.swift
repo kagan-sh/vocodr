@@ -107,10 +107,7 @@ final class ShortcutSlot {
     }
 
     func rebind(to new: Shortcut) -> Bool {
-        guard new != preferences[keyPath: other],
-            (new.keyCode, new.modifiers) != (Shortcut.mute.keyCode, Shortcut.mute.modifiers),
-            hotkey.register(new) == noErr
-        else {
+        guard Shortcut.canBind(new, other: preferences[keyPath: other]), hotkey.register(new) == noErr else {
             _ = hotkey.register(state.shortcut)
             return false
         }

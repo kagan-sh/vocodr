@@ -49,6 +49,7 @@ public final class Preferences {
         static let squareShowsWords = "squareShowsWords"
         static let squarePosition = "squarePosition"
         static let updaterHasRun = "SUHasLaunchedBefore"
+        static let talkAndDraw = "talkAndDraw"
     }
 
     public var talkShortcut: Shortcut {
@@ -118,6 +119,9 @@ public final class Preferences {
     public var squarePosition: PillPosition? {
         didSet { save(squarePosition, forKey: Key.squarePosition) }
     }
+    public var talkAndDraw: Bool {
+        didSet { store.set(talkAndDraw, forKey: Key.talkAndDraw) }
+    }
 
     @ObservationIgnored private let store: UserDefaults
 
@@ -150,6 +154,7 @@ public final class Preferences {
         squareStaysOnScreen = store.object(forKey: Key.squareStaysOnScreen) as? Bool ?? false
         squareShowsWords = store.bool(forKey: Key.squareShowsWords)
         squarePosition = Self.position(in: store, forKey: Key.squarePosition)
+        talkAndDraw = store.bool(forKey: Key.talkAndDraw)
         store.set(look.rawValue, forKey: Key.look)
     }
 

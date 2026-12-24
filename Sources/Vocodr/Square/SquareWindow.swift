@@ -8,6 +8,7 @@ final class SquareWindow {
     private let voice: Voice
     private let callMode: CallModeController
     private let preferences: Preferences
+    private let annotation: AnnotationSession
     private let view = SquareView()
     private lazy var window = FloatingWindow(
         position: { [preferences] in preferences.squarePosition }, makePanel: { [unowned self] in makePanel() })
@@ -29,11 +30,15 @@ final class SquareWindow {
     private var generator = SystemRandomNumberGenerator()
     private var lastDragSample: (x: Double, time: Double)?
 
-    init(dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences) {
+    init(
+        dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences,
+        annotation: AnnotationSession
+    ) {
         self.dictation = dictation
         self.voice = voice
         self.callMode = callMode
         self.preferences = preferences
+        self.annotation = annotation
         view.setLook(color: preferences.squareColor, size: preferences.squareSize)
         observers = [
             NotificationCenter.default.addObserver(
@@ -152,7 +157,9 @@ final class SquareWindow {
         let square = window.panel.pillFrame
         let middle = window.panel.screen?.visibleFrame.midX ?? square.maxX
         let words = preferences.squareShowsWords ? dictation.transcript.text : ""
-        view.show(SquareSign(pill, words: words), opensRight: flight.opensRight ?? (square.midX < middle))
+        let sign = SquareSign(
+            pill, words: words, annotation: annotation.status, talkAndDraw: preferences.talkAndDraw)
+        view.show(sign, opensRight: flight.opensRight ?? (square.midX < middle))
     }
 
     private func makePanel() -> FloatingPanel {

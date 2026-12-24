@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import FluidAudio
 import Observation
 import VocodrCore
 
@@ -8,7 +9,6 @@ import VocodrCore
 final class CallModeController {
     private static let pollInterval: Duration = .milliseconds(200)
     private static let vadWindowMilliseconds = 1000
-    private static let postPasteDelay: Duration = .milliseconds(80)
     private static let bargeInMinLevel: Float = 0.65
     private static let bargeInSpeakerRatio: Float = 1.6
 
@@ -26,6 +26,7 @@ final class CallModeController {
     @ObservationIgnored private let devices: AudioDevices
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private let paster: Paster
+    @ObservationIgnored private let annotation: AnnotationSession
     @ObservationIgnored private let probe: CallTurnProbe
     @ObservationIgnored private var slot: ShortcutSlot?
     @ObservationIgnored private var detector = CallTurnDetector()
@@ -41,13 +42,15 @@ final class CallModeController {
         preferences: Preferences,
         devices: AudioDevices,
         microphone: Microphone,
-        paster: Paster
+        paster: Paster,
+        annotation: AnnotationSession
     ) {
         self.dictation = dictation
         self.voice = voice
         self.preferences = preferences
         self.devices = devices
         self.microphone = microphone
+        self.annotation = annotation
         probe = CallTurnProbe(microphone: microphone)
         self.paster = paster
     }
@@ -110,6 +113,7 @@ final class CallModeController {
 
         _ = dictation.cancelTake()
         dictation.cancelSend()
+        annotation.beginCall()
         let cue = voice.play(.call)
         if preferences.tapsOnListen {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
@@ -137,6 +141,7 @@ final class CallModeController {
         probe.reset()
         voice.hold(false)
         microphone.dropTake()
+        annotation.endCall()
         voice.stop()
         lock(to: nil)
         line = CallMicrophone()
@@ -146,13 +151,25 @@ final class CallModeController {
         }
     }
 
+    func drawingTurnedOn() {
+        guard isActive else { return }
+        voice.stop()
+        voice.hold(true)
+        if phase == .speaking { phase = restingPhase }
+    }
+
+    func drawingTurnedOff() {
+        guard isActive, !detector.isCapturing else { return }
+        voice.hold(false)
+    }
+
     func toggleMute() {
         guard isActive else { return }
         line.toggleMute()
         if isMuted {
             detector.reset()
             probe.reset()
-            voice.hold(false)
+            voice.hold(annotation.isDrawing)
             microphone.dropTake()
         }
         phase = restingPhase
@@ -212,6 +229,8 @@ final class CallModeController {
                 continue
             }
 
+            if await commitAtLimit(session: session, with: transcriber) { continue }
+
             let window = microphone.recent(milliseconds: Self.vadWindowMilliseconds)
             let rawSpeech =
                 CallAudio.hasSignal(window)
@@ -232,7 +251,8 @@ final class CallModeController {
                 hasSpeech: hasSpeech,
                 isAgentSpeaking: agentSpeaking,
                 at: elapsed,
-                pace: preferences.callPace
+                pace: preferences.callPace,
+                isHeld: annotation.isDrawing
             )
 
             switch event {
@@ -249,7 +269,7 @@ final class CallModeController {
                     self?.detector.judge($0)
                 }
             case .commitTurn:
-                voice.hold(false)
+                voice.hold(annotation.isDrawing)
                 await commitTurn(session: session, with: transcriber)
             case nil:
                 if !detector.isCapturing {
@@ -264,32 +284,69 @@ final class CallModeController {
         }
     }
 
+    private func commitAtLimit(session: Int, with transcriber: Transcriber) async -> Bool {
+        let limit = TakeLimit(sampleRate: ASRConstants.sampleRate)
+        guard detector.isCapturing, limit.isFull(count: microphone.bufferedSampleCount) else { return false }
+        probe.extendToEnd()
+        detector.reset()
+        voice.hold(annotation.isDrawing)
+        await commitTurn(session: session, with: transcriber)
+        return true
+    }
+
     private func commitTurn(session: Int, with transcriber: Transcriber) async {
-        let (heard, samples) = probe.takeTurn()
+        let (heard, samples, first) = probe.takeTurn()
         guard !samples.isEmpty else {
             if session == sessionID, isActive { phase = restingPhase }
             return
         }
+        let marks = await annotation.takeMarks()
+        guard session == sessionID, !Task.isCancelled, isActive else {
+            annotation.discard(marks)
+            return
+        }
         phase = .thinking
         let dictionary = preferences.dictionary
-        var composed: String?
+        var message: Message?
         do {
-            var corrected = heard ?? ""
-            if heard == nil { corrected = try await transcriber.transcribe(samples, dictionary: dictionary) }
-            guard session == sessionID, !Task.isCancelled, isActive else { return }
-            if let text = PasteText.compose(corrected, addingVoiceLine: true) {
-                composed = text
-                try await send(text, session: session)
+            let transcript: Transcript
+            if let heard {
+                transcript = heard
+            } else {
+                transcript = try await transcriber.transcribe(samples)
             }
+            guard session == sessionID, !Task.isCancelled, isActive else {
+                annotation.discard(marks)
+                return
+            }
+            guard let composed = transcript.callMessage(marks: marks, first: first, dictionary: dictionary) else {
+                annotation.restoreMarks(marks)
+                if session == sessionID, isActive { phase = restingPhase }
+                return
+            }
+            message = composed
+            try await send(composed, session: session)
+            annotation.settle(marks)
         } catch is CancellationError {
+            if let message, session == sessionID, isActive {
+                dictation.kept.add(.message(message))
+                annotation.settle(marks)
+            } else {
+                annotation.discard(marks)
+            }
             return
         } catch let refusal as PasteRefusal {
-            guard session == sessionID, !Task.isCancelled else { return }
+            guard session == sessionID, !Task.isCancelled else {
+                annotation.discard(marks)
+                return
+            }
             if refusal == .secureInput { _ = securePause.update(secureInput: true) }
-            if let composed {
-                dictation.kept.add(.text(composed))
+            if let message {
+                dictation.kept.add(.message(message))
+                annotation.settle(marks)
                 dictation.showNotice("\(refusal.message) \(Dictation.keptNotice)")
             } else {
+                annotation.restoreMarks(marks)
                 dictation.showNotice(refusal.message)
             }
             if refusal == .lockGone { lock(to: nil) }
@@ -298,7 +355,16 @@ final class CallModeController {
                 return
             }
         } catch {
-            guard session == sessionID, !Task.isCancelled else { return }
+            guard session == sessionID, !Task.isCancelled else {
+                annotation.discard(marks)
+                return
+            }
+            if let message {
+                dictation.kept.add(.message(message))
+                annotation.settle(marks)
+            } else {
+                annotation.restoreMarks(marks)
+            }
             dictation.showNotice("Call Mode failed: \(error.localizedDescription)")
         }
         if session == sessionID, !Task.isCancelled, isActive {
@@ -306,14 +372,18 @@ final class CallModeController {
         }
     }
 
-    private func send(_ text: String, session: Int) async throws {
+    private func send(_ message: Message, session: Int) async throws {
         var posted = false
+        let field = lockedField
+        var target: (@MainActor () async -> Bool)?
+        if let field { target = { await field.isFocused() } }
         let deliver = {
-            guard session == self.sessionID, !Task.isCancelled, self.isActive else { return }
-            try await self.paster.paste(text)
+            guard session == self.sessionID, !Task.isCancelled, self.isActive else { throw CancellationError() }
+            let app = try await self.paster.paste(message, addingVoiceLine: true, target: target)
             posted = true
-            try await Task.sleep(for: Self.postPasteDelay)
+            try await Task.sleep(for: PasteTiming.waitBeforeReturn(for: message))
             guard session == self.sessionID, !Task.isCancelled, self.isActive else { return }
+            if let app, NSWorkspace.shared.frontmostApplication != app { throw PasteRefusal.targetChanged }
             do {
                 try self.paster.pressReturn()
             } catch {
@@ -321,8 +391,12 @@ final class CallModeController {
                 self.dictation.showNotice(Dictation.notSent)
             }
         }
-        guard let field = lockedField else { return try await deliver() }
-        if let thread = await lockedThread?.value { return try await thread.send(text) }
+        guard let field else { return try await deliver() }
+        if let thread = await lockedThread?.value {
+            guard session == self.sessionID, !Task.isCancelled, isActive else { throw CancellationError() }
+            guard let text = message.threadText(addingVoiceLine: true) else { return }
+            return try await thread.send(text)
+        }
         var previous: FocusedField?
         let outcome = try await LockedDelivery.run(
             isGone: { await field.isGone() }, isFocused: { await field.isFocused() },

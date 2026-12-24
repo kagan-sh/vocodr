@@ -31,6 +31,7 @@ struct CallContent: View {
     let speaking: SpeakingState?
     let meter: LevelMeter
     let announcement: String?
+    let annotation: AnnotationStatus
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -57,6 +58,15 @@ struct CallContent: View {
                     Text(label)
                         .foregroundStyle(Pedal.cream)
                         .fixedSize()
+                }
+                if annotation.isDrawing {
+                    AnnotationBadge(label: AnnotationText.draw, systemImage: "pencil.tip")
+                }
+                if let photos = annotation.photoLabel {
+                    AnnotationBadge(label: photos)
+                    if let undo = annotation.undoLabel {
+                        AnnotationBadge(label: undo)
+                    }
                 }
                 EscKey()
             }

@@ -19,6 +19,7 @@ final class PillPresenter {
     @ObservationIgnored private let voice: Voice
     @ObservationIgnored private let callMode: CallModeController
     @ObservationIgnored private let preferences: Preferences
+    @ObservationIgnored private let annotation: AnnotationSession
     @ObservationIgnored private lazy var window = FloatingWindow(
         position: { [preferences] in preferences.pillPosition }, makePanel: { [unowned self] in makePanel() })
     @ObservationIgnored private var square: SquareWindow?
@@ -30,6 +31,10 @@ final class PillPresenter {
     @ObservationIgnored private var shortcuts = PillShortcuts(pill: .idle, talk: .talk)
     @ObservationIgnored private lazy var escape = Hotkey(id: 2) { [weak self] edge, time in
         guard edge == .press, let self else { return }
+        if annotation.isDrawing {
+            annotation.turnDrawingOff()
+            return
+        }
         switch pill {
         case .listening:
             if dictation.cancelTake() { AccessibilityNotification.Announcement("Cancelled").post() }
@@ -53,12 +58,20 @@ final class PillPresenter {
         guard edge == .press else { return }
         self?.callMode.toggleMute()
     }
+    @ObservationIgnored private lazy var undo = Hotkey(id: 6) { [weak self] edge, _ in
+        guard edge == .press else { return }
+        self?.annotation.undoLast()
+    }
 
-    init(dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences) {
+    init(
+        dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences,
+        annotation: AnnotationSession
+    ) {
         self.dictation = dictation
         self.voice = voice
         self.callMode = callMode
         self.preferences = preferences
+        self.annotation = annotation
         follow()
         followPosition()
         warm()
@@ -81,7 +94,10 @@ final class PillPresenter {
     }
 
     private func makePanel() -> FloatingPanel {
-        let host = NSHostingView(rootView: PillView(presenter: self, dictation: dictation, voice: voice))
+        let host = NSHostingView(
+            rootView: PillView(
+                presenter: self, dictation: dictation, voice: voice, annotation: annotation,
+                preferences: preferences))
         host.sizingOptions = []
         let panel = FloatingPanel(content: host, size: Self.panelSize, bottomInset: PillView.inset)
         panel.onMove = { [weak self] position in
@@ -122,18 +138,20 @@ final class PillPresenter {
     }
 
     private func follow() {
-        let (next, talk, look, stays, _, _) = withObservationTracking {
+        let (next, talk, look, stays, status, drawHint, _, _) = withObservationTracking {
             (
                 Pill(
                     status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
                     callPhase: callMode.phase, callLock: callMode.lock, voiceNotice: voice.stallNotice,
                     outputMode: dictation.outputMode),
                 preferences.talkShortcut, preferences.look, preferences.squareStaysOnScreen,
+                annotation.status, preferences.talkAndDraw,
                 preferences.squareColor, preferences.squareSize
             )
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
         }
+        _ = drawHint
         let previous = pill
         if next != previous { pill = next }
         showPill(look == .pill ? next : .idle)
@@ -148,10 +166,11 @@ final class PillPresenter {
                 )
             }
         }
-        let current = PillShortcuts(pill: next, talk: talk)
+        let current = PillShortcuts(pill: next, talk: talk, annotation: status)
         if current.escapes != shortcuts.escapes { takeEscape(current.escapes) }
         if current.tabs != shortcuts.tabs { takeTab(current.tabs) }
         if current.offersMute != shortcuts.offersMute { takeMute(current.offersMute) }
+        if current.offersUndo != shortcuts.offersUndo { takeUndo(current.offersUndo) }
         shortcuts = current
     }
 
@@ -162,7 +181,10 @@ final class PillPresenter {
             return
         }
         let square =
-            square ?? SquareWindow(dictation: dictation, voice: voice, callMode: callMode, preferences: preferences)
+            square
+            ?? SquareWindow(
+                dictation: dictation, voice: voice, callMode: callMode, preferences: preferences,
+                annotation: annotation)
         self.square = square
         square.applyLook()
         if shownLook == .pill, next == .idle, !stays { square.greet() } else { square.show(next, stays: stays) }
@@ -225,5 +247,11 @@ final class PillPresenter {
         guard offered else { return mute.unregister() }
         let status = mute.register(.mute)
         if status != noErr { logger.error("\(Shortcut.mute.label, privacy: .public) is taken: \(status)") }
+    }
+
+    private func takeUndo(_ offered: Bool) {
+        guard offered else { return undo.unregister() }
+        let status = undo.register(keyCode: 51, modifiers: [[]])
+        if status != noErr { logger.error("Delete key is taken: \(status)") }
     }
 }

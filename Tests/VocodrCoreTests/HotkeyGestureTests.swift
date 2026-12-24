@@ -37,6 +37,12 @@ struct HotkeyGestureTests {
         #expect(gesture.press(at: t0 + .seconds(1)) == .start)
     }
 
+    @Test func latchStartsALatchedTakeThatTheNextPressStops() {
+        var gesture = HotkeyGesture()
+        gesture.latch()
+        #expect(gesture.press(at: t0 + .seconds(1)) == .stop)
+    }
+
     @Test func resetForgetsALatch() {
         var gesture = HotkeyGesture()
         _ = gesture.press(at: t0)

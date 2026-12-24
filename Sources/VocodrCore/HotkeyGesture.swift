@@ -44,6 +44,10 @@ public struct HotkeyGesture: Sendable {
         return nil
     }
 
+    public mutating func latch() {
+        phase = .latched
+    }
+
     public mutating func reset() {
         phase = .idle
     }

@@ -98,13 +98,13 @@ final class Microphone {
     }
 
     /// Ends the take a moment after the key is up, so the last word is not cut, and returns what it heard.
-    func endTake() async -> [Float] {
-        if closePendingStart() { return [] }
+    func endTake() async -> (samples: [Float], first: Int) {
+        if closePendingStart() { return ([], sampleCount) }
         try? await Task.sleep(for: Self.tail)
-        let samples = tap.close()
+        let heard = tap.close()
         users.remove(.take)
         sync()
-        return samples
+        return heard
     }
 
     func dropTake() {
@@ -146,12 +146,16 @@ final class Microphone {
         tap.sink.samples(from: index)
     }
 
-    func takeSamples(upTo index: Int) -> [Float] {
+    func takeSamples(upTo index: Int) -> (samples: [Float], first: Int) {
         tap.sink.takeSamples(upTo: index)
     }
 
-    func drainTake() -> [Float] {
+    func drainTake() -> (samples: [Float], first: Int) {
         tap.sink.drain()
+    }
+
+    var bufferedSampleCount: Int {
+        tap.sink.bufferedCount
     }
 
     func trimTake(keepingSeconds: Int) {

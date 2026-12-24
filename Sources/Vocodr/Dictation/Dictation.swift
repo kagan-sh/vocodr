@@ -33,6 +33,7 @@ final class Dictation {
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private let delivery: Delivery
+    @ObservationIgnored private let annotation: AnnotationSession
 
     @ObservationIgnored private var transcriber: Transcriber?
     var loadedTranscriber: Transcriber? { transcriber }
@@ -54,7 +55,7 @@ final class Dictation {
 
     init(
         voice: Voice, preferences: Preferences, devices: AudioDevices, library: ModelLibrary, microphone: Microphone,
-        paster: Paster, delivery: Delivery = .paste
+        paster: Paster, annotation: AnnotationSession, delivery: Delivery = .paste
     ) {
         self.voice = voice
         self.preferences = preferences
@@ -62,6 +63,7 @@ final class Dictation {
         self.library = library
         self.microphone = microphone
         self.paster = paster
+        self.annotation = annotation
         self.delivery = delivery
     }
 
@@ -152,25 +154,49 @@ final class Dictation {
         }
     }
 
+    func startTakeWithDrawing() {
+        let began = ContinuousClock.now
+        guard let transcriber = readyToBegin() else { return }
+        guard annotation.requestScreenPermission() else { return }
+        gesture.latch()
+        startRecording(transcriber, pressedAt: .eventNow, drawing: true, began: began)
+    }
+
     // Only flips state and shows it: the microphone opens behind the pill, off the main thread.
     private func beginRecording(pressedAt: Duration) {
         let began = ContinuousClock.now
+        guard let transcriber = readyToBegin() else { return }
+        startRecording(transcriber, pressedAt: pressedAt, drawing: false, began: began)
+    }
+
+    private func readyToBegin() -> Transcriber? {
         cancelSend()
-        guard let transcriber else { return refuse(notLoadedReason) }
+        guard let transcriber else {
+            refuse(notLoadedReason)
+            return nil
+        }
         switch status {
         case .ready, .notice, .sending: break
-        case .transcribing: return refuse(Self.stillTranscribing)
-        case .loading, .starting, .recording, .failed: return gesture.reset()
+        case .transcribing:
+            refuse(Self.stillTranscribing)
+            return nil
+        case .loading, .starting, .recording, .failed:
+            gesture.reset()
+            return nil
         }
-        guard transcription == nil else { return refuse(Self.stillTranscribing) }
+        guard transcription == nil else {
+            refuse(Self.stillTranscribing)
+            return nil
+        }
         do {
             try paster.checkReady()
         } catch {
-            return refuse(error.message)
+            refuse(error.message)
+            return nil
         }
         switch Microphone.access {
         case .allowed:
-            break
+            return transcriber
         case .notAsked:
             gesture.reset()
             Task {
@@ -180,11 +206,18 @@ final class Dictation {
                         ? "Microphone allowed. Press \(preferences.talkShortcut.label) again."
                         : Microphone.deniedNotice)
             }
-            return
+            return nil
         case .denied:
-            return refuse(Microphone.deniedNotice)
+            refuse(Microphone.deniedNotice)
+            return nil
         }
+    }
+
+    private func startRecording(
+        _ transcriber: Transcriber, pressedAt: Duration, drawing: Bool, began: ContinuousClock.Instant
+    ) {
         onWillBeginTake?()
+        annotation.beginTake(drawing: drawing)
         voice.stop()
         voice.play(.press)
         noticeTask?.cancel()
@@ -200,6 +233,7 @@ final class Dictation {
             try await microphone.beginTake(capped: true)
         } catch {
             if status == .starting, error != .closed {
+                annotation.cancelTake()
                 outputMode = .text
                 refuse(error.message)
             }
@@ -216,17 +250,22 @@ final class Dictation {
         let mode = outputMode
         status = .transcribing
         let live = transcript.stop()
+        let finishing = Task { await annotation.finishTake() }
         transcription = Task {
             defer {
                 transcription = nil
                 outputMode = .text
             }
-            let samples = await microphone.endTake()
+            let heard = await microphone.endTake()
+            let marks = await finishing.value
+            let relative = marks.map {
+                Mark(sample: $0.sample - heard.first, photo: $0.photo, number: $0.number)
+            }
             await live?.value
             if mode == .dub {
-                await dub(samples, with: transcriber)
+                await dub(heard.samples, marks: relative, with: transcriber)
             } else {
-                await paste(.audio(samples), as: nil, with: transcriber)
+                await paste(.audio(heard.samples, marks: relative), as: nil, with: transcriber)
             }
         }
     }
@@ -243,6 +282,7 @@ final class Dictation {
         guard status.isListening else { return false }
         gesture.cancel()
         transcript.stop()
+        annotation.cancelTake()
         microphone.dropTake()
         outputMode = .text
         status = .ready
@@ -269,12 +309,12 @@ final class Dictation {
     }
 
     private func paste(_ take: KeptTake, as id: Int?, with transcriber: Transcriber) async {
-        let addsVoiceLine = preferences.addsVoiceLine
         let dictionary = preferences.dictionary
         let (left, outcome) = await take.paste(
-            transcribe: {
-                PasteText.compose(
-                    try await transcriber.transcribe($0, dictionary: dictionary), addingVoiceLine: addsVoiceLine)
+            transcribe: { samples, marks in
+                let transcript = try await transcriber.transcribe(samples)
+                let message = transcript.message(marks: marks, dictionary: dictionary)
+                return message.text.isEmpty && message.photos.isEmpty ? nil : message
             },
             paste: deliver
         )
@@ -287,17 +327,17 @@ final class Dictation {
         }
     }
 
-    private func dub(_ samples: [Float], with transcriber: Transcriber) async {
-        let id = kept.add(.audio(samples))
+    private func dub(_ samples: [Float], marks: [Mark], with transcriber: Transcriber) async {
+        let id = kept.add(.audio(samples, marks: marks))
         let dictionary = preferences.dictionary
         do {
-            let text = try await transcriber.transcribe(samples, dictionary: dictionary).trimmingCharacters(
-                in: .whitespacesAndNewlines)
+            let text = try await transcriber.transcribe(samples).message(marks: [], dictionary: dictionary).text
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else {
                 kept.update(id, to: nil)
                 return show("Heard nothing.")
             }
-            kept.update(id, to: .text(text))
+            kept.update(id, to: .message(Message(photos: marks.map(\.photo), text: text)))
             let url = try await voice.exportTemporaryDub(text, tone: .normal)
             try await deliverFile(url)
             if status == .transcribing { status = .ready }
@@ -308,10 +348,10 @@ final class Dictation {
         }
     }
 
-    private func deliver(_ text: String) async throws {
+    private func deliver(_ message: Message) async throws {
         switch delivery {
-        case .paste: try await paster.paste(text)
-        case .log: logger.info("take: heard \(text.count) characters")
+        case .paste: try await paster.paste(message, addingVoiceLine: preferences.addsVoiceLine)
+        case .log: logger.info("take: heard \(message.text.count) characters, \(message.photos.count) photos")
         }
     }
 

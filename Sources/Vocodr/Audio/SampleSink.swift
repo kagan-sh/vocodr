@@ -7,6 +7,7 @@ import VocodrCore
 final class SampleSink: Sendable {
     private struct State {
         var samples: [Float] = []
+        var clock = SampleClock()
         var limit: TakeLimit?
         var reportedLimit = false
     }
@@ -29,10 +30,14 @@ final class SampleSink: Sendable {
         return state.withLock { state in
             guard let limit = state.limit else {
                 state.samples.append(contentsOf: chunk)
+                state.clock.append(chunk.count)
                 return false
             }
             let allowed = limit.allowed(existing: state.samples.count, arriving: chunk.count)
-            if allowed > 0 { state.samples.append(contentsOf: chunk.prefix(allowed)) }
+            if allowed > 0 {
+                state.samples.append(contentsOf: chunk.prefix(allowed))
+                state.clock.append(allowed)
+            }
             guard limit.isFull(count: state.samples.count), !state.reportedLimit else { return false }
             state.reportedLimit = true
             return true
@@ -42,12 +47,17 @@ final class SampleSink: Sendable {
     func reset(limit: TakeLimit? = nil) {
         state.withLock { state in
             state.samples.removeAll()
+            state.clock.reset()
             state.limit = limit
             state.reportedLimit = false
         }
     }
 
     var count: Int {
+        state.withLock { $0.clock.total }
+    }
+
+    var bufferedCount: Int {
         state.withLock { $0.samples.count }
     }
 
@@ -69,7 +79,9 @@ final class SampleSink: Sendable {
         let keep = max((keepingMilliseconds * ASRConstants.sampleRate) / 1000, 0)
         state.withLock { state in
             if state.samples.count > keep {
-                state.samples.removeFirst(state.samples.count - keep)
+                let removed = state.samples.count - keep
+                state.samples.removeFirst(removed)
+                state.clock.dropFirst(removed)
             }
         }
     }
@@ -78,20 +90,26 @@ final class SampleSink: Sendable {
         state.withLock { Array($0.samples.dropFirst(index)) }
     }
 
-    func takeSamples(upTo index: Int) -> [Float] {
+    func takeSamples(upTo index: Int) -> (samples: [Float], first: Int) {
         state.withLock { state in
-            defer { state.samples.removeFirst(min(index, state.samples.count)) }
-            return Array(state.samples.prefix(index))
+            let first = state.clock.start
+            let removed = min(index, state.samples.count)
+            defer {
+                state.samples.removeFirst(removed)
+                state.clock.dropFirst(removed)
+            }
+            return (Array(state.samples.prefix(index)), first)
         }
     }
 
-    func drain() -> [Float] {
+    func drain() -> (samples: [Float], first: Int) {
         state.withLock { state in
+            let first = state.clock.drain()
             defer {
                 state.samples.removeAll()
                 state.reportedLimit = false
             }
-            return state.samples
+            return (state.samples, first)
         }
     }
 }

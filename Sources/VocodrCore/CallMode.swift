@@ -122,7 +122,8 @@ public struct CallTurnDetector: Sendable {
         hasSpeech: Bool,
         isAgentSpeaking: Bool,
         at now: Duration,
-        pace: CallPace
+        pace: CallPace,
+        isHeld: Bool = false
     ) -> Event? {
         if isAgentSpeaking {
             wasAgentSpeaking = true
@@ -152,6 +153,10 @@ public struct CallTurnDetector: Sendable {
         if hasSpeech {
             if isProbed { learnedPauses = min(learnedPauses + 1, Self.mostLearnedPauses) }
             endSilence()
+            return nil
+        }
+        if isHeld {
+            silenceSince = nil
             return nil
         }
         return stepSilence(at: now, pace: pace)

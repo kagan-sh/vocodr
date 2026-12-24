@@ -11,23 +11,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var voice = Voice(preferences: preferences, library: library)
     let microphone = Microphone()
     let paster = Paster()
+    lazy var annotation = AnnotationSession(preferences: preferences, microphone: microphone)
     lazy var devices = AudioDevices(
         onSpeakerChange: { [weak self] in self?.voice.useSpeaker($0) },
         onMicrophoneChange: { [weak self] in self?.microphone.use($0?.id) }
     )
     lazy var dictation = Dictation(
         voice: voice, preferences: preferences, devices: devices, library: library, microphone: microphone,
-        paster: paster, delivery: Rehearsal.takes == nil ? .paste : .log
+        paster: paster, annotation: annotation, delivery: Rehearsal.takes == nil ? .paste : .log
     )
     lazy var callMode = CallModeController(
         dictation: dictation, voice: voice, preferences: preferences, devices: devices, microphone: microphone,
-        paster: paster
+        paster: paster, annotation: annotation
     )
     lazy var commands = AgentCommands(voice: voice, dictation: dictation, callMode: callMode, preferences: preferences)
     let loginItem = LoginItem()
     let updater = Updater()
     private var powerObservers: [any NSObjectProtocol] = []
-    lazy var pill = PillPresenter(dictation: dictation, voice: voice, callMode: callMode, preferences: preferences)
+    lazy var pill = PillPresenter(
+        dictation: dictation, voice: voice, callMode: callMode, preferences: preferences, annotation: annotation)
     lazy var knob = MenuBarKnob(dictation: dictation, voice: voice, callMode: callMode)
     lazy var setup = SetupPresenter(
         dictation: dictation, voice: voice, preferences: preferences, library: library, devices: devices,
@@ -41,6 +43,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         devices.start()
         watchPower()
         dictation.onWillBeginTake = { [weak self] in self?.callMode.stop() }
+        annotation.onAnnounce = { message in
+            AccessibilityNotification.Announcement(message).post()
+        }
+        annotation.onNotice = { [weak self] in self?.dictation.showNotice($0) }
+        annotation.onStartTake = { [weak self] in self?.dictation.startTakeWithDrawing() }
+        annotation.onDrawingBegan = { [weak self] in self?.callMode.drawingTurnedOn() }
+        annotation.onDrawingEnded = { [weak self] in self?.callMode.drawingTurnedOff() }
+        annotation.keptPhotos = { [weak self] in self?.dictation.kept.photos ?? [] }
+        annotation.start()
         dictation.start()
         callMode.startHotkey()
         updater.start()

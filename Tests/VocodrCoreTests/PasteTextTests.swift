@@ -38,6 +38,92 @@ struct PasteTextTests {
     }
 }
 
+struct ClipboardSequenceTests {
+    @Test @MainActor func pastesEachItemInTurnWithOneSaveAndRestore() async throws {
+        var board = ["person"]
+        var writes: [[String]] = []
+        var posts: [String] = []
+        var reads = 0
+        var changes = 0
+        var sleeps: [Duration] = []
+        let paste = ClipboardPaste<String>(
+            read: {
+                reads += 1
+                return board
+            },
+            write: { items in
+                writes.append(items)
+                board = items
+                changes += 1
+                return changes
+            },
+            changeCount: { changes },
+            sleep: { sleeps.append($0) },
+            postPaste: { posts.append(board[0]) }
+        )
+        try await paste.paste(["a", "b", "c"], gap: .milliseconds(300), restoreAfter: .seconds(1))
+        var yields = 0
+        while board != ["person"], yields < 100 {
+            await Task.yield()
+            yields += 1
+        }
+        #expect(reads == 1)
+        #expect(posts == ["a", "b", "c"])
+        #expect(writes == [["a"], ["b"], ["c"], ["person"]])
+        #expect(
+            Array(sleeps.prefix(5)) == [
+                .milliseconds(60), .milliseconds(300), .milliseconds(60), .milliseconds(300), .milliseconds(60),
+            ])
+    }
+
+    @Test @MainActor func aPersonCopyingInAGapStopsThePasteAndKeepsTheirCopy() async {
+        let board = FakeBoard()
+        board.inGap = { board.copy("their copy") }
+        await #expect(throws: ClipboardPasteError.clipboardChanged.self) { try await board.pasteTwo() }
+        #expect(board.posts == 1)
+        #expect(board.writes == [["a"]])
+        #expect(board.items == ["their copy"])
+    }
+
+    @Test @MainActor func cancelInTheMiddleRestoresOnceAndStopsPasting() async {
+        let board = FakeBoard()
+        board.inGap = { throw CancellationError() }
+        await #expect(throws: CancellationError.self) { try await board.pasteTwo() }
+        #expect(board.posts == 1)
+        #expect(board.writes == [["a"], ["person"]])
+        #expect(board.items == ["person"])
+    }
+}
+
+@MainActor
+private final class FakeBoard {
+    var items = ["person"]
+    var writes: [[String]] = []
+    var posts = 0
+    var inGap: () throws -> Void = {}
+    private var changes = 0
+
+    func copy(_ text: String) {
+        items = [text]
+        changes += 1
+    }
+
+    func pasteTwo() async throws {
+        let paste = ClipboardPaste<String>(
+            read: { self.items },
+            write: {
+                self.writes.append($0)
+                self.items = $0
+                self.changes += 1
+                return self.changes
+            },
+            changeCount: { self.changes },
+            sleep: { if $0 == .milliseconds(300) { try self.inGap() } },
+            postPaste: { self.posts += 1 })
+        try await paste.paste(["a", "b"], gap: .milliseconds(300), restoreAfter: .seconds(1))
+    }
+}
+
 @MainActor
 private final class PasteSleep {
     var pending: CheckedContinuation<Void, any Error>?

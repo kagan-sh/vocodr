@@ -160,6 +160,32 @@ struct CallModeTests {
         #expect(!detector.isCapturing)
     }
 
+    @Test func aHeldTurnDoesNotEndUntilTheHoldReleases() {
+        var detector = CallTurnDetector()
+        #expect(
+            detector.step(
+                hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(0), pace: .balanced) == .speechStarted)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .seconds(1), pace: .balanced, isHeld: true) == nil)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .seconds(3), pace: .balanced, isHeld: true) == nil)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .seconds(4), pace: .balanced) == nil)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(4700), pace: .balanced) == .probe)
+        detector.judge(.finished)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(5599), pace: .balanced) == nil)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(5600), pace: .balanced) == .commitTurn)
+    }
+
     @Test func defaultCallShortcutIsOptionShiftSpace() {
         #expect(Shortcut.call.label == "⌥⇧Space")
     }

@@ -23,7 +23,13 @@ public struct SquareSign: Equatable, Sendable {
         return state.speaker.resolvedColor?.liftedForDarkSurface
     }
 
-    public init?(_ pill: Pill, words: String = "") {
+    public init?(
+        _ pill: Pill, words: String = "", annotation: AnnotationStatus = AnnotationStatus(),
+        talkAndDraw: Bool = false
+    ) {
+        var title: String
+        var detail: String?
+        var tint: Tint
         switch pill {
         case .idle: return nil
         case .listening(let mode):
@@ -32,8 +38,14 @@ public struct SquareSign: Equatable, Sendable {
                 words.isEmpty
                 ? mode == .text ? "tab dubs · esc cancels" : "esc cancels"
                 : words.count > Self.longestWords ? "…" + words.suffix(Self.longestWords) : words
+            if words.isEmpty, mode == .text, talkAndDraw, !annotation.isDrawing {
+                detail = "\(detail ?? "") · \(AnnotationText.drawHint)"
+            }
             tint = .ember
-        case .working(let mode): (title, detail, tint) = (mode == .dub ? "Dubbing" : "Transcribing", nil, .ember)
+        case .working(let mode):
+            title = mode == .dub ? "Dubbing" : "Transcribing"
+            detail = nil
+            tint = .ember
         case .speaking(let state):
             title = state.speaker.from ?? "Speaking"
             detail = state.queued > 0 ? "+\(state.queued) waiting · esc skips" : "speaking · esc stops"
@@ -47,9 +59,21 @@ public struct SquareSign: Equatable, Sendable {
                 title = "Call · \(Self.words(for: phase))"
                 tint = phase == .muted ? .coral : .green
             }
-        case .sending(let left): (title, detail, tint) = ("Sending in \(left)", "esc stops", .amber)
-        case .message(let message): (title, detail, tint) = (message, nil, .coral)
+        case .sending(let left):
+            title = "Sending in \(left)"
+            detail = "esc stops"
+            tint = .amber
+        case .message(let message):
+            title = message
+            detail = nil
+            tint = .coral
         }
+        if let summary = annotation.summary {
+            detail = detail.map { "\($0) · \(summary)" } ?? summary
+        }
+        self.title = title
+        self.detail = detail
+        self.tint = tint
     }
 
     private static func words(for phase: CallPhase) -> String {

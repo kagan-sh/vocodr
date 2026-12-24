@@ -110,6 +110,7 @@ private struct GeneralSettings: View {
                     Text("Haptic tap")
                     Text("When listening starts and stops")
                 }
+                talkAndDraw
             }
             Section {
                 LabeledContent {
@@ -135,12 +136,7 @@ private struct GeneralSettings: View {
             }
             LookSettings(preferences: preferences)
             Section {
-                Toggle(
-                    "Open at login",
-                    isOn: Binding(
-                        get: { loginItem.state == .on || loginItem.state == .needsApproval },
-                        set: { loginItem.set($0) }
-                    ))
+                openAtLogin
                 loginStatus
             }
             Section {
@@ -183,6 +179,24 @@ private struct GeneralSettings: View {
         if let problem = loginItem.problem {
             Text(problem)
                 .foregroundStyle(.red)
+        }
+    }
+
+    private var openAtLogin: some View {
+        Toggle(
+            "Open at login",
+            isOn: Binding(
+                get: { loginItem.state == .on || loginItem.state == .needsApproval },
+                set: { loginItem.set($0) }
+            ))
+    }
+
+    private var talkAndDraw: some View {
+        Toggle(isOn: $preferences.talkAndDraw) {
+            Text("Talk and draw")
+            Text(
+                "Draw on screen with \(Shortcut.draw.label). Needs Screen Recording. Photos go to the agent and may reach its model provider; kept for 24 hours."
+            )
         }
     }
 

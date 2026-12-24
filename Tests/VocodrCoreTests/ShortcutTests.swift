@@ -32,6 +32,17 @@ struct ShortcutTests {
         #expect(throws: ShortcutRefusal.noModifier) { try JSONDecoder().decode(Shortcut.self, from: data) }
     }
 
+    @Test func aShortcutCannotMatchTheOtherChosenOrFixedKeys() throws {
+        #expect(!Shortcut.canBind(.talk, other: .talk))
+        #expect(!Shortcut.canBind(.mute, other: .talk))
+        #expect(!Shortcut.canBind(.draw, other: .call))
+        let custom = try Shortcut(keyCode: 40, key: "K", modifiers: .command)
+        #expect(!Shortcut.canBind(custom, other: custom))
+        #expect(Shortcut.canBind(custom, other: .talk))
+        #expect(Shortcut.fixed.contains { $0.clashes(with: .mute) })
+        #expect(Shortcut.fixed.contains { $0.clashes(with: .draw) })
+    }
+
     @Test func shortcutSlotReportsTakenAndClearsOnRebind() throws {
         var state = ShortcutSlotState(Shortcut.call)
         #expect(state.problem == nil)

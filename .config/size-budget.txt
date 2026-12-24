@@ -78,16 +78,24 @@
 # +8: the square is the first look of a new install, and an install from before it keeps the pill.
 # +244: the square's six enamel colours, three sizes and live resize, and agent colour on its sign and face.
 # +81: Call Mode names the speaking agent in its sign and pill, speaker colours reach 4.5:1, and one size scale.
-total 15480
+# +89: words with times: Transcript in Core, a Transcript from the hearing model, and the dictionary run when words are composed.
+# +1452: talk and draw: sample clock, crop, numbered marks and photos, capture timeout, paste checks, drawing layer, messages, kept takes, settings and Call Mode turns.
+total 17017
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 # +3: the microphone opens after the cue, which it would hear as a word.
 # +7: a lock on a kagan thread sends to it, and the tab the person was on is found before it is left.
-file Sources/Vocodr/Dictation/CallModeController.swift 343
+# +2: a committed call turn composes its words through the transcript and dictionary.
+# +58: talk and draw marks, held turns, messages and the 600 s turn limit live in Call Mode.
+file Sources/Vocodr/Dictation/CallModeController.swift 421
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.
-file Sources/Vocodr/Dictation/Dictation.swift 383
+# +1: dictation and dub compose their words through the transcript and dictionary.
+# +38: talk and draw begins, finishes and cancels takes with marks and messages.
+file Sources/Vocodr/Dictation/Dictation.swift 423
+# +6: the Talk and draw toggle in General settings.
+file Sources/Vocodr/Settings/SettingsView.swift 306
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
 # +4: a reply that starts from silence plays its cue, and Call Mode can wait for one.
 file Sources/Vocodr/Voice/Voice.swift 330

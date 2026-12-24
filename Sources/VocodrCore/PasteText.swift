@@ -1,5 +1,9 @@
 import Foundation
 
+public enum ClipboardPasteError: Error, Equatable, Sendable {
+    case clipboardChanged
+}
+
 public enum PasteText {
     public static let voiceLine =
         "(Voice mode, this message only: I'm listening, not reading, so answer clearly with "
@@ -55,17 +59,34 @@ public final class ClipboardPaste<Item> {
         self.postPaste = postPaste
     }
 
-    public func paste(_ objects: [Item], restoreAfter delay: Duration) async throws {
+    public func paste(
+        _ objects: [Item], gap: Duration = .zero, restoreAfter delay: Duration,
+        beforeWrite: (@MainActor (Int) async throws -> Void)? = nil
+    ) async throws {
+        guard !objects.isEmpty else { return }
         generation += 1
         let current = generation
         restoreTask?.cancel()
         restoreTask = nil
         if saved == nil { saved = read() }
-        let ours = write(objects)
+        var ours = 0
         do {
-            try await sleep(.milliseconds(60))
-            try Task.checkCancellation()
-            guard current == generation else { throw CancellationError() }
+            for (index, object) in objects.enumerated() {
+                try await beforeWrite?(index)
+                if index > 0, changeCount() != ours {
+                    throw ClipboardPasteError.clipboardChanged
+                }
+                ours = write([object])
+                try await sleep(.milliseconds(60))
+                try Task.checkCancellation()
+                guard current == generation else { throw CancellationError() }
+                postPaste()
+                if index < objects.count - 1, gap > .zero {
+                    try await sleep(gap)
+                    try Task.checkCancellation()
+                    guard current == generation else { throw CancellationError() }
+                }
+            }
         } catch {
             if current == generation {
                 restore(ours)
@@ -73,7 +94,6 @@ public final class ClipboardPaste<Item> {
             }
             throw error
         }
-        postPaste()
         restoreTask = Task { [weak self] in
             guard let self else { return }
             try? await self.sleep(delay)

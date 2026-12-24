@@ -6,7 +6,7 @@ final class CallTurnProbe {
     private var reading: Task<Void, Never>?
     private var probed = 0
     private var probes = 0
-    private var heard: String?
+    private var heard: Transcript?
 
     init(microphone: Microphone) {
         self.microphone = microphone
@@ -21,16 +21,23 @@ final class CallTurnProbe {
         probed += samples.count
         probes += 1
         reading = Task {
-            let text = try? await transcriber.transcribe(samples, dictionary: dictionary)
+            let transcript = try? await transcriber.transcribe(samples)
             guard !Task.isCancelled else { return }
-            heard = text
-            judge(CallTurnJudge.ending(of: text ?? ""))
+            heard = transcript
+            judge(CallTurnJudge.ending(of: transcript?.message(marks: [], dictionary: dictionary).text ?? ""))
         }
     }
 
-    func takeTurn() -> (heard: String?, samples: [Float]) {
+    func takeTurn() -> (heard: Transcript?, samples: [Float], first: Int) {
         defer { reset() }
-        return (probes == 1 ? heard : nil, microphone.takeSamples(upTo: probed))
+        let taken = microphone.takeSamples(upTo: probed)
+        return (probes == 1 ? heard : nil, taken.samples, taken.first)
+    }
+
+    func extendToEnd() {
+        probed = microphone.bufferedSampleCount
+        heard = nil
+        probes = max(probes, 2)
     }
 
     func reset() {
