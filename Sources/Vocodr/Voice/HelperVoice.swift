@@ -48,6 +48,7 @@ final class HelperVoice: SpeechEngine {
         do {
             try process.run()
         } catch {
+            stdout.fileHandleForReading.readabilityHandler = nil
             return onExit("The voice helper did not start: \(error.localizedDescription).")
         }
         self.process = process

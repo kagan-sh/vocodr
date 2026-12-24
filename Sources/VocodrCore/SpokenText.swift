@@ -132,8 +132,10 @@ private struct Rule: Sendable {
 
     func apply(to text: String) -> String {
         let source = text as NSString
+        let matches = regex.matches(in: text, range: NSRange(location: 0, length: source.length))
+        guard !matches.isEmpty else { return text }
         let result = NSMutableString(string: source)
-        for match in regex.matches(in: text, range: NSRange(location: 0, length: source.length)).reversed() {
+        for match in matches.reversed() {
             let groups = (0..<match.numberOfRanges).map { index in
                 let range = match.range(at: index)
                 return range.location == NSNotFound ? "" : source.substring(with: range)
