@@ -32,7 +32,7 @@ public final class Preferences {
         static let callPause = "callPause"
         static let addsVoiceLine = "addsVoiceLine"
         static let sendsAfterPasting = "sendsAfterPasting"
-        static let playsListenClick = "playsListenClick"
+        static let playsSounds = "playsListenClick"
         static let tapsOnListen = "tapsOnListen"
         static let voiceSteps = "voiceSteps"
         static let hearingModel = "hearingModel"
@@ -63,8 +63,8 @@ public final class Preferences {
     public var sendsAfterPasting: Bool {
         didSet { store.set(sendsAfterPasting, forKey: Key.sendsAfterPasting) }
     }
-    public var playsListenClick: Bool {
-        didSet { store.set(playsListenClick, forKey: Key.playsListenClick) }
+    public var playsSounds: Bool {
+        didSet { store.set(playsSounds, forKey: Key.playsSounds) }
     }
     /// A soft haptic tap on a Force Touch trackpad when listening starts and stops.
     public var tapsOnListen: Bool {
@@ -123,7 +123,7 @@ public final class Preferences {
         callPace = CallPace(saved: store.object(forKey: Key.callPause))
         addsVoiceLine = store.object(forKey: Key.addsVoiceLine) as? Bool ?? true
         sendsAfterPasting = store.bool(forKey: Key.sendsAfterPasting)
-        playsListenClick = store.object(forKey: Key.playsListenClick) as? Bool ?? true
+        playsSounds = store.object(forKey: Key.playsSounds) as? Bool ?? true
         tapsOnListen = store.object(forKey: Key.tapsOnListen) as? Bool ?? true
         voiceSteps = store.object(forKey: Key.voiceSteps) as? Int ?? 12
         pace = (store.object(forKey: Key.pace) as? Double).map(Pace.init(nearest:)) ?? .normal

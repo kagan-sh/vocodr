@@ -134,7 +134,9 @@ final class Voice {
             speaker = nil
             fallbackNotice = notice
         }
+        let wasSpeaking = isSpeaking
         apply(queue.enqueue(text, tone: tone, identity: identity, speaker: speaker))
+        if isSpeaking, !wasSpeaking, phase == .ready { play(.reply) }
         return fallbackNotice
     }
 
@@ -164,8 +166,10 @@ final class Voice {
         player.setHeld(held)
     }
 
-    func playClick() {
-        player.playClick()
+    @discardableResult
+    func play(_ cue: Cue) -> Task<Void, Never>? {
+        guard preferences.playsSounds else { return nil }
+        return Task.detached(priority: .userInitiated) { [player] in await player.play(cue) }
     }
 
     private func switchTo(_ entry: CatalogEntry?) {

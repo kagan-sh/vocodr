@@ -186,7 +186,7 @@ final class Dictation {
         }
         onWillBeginTake?()
         voice.stop()
-        if preferences.playsListenClick { voice.playClick() }
+        voice.play(.press)
         noticeTask?.cancel()
         outputMode = .text
         self.pressedAt = pressedAt

@@ -19,7 +19,7 @@ struct PreferencesTests {
         #expect(preferences.callPace == .balanced)
         #expect(preferences.addsVoiceLine)
         #expect(!preferences.sendsAfterPasting)
-        #expect(preferences.playsListenClick)
+        #expect(preferences.playsSounds)
         #expect(preferences.tapsOnListen)
         #expect(preferences.voiceSteps == 12)
         #expect(preferences.pace == .normal)
@@ -42,7 +42,7 @@ struct PreferencesTests {
         preferences.callPace = .patient
         preferences.addsVoiceLine = false
         preferences.sendsAfterPasting = true
-        preferences.playsListenClick = false
+        preferences.playsSounds = false
         preferences.tapsOnListen = false
         preferences.voiceSteps = 16
         preferences.pace = .quick
@@ -69,7 +69,7 @@ struct PreferencesTests {
         #expect(again.callPace == .patient)
         #expect(!again.addsVoiceLine)
         #expect(again.sendsAfterPasting)
-        #expect(!again.playsListenClick)
+        #expect(!again.playsSounds)
         #expect(!again.tapsOnListen)
         #expect(again.voiceSteps == 16)
         #expect(again.pace == .quick)

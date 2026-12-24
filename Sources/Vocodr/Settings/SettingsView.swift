@@ -217,7 +217,10 @@ private struct SoundSettings: View {
             }
             Section {
                 DevicePicker(title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection)
-                Toggle("Play a click when listening starts", isOn: $preferences.playsListenClick)
+                Toggle(isOn: $preferences.playsSounds) {
+                    Text("Play sounds")
+                    Text("When listening starts and when a reply is on its way")
+                }
             }
         }
         .onChange(of: appearsActive, initial: true) {

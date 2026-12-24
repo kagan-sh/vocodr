@@ -72,13 +72,16 @@
 # +13: hash reads drained per chunk, knob writes only on a change, and spoken text rules that skip a copy.
 # +809: the square lives: gaze before head and body, uneven blinks, breath, energy and habit, nods and beats to the voice, weight in flight.
 # +5: the square's long animations run at 30 frames a second.
-total 14868
+# +33: three wooden cues made in Core, for the talk key, Call Mode and a reply, in place of the system click.
+total 14901
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
-file Sources/Vocodr/Dictation/CallModeController.swift 333
+# +3: the microphone opens after the cue, which it would hear as a word.
+file Sources/Vocodr/Dictation/CallModeController.swift 336
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.
 file Sources/Vocodr/Dictation/Dictation.swift 383
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
-file Sources/Vocodr/Voice/Voice.swift 326
+# +4: a reply that starts from silence plays its cue, and Call Mode can wait for one.
+file Sources/Vocodr/Voice/Voice.swift 330

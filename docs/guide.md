@@ -34,7 +34,7 @@ Open **Settings…** (`⌘,`) from the menu bar:
 - **General:** Customize the talk shortcut (supports `⌘`, `⌥`, `⌃`, or standalone `F13`–`F20`), haptic feedback, open at login, voice cue toggle, auto-send countdown, live microphone meter, whether Vocodr shows as the pill or the floating square, and the Call Mode **End-of-turn pause** (`Quick`, `Balanced`, or `Patient`). Call Mode reads your last words: a finished sentence is sent soon, one that stops on a word such as "and" or "uh" waits several seconds more, and pauses you talk on after make it wait longer for the rest of the call. After moving the pill, **Reset Pill Position** appears there (double-clicking the pill recenters it too).
 - **Help:** The menu bar **Help** submenu holds **Quick Guide…**, **Setup…**, and **Check for Updates…**.
 - **Voice:** Pick your voice, quality steps (for Caramel-2), and speaking pace (`0.85×` to `1.2×`), and play a sample.
-- **Sound:** Choose your microphone and speaker, or follow **System Default** automatically. Unplugging a picked device falls back to System Default and switches back when reconnected.
+- **Sound:** Choose your microphone and speaker, or follow **System Default** automatically. Unplugging a picked device falls back to System Default and switches back when reconnected. **Play sounds** gives a wooden tap when you press the talk shortcut, a rising pair when Call Mode starts (talk after it), and a falling pair when a reply is on its way.
 - **Models:** Download or delete hearing and voice models.
 
 ## Models

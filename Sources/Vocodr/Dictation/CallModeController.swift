@@ -109,7 +109,7 @@ final class CallModeController {
 
         _ = dictation.cancelTake()
         dictation.cancelSend()
-        if preferences.playsListenClick { voice.playClick() }
+        let cue = voice.play(.call)
         if preferences.tapsOnListen {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
@@ -120,7 +120,10 @@ final class CallModeController {
         let session = sessionID
         lock(to: FocusedField.current())
         phase = .listening
-        loopTask = Task { await runLoop(session: session, with: transcriber) }
+        loopTask = Task {
+            await cue?.value
+            await runLoop(session: session, with: transcriber)
+        }
     }
 
     func stop() {
