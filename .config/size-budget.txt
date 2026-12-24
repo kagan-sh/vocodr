@@ -73,11 +73,13 @@
 # +809: the square lives: gaze before head and body, uneven blinks, breath, energy and habit, nods and beats to the voice, weight in flight.
 # +5: the square's long animations run at 30 frames a second.
 # +33: three wooden cues made in Core, for the talk key, Call Mode and a reply, in place of the system click.
-total 14901
+# +218: Call Mode sends straight to the locked kagan thread, finds the locked tab again in other apps, the menu keeps three takes, and About says what Vocodr is.
+total 15119
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 # +3: the microphone opens after the cue, which it would hear as a word.
-file Sources/Vocodr/Dictation/CallModeController.swift 336
+# +7: a lock on a kagan thread sends to it, and the tab the person was on is found before it is left.
+file Sources/Vocodr/Dictation/CallModeController.swift 343
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.

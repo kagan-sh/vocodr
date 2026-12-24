@@ -21,6 +21,18 @@ struct AboutSettings: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
+                Text(
+                    """
+                    Talk to any AI on your Mac, and hear it back. Hold a key and speak into any coding agent, chat \
+                    box or text field. Agents that know Vocodr answer out loud. Your voice stays on this Mac: the \
+                    models that listen and speak run here.
+                    """)
+                HStack(spacing: 16) {
+                    ForEach(Self.links, id: \.title) { link in
+                        if let url = URL(string: link.address) { Link(link.title, destination: url) }
+                    }
+                }
+                .foregroundStyle(linkColor)
             }
             Section {
                 license("FluidAudio", project: "https://github.com/FluidInference/FluidAudio", license: "Apache-2.0")
@@ -34,6 +46,14 @@ struct AboutSettings: View {
             }
         }
     }
+
+    private static let links = [
+        (title: "Website", address: "https://vocodr.app/"),
+        (title: "Guide", address: "https://github.com/kagan-sh/vocodr/blob/main/docs/guide.md"),
+        (title: "Source Code", address: "https://github.com/kagan-sh/vocodr"),
+    ]
+
+    private var linkColor: Color { colorScheme == .dark ? Pedal.ember : Pedal.inkEmber }
 
     private static let licenseURLs = [
         "Apache-2.0": "https://www.apache.org/licenses/LICENSE-2.0",
@@ -53,7 +73,7 @@ struct AboutSettings: View {
                         .accessibilityLabel("\(name) license, \(license)")
                 }
             }
-            .foregroundStyle(colorScheme == .dark ? Pedal.ember : Pedal.inkEmber)
+            .foregroundStyle(linkColor)
         }
     }
 }
