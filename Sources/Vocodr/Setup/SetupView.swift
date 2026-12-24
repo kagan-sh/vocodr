@@ -32,6 +32,8 @@ struct SetupView: View {
             SetupPasteRow(setup: setup, palette: palette)
             SetupModelsRow(setup: setup, palette: palette)
             SetupCLIRow(setup: setup, palette: palette)
+            SetupTalkAndDrawRow(setup: setup, palette: palette)
+            SetupLookRow(preferences: setup.preferences, palette: palette)
             SetupVoiceCheckBar(setup: setup, palette: palette)
         }
         .ignoresSafeArea(.container, edges: .top)
@@ -47,9 +49,6 @@ struct SetupView: View {
             if access == .allowed {
                 setup.startLiveMeter()
             }
-        }
-        .onChange(of: setup.uv.state) { _, _ in
-            setup.completePendingVoiceDownloadIfNeeded()
         }
     }
 }

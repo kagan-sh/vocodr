@@ -1,6 +1,25 @@
 import Foundation
 import Observation
 
+public enum Look: String, CaseIterable, Sendable {
+    case pill, square
+
+    public var title: String {
+        switch self {
+        case .pill: "Pill"
+        case .square: "Floating square"
+        }
+    }
+
+    public var sentence: String {
+        switch self {
+        case .pill: "A compact capsule that shows what Vocodr is doing."
+        case .square:
+            "It flies beside the text field, shows its state on its own small sign, and hops off screen when idle."
+        }
+    }
+}
+
 /// The person's settings, saved in `UserDefaults`.
 @MainActor
 @Observable
@@ -13,7 +32,7 @@ public final class Preferences {
         static let callPause = "callPause"
         static let addsVoiceLine = "addsVoiceLine"
         static let sendsAfterPasting = "sendsAfterPasting"
-        static let playsListenClick = "playsListenClick"
+        static let playsSounds = "playsListenClick"
         static let tapsOnListen = "tapsOnListen"
         static let voiceSteps = "voiceSteps"
         static let hearingModel = "hearingModel"
@@ -22,6 +41,15 @@ public final class Preferences {
         static let dismissedSetup = "dismissedSetup"
         static let dictionary = "customDictionary"
         static let pillPosition = "pillPosition"
+        static let look = "look"
+        static let squareMood = "squareMood"
+        static let squareColor = "squareColor"
+        static let squareSize = "squareSize"
+        static let squareStaysOnScreen = "squareStaysOnScreen"
+        static let squareShowsWords = "squareShowsWords"
+        static let squarePosition = "squarePosition"
+        static let updaterHasRun = "SUHasLaunchedBefore"
+        static let talkAndDraw = "talkAndDraw"
     }
 
     public var talkShortcut: Shortcut {
@@ -30,8 +58,8 @@ public final class Preferences {
     public var callShortcut: Shortcut {
         didSet { store.set(try? JSONEncoder().encode(callShortcut), forKey: Key.callShortcut) }
     }
-    public var callPause: CallPause {
-        didSet { store.set(callPause.rawValue, forKey: Key.callPause) }
+    public var callPace: CallPace {
+        didSet { store.set(callPace.rawValue, forKey: Key.callPause) }
     }
     public var addsVoiceLine: Bool {
         didSet { store.set(addsVoiceLine, forKey: Key.addsVoiceLine) }
@@ -39,8 +67,8 @@ public final class Preferences {
     public var sendsAfterPasting: Bool {
         didSet { store.set(sendsAfterPasting, forKey: Key.sendsAfterPasting) }
     }
-    public var playsListenClick: Bool {
-        didSet { store.set(playsListenClick, forKey: Key.playsListenClick) }
+    public var playsSounds: Bool {
+        didSet { store.set(playsSounds, forKey: Key.playsSounds) }
     }
     /// A soft haptic tap on a Force Touch trackpad when listening starts and stops.
     public var tapsOnListen: Bool {
@@ -68,13 +96,31 @@ public final class Preferences {
         didSet { store.set(try? JSONEncoder().encode(dictionary), forKey: Key.dictionary) }
     }
     public var pillPosition: PillPosition? {
-        didSet {
-            if let pillPosition {
-                store.set(try? JSONEncoder().encode(pillPosition), forKey: Key.pillPosition)
-            } else {
-                store.removeObject(forKey: Key.pillPosition)
-            }
-        }
+        didSet { save(pillPosition, forKey: Key.pillPosition) }
+    }
+    public var look: Look {
+        didSet { store.set(look.rawValue, forKey: Key.look) }
+    }
+    public var squareMood: SquareMood {
+        didSet { store.set(squareMood.rawValue, forKey: Key.squareMood) }
+    }
+    public var squareColor: SquareColor {
+        didSet { store.set(squareColor.rawValue, forKey: Key.squareColor) }
+    }
+    public var squareSize: SquareSize {
+        didSet { store.set(squareSize.rawValue, forKey: Key.squareSize) }
+    }
+    public var squareStaysOnScreen: Bool {
+        didSet { store.set(squareStaysOnScreen, forKey: Key.squareStaysOnScreen) }
+    }
+    public var squareShowsWords: Bool {
+        didSet { store.set(squareShowsWords, forKey: Key.squareShowsWords) }
+    }
+    public var squarePosition: PillPosition? {
+        didSet { save(squarePosition, forKey: Key.squarePosition) }
+    }
+    public var talkAndDraw: Bool {
+        didSet { store.set(talkAndDraw, forKey: Key.talkAndDraw) }
     }
 
     @ObservationIgnored private let store: UserDefaults
@@ -87,10 +133,10 @@ public final class Preferences {
         callShortcut =
             store.data(forKey: Key.callShortcut)
             .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } ?? .call
-        callPause = (store.object(forKey: Key.callPause) as? Double).map(CallPause.init(nearest:)) ?? .normal
+        callPace = CallPace(saved: store.object(forKey: Key.callPause))
         addsVoiceLine = store.object(forKey: Key.addsVoiceLine) as? Bool ?? true
         sendsAfterPasting = store.bool(forKey: Key.sendsAfterPasting)
-        playsListenClick = store.object(forKey: Key.playsListenClick) as? Bool ?? true
+        playsSounds = store.object(forKey: Key.playsSounds) as? Bool ?? true
         tapsOnListen = store.object(forKey: Key.tapsOnListen) as? Bool ?? true
         voiceSteps = store.object(forKey: Key.voiceSteps) as? Int ?? 12
         pace = (store.object(forKey: Key.pace) as? Double).map(Pace.init(nearest:)) ?? .normal
@@ -100,8 +146,32 @@ public final class Preferences {
         dictionary =
             store.data(forKey: Key.dictionary)
             .flatMap { try? JSONDecoder().decode(CustomDictionary.self, from: $0) } ?? CustomDictionary()
-        pillPosition =
-            store.data(forKey: Key.pillPosition)
-            .flatMap { try? JSONDecoder().decode(PillPosition.self, from: $0) }
+        pillPosition = Self.position(in: store, forKey: Key.pillPosition)
+        look = store.string(forKey: Key.look).flatMap(Look.init) ?? (Self.isFirstLaunch(store) ? .square : .pill)
+        squareMood = store.string(forKey: Key.squareMood).flatMap(SquareMood.init) ?? .lively
+        squareColor = store.string(forKey: Key.squareColor).flatMap(SquareColor.init) ?? .ember
+        squareSize = store.string(forKey: Key.squareSize).flatMap(SquareSize.init) ?? .regular
+        squareStaysOnScreen = store.object(forKey: Key.squareStaysOnScreen) as? Bool ?? false
+        squareShowsWords = store.bool(forKey: Key.squareShowsWords)
+        squarePosition = Self.position(in: store, forKey: Key.squarePosition)
+        talkAndDraw = store.bool(forKey: Key.talkAndDraw)
+        store.set(look.rawValue, forKey: Key.look)
+    }
+
+    private static func isFirstLaunch(_ store: UserDefaults) -> Bool {
+        [Key.dismissedSetup, Key.talkShortcut, Key.hearingModel, Key.voiceModel, Key.pillPosition, Key.updaterHasRun]
+            .allSatisfy { store.object(forKey: $0) == nil }
+    }
+
+    private func save(_ position: PillPosition?, forKey key: String) {
+        if let position {
+            store.set(try? JSONEncoder().encode(position), forKey: key)
+        } else {
+            store.removeObject(forKey: key)
+        }
+    }
+
+    private static func position(in store: UserDefaults, forKey key: String) -> PillPosition? {
+        store.data(forKey: key).flatMap { try? JSONDecoder().decode(PillPosition.self, from: $0) }
     }
 }

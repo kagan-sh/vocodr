@@ -27,7 +27,7 @@ Sources/Vocodr/Pedal/NightSky.swift 4
 Sources/Vocodr/Pedal/PatchJack.swift 4
 Sources/Vocodr/Pedal/Pedal.swift 6
 Sources/Vocodr/Pedal/PedalDeck.swift 1
-Sources/Vocodr/Pill/PillPanel.swift 4
+Sources/Vocodr/Pill/FloatingPanel.swift 5
 Sources/Vocodr/Pill/PillPresenter.swift 3
 Sources/Vocodr/Pill/PillView.swift 5
 Sources/Vocodr/Settings/KeyNames.swift 1

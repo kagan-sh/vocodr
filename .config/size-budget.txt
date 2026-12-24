@@ -2,6 +2,7 @@
 # A change that needs more raises the line here, with a comment saying why.
 # +3: the voice skill opens with the one-message scope rule and its traps (eval v4).
 # +26: `vocodr say --tone`, carried from the CLI through the queue to the helper, and the skill's tone rule (eval v6).
+# +28: the voice skill's clarity rules (length by question, plain terms, no deferral, speaker identity) (eval v7).
 # +62: the speech stall watch (queue, voice, pill notice), so the pill never stays up with no sound.
 # +57: the last take kept until the next one, and Paste Last Dictation, so a failed transcription or paste loses nothing.
 # +13: a voice helper that goes quiet mid-line is restarted by the stall watch.
@@ -63,10 +64,53 @@
 # +9: the lock chip names the app in bold and the field after it, cut at the end.
 # +16: Call Mode field-lock review fixes (cached AX root, lazy previous capture, bounded hand-back, truncated menu label, pill notice padding and VoiceOver hint).
 # +14: the call pill shows the locked app's icon with a lock badge, a short wave and an esc key; its views move to CallContent.swift.
-total 11748
+# +72: Call Mode mute (CallMicrophone in Core, ⌥⇧M while the call pill shows, menu item, muted pill and VoiceOver).
+# +1430: the floating square in place of the pill: its motion, tricks and limits in Core, its layers and window, Settings and menu.
+# +33: the square follows live accessibility and power changes, a wide pill goes above or below it, and the countdown keeps a full VoiceOver label.
+# +471: the square flies to the text and to replies, hops off the screen when idle, and says its state on a screen of its own; the pill beside it is gone.
+# +121: the shorter menu, the pill or square choice in Setup with a still picture of each, and the square in the Quick Guide.
+# +166: Call Mode ends a turn by its last words (CallTurnJudge, CallTurnProbe), learns the person's pauses, and has three paces for the seconds.
+# +13: hash reads drained per chunk, knob writes only on a change, and spoken text rules that skip a copy.
+# +809: the square lives: gaze before head and body, uneven blinks, breath, energy and habit, nods and beats to the voice, weight in flight.
+# +5: the square's long animations run at 30 frames a second.
+# +33: three wooden cues made in Core, for the talk key, Call Mode and a reply, in place of the system click.
+# +218: Call Mode sends straight to the locked kagan thread, finds the locked tab again in other apps, the menu keeps three takes, and About says what Vocodr is.
+# +8: the square is the first look of a new install, and an install from before it keeps the pill.
+# +244: the square's six enamel colours, three sizes and live resize, and agent colour on its sign and face.
+# +81: Call Mode names the speaking agent in its sign and pill, speaker colours reach 4.5:1, and one size scale.
+# +89: words with times: Transcript in Core, a Transcript from the hearing model, and the dictionary run when words are composed.
+# +1452: talk and draw: sample clock, crop, numbered marks and photos, capture timeout, paste checks, drawing layer, messages, kept takes, settings and Call Mode turns.
+# +1392: headless test mode: debug-only fakes, control socket and offscreen render, with desktop, key,
+# voice and panel seams.
+# +584: sound in, hearing, annotation surface, paste and desktop seams for headless dictation and Call Mode.
+# +26: the sign says what Escape does while drawing, and a click makes no photo.
+# +158: optional talk and draw setup row, Screen Recording sidecar step, quick guide item, and headless renders.
+# +5: one compiled dictionary pattern is kept, a full take moves out of the sink, and cues are made once.
+total 19202
+# +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
+# +11: the loop reads the words so far in a pause and sends them when the turn ends.
+# +3: the microphone opens after the cue, which it would hear as a word.
+# +7: a lock on a kagan thread sends to it, and the tab the person was on is found before it is left.
+# +2: a committed call turn composes its words through the transcript and dictionary.
+# +58: talk and draw marks, held turns, messages and the 600 s turn limit live in Call Mode.
+file Sources/Vocodr/Dictation/CallModeController.swift 421
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.
-file Sources/Vocodr/Dictation/Dictation.swift 383
+# +1: dictation and dub compose their words through the transcript and dictionary.
+# +38: talk and draw begins, finishes and cancels takes with marks and messages.
+# +6: hearing availability and loader seams for scripted or real transcribers.
+file Sources/Vocodr/Dictation/Dictation.swift 435
+# +6: the Talk and draw toggle in General settings.
+# +9: initial page argument so each settings page can be rendered offscreen.
+file Sources/Vocodr/Settings/SettingsView.swift 330
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
-file Sources/Vocodr/Voice/Voice.swift 326
+# +4: a reply that starts from silence plays its cue, and Call Mode can wait for one.
+# +9: speech output, engine factory and pick-availability seams for the headless voice.
+file Sources/Vocodr/Voice/Voice.swift 360
+# +58: annotation surface seam for headless runs without panels, permissions or screen capture.
+file Sources/Vocodr/Annotate/AnnotationSession.swift 360
+# +10: part B headless controls (audio, hearing, marks, desktop).
+file Sources/Vocodr/Headless/HeadlessControl.swift 310
+# +33: part B paste, return, annotation and locked-tab defaults on the fake desktop.
+file Sources/Vocodr/Headless/HeadlessDesktop.swift 360

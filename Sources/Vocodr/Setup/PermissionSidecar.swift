@@ -2,12 +2,13 @@ import AppKit
 import SwiftUI
 import VocodrCore
 
-/// A floating panel docked beside System Settings while the user turns on Microphone or paste access.
+/// A floating panel docked beside System Settings while the user turns on Microphone, paste or Screen Recording access.
 @MainActor
 final class PermissionSidecar {
     enum Kind: Equatable {
         case microphone
         case paste
+        case screen
     }
 
     private static let width: CGFloat = 260
@@ -39,14 +40,13 @@ final class PermissionSidecar {
         follow = Task { [weak self] in
             var seen = false
             while !Task.isCancelled, let self {
-                let windows = Self.windows()
-                if let settings = windows.settings, !windows.alert, Self.isForeground() {
+                let windows = Self.isForeground() ? Self.windows() : (settings: nil, alert: false)
+                if let settings = windows.settings, !windows.alert {
                     seen = true
                     dock(beside: settings)
                 } else if seen || windows.alert {
                     panel.orderOut(nil)
                 }
-                permissions.refresh()
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { break }
             }
@@ -102,11 +102,25 @@ private struct SidecarView: View {
 
     var body: some View {
         let palette = SetupPalette(colorScheme: colorScheme)
-        let allowed = kind == .microphone ? permissions.microphone == .allowed : permissions.canPaste
-        let pane =
-            kind == .microphone
-            ? "Microphone"
-            : SetupState.pastePaneName(macOSMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+        let allowed: Bool =
+            switch kind {
+            case .microphone: permissions.microphone == .allowed
+            case .paste: permissions.canPaste
+            case .screen: permissions.screenRecording
+            }
+        let pane: String =
+            switch kind {
+            case .microphone: "Microphone"
+            case .paste:
+                SetupState.pastePaneName(macOSMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+            case .screen: "Screen & System Audio Recording"
+            }
+        let step: String =
+            switch kind {
+            case .microphone: "2. Turn its switch on."
+            case .paste: "2. Turn its switch on. macOS may ask for your password."
+            case .screen: "2. Turn its switch on. Then reopen Vocodr."
+            }
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(alignment: .leading, spacing: 12) {
             Text(kind == .microphone ? "VOCODR · MICROPHONE" : "VOCODR · \(pane.uppercased())")
@@ -119,11 +133,7 @@ private struct SidecarView: View {
             if kind == .paste { dragHint(palette: palette) }
             VStack(alignment: .leading, spacing: 4) {
                 Text("1. Find **Vocodr** in the \(pane) list.")
-                Text(
-                    kind == .microphone
-                        ? "2. Turn its switch on."
-                        : "2. Turn its switch on. macOS may ask for your password."
-                )
+                Text(step)
             }
             .font(.callout)
             .foregroundStyle(palette.ink)

@@ -17,6 +17,7 @@ struct LockNameTests {
         let name = LockName(app: app, place: place, processID: 1)
         #expect(name.label == label)
         #expect(name.spoken == spoken)
+        #expect(name.unlockTitle == "Unlock from \(app)")
     }
 }
 

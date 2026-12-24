@@ -4,6 +4,7 @@ import Foundation
 public struct PillPosition: Codable, Equatable, Sendable {
     public static let defaultMargin: Double = 24
     public static let defaultSnapThreshold: Double = 16
+    public static let corner = PillPosition(x: 1, y: 0)
 
     public let x: Double
     public let y: Double
@@ -120,11 +121,14 @@ public struct PillPosition: Codable, Equatable, Sendable {
         pillSize: CGSize,
         bottomInset: Double,
         margin: Double = defaultMargin,
-        snapThreshold: Double = defaultSnapThreshold
+        snapThreshold: Double = defaultSnapThreshold,
+        home: PillPosition? = nil
     ) -> PillPosition? {
         let pill = pillOrigin(
             forPanelOrigin: panelOrigin, panelSize: panelSize, pillSize: pillSize, bottomInset: bottomInset)
-        return from(origin: pill, in: visibleFrame, pillSize: pillSize, margin: margin, snapThreshold: snapThreshold)
+        return from(
+            origin: pill, in: visibleFrame, pillSize: pillSize, margin: margin, snapThreshold: snapThreshold,
+            home: home)
     }
 
     public static func from(
@@ -132,10 +136,11 @@ public struct PillPosition: Codable, Equatable, Sendable {
         in visibleFrame: CGRect,
         pillSize: CGSize,
         margin: Double = defaultMargin,
-        snapThreshold: Double = defaultSnapThreshold
+        snapThreshold: Double = defaultSnapThreshold,
+        home: PillPosition? = nil
     ) -> PillPosition? {
         let clamped = clampedOrigin(origin, in: visibleFrame, pillSize: pillSize, margin: margin)
-        let center = defaultOrigin(in: visibleFrame, pillSize: pillSize, margin: margin)
+        let center = resolvedOrigin(for: home, in: visibleFrame, pillSize: pillSize, margin: margin)
         if hypot(Double(clamped.x - center.x), Double(clamped.y - center.y)) <= max(0, snapThreshold) {
             return nil
         }

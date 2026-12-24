@@ -1,12 +1,11 @@
 import AppKit
 import QuartzCore
-import SwiftUI
 import VocodrCore
 
-/// The pill's window: never key, so the front app gets the Cmd-V. Larger than the pill so the glass can
-/// grow; its clear part lets clicks through only while `ignoresMouseEvents` is never set, even to false.
-final class PillPanel: NSPanel {
-    private static let size = NSSize(width: 560, height: 96)
+/// The window of the pill or the square: never key, so the front app gets the Cmd-V. Larger than what it
+/// shows, so that can grow and move; its clear part lets clicks through only while `ignoresMouseEvents`
+/// is never set, even to false.
+class FloatingPanel: NSPanel {
     private static let snapDuration = 0.2
     private static let dragDeadzone = 3.0
 
@@ -19,18 +18,27 @@ final class PillPanel: NSPanel {
     var onRecenter: (() -> Void)?
     var onDragEnd: (() -> Void)?
     var onClick: (() -> Void)?
+    var onPress: (() -> Void)?
+    var onFrameChange: (() -> Void)?
 
     var isDragging: Bool { dragAnchor != nil }
+    var isMoving: Bool { moving != nil }
 
     private var dragAnchor: DragAnchor?
     private var didDrag = false
-    private var pillSize = CGSize.zero
+    private var moving: UUID?
+    private var pillSize: CGSize
+    private var bottomInset: Double
+    private let home: PillPosition?
     private var pendingPosition: (position: PillPosition, visibleFrame: NSRect)?
     private var pendingClick: Task<Void, Never>?
 
-    init(content: some View) {
+    init(content: NSView, size: NSSize, bottomInset: Double, pillSize: CGSize = .zero, home: PillPosition? = nil) {
+        self.pillSize = pillSize
+        self.bottomInset = bottomInset
+        self.home = home
         super.init(
-            contentRect: NSRect(origin: .zero, size: Self.size),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: true
@@ -42,9 +50,7 @@ final class PillPanel: NSPanel {
         hasShadow = false
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        let host = NSHostingView(rootView: content)
-        host.sizingOptions = []
-        contentView = host
+        contentView = content
     }
 
     override var canBecomeKey: Bool { false }
@@ -56,24 +62,33 @@ final class PillPanel: NSPanel {
         dragAnchor = nil
         didDrag = false
         pendingPosition = nil
-        if let screen = FrontScreen.find()?.visibleFrame {
-            setOriginIfNeeded(
-                PillPosition.resolvedPanelOrigin(
-                    for: position, in: screen, panelSize: frame.size, pillSize: pillSize,
-                    bottomInset: PillView.inset)
-            )
-            if pillSize == .zero, let position {
-                pendingPosition = (position, screen)
-            }
-        }
+        place(at: position)
         orderFrontRegardless()
+    }
+
+    private func place(at position: PillPosition?) {
+        guard let screen = FrontScreen.find()?.visibleFrame else { return }
+        setOriginIfNeeded(origin(for: position, in: screen))
+        if pillSize == .zero, let position {
+            pendingPosition = (position, screen)
+        }
+    }
+
+    private func origin(for position: PillPosition?, in visibleFrame: NSRect) -> NSPoint {
+        PillPosition.resolvedPanelOrigin(
+            for: position ?? home, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
+            bottomInset: bottomInset)
+    }
+
+    var pillFrame: NSRect {
+        let origin = PillPosition.pillOrigin(
+            forPanelOrigin: frame.origin, panelSize: frame.size, pillSize: pillSize, bottomInset: bottomInset)
+        return NSRect(origin: origin, size: pillSize)
     }
 
     func recenter(animated: Bool) {
         guard let visibleFrame = (screen ?? FrontScreen.find())?.visibleFrame else { return }
-        let target = PillPosition.resolvedPanelOrigin(
-            for: nil, in: visibleFrame, panelSize: frame.size, pillSize: pillSize, bottomInset: PillView.inset)
-        move(to: target, animated: animated)
+        move(to: origin(for: nil, in: visibleFrame), over: animated ? Self.snapDuration : 0)
     }
 
     func updatePillSize(_ size: CGSize) {
@@ -82,14 +97,23 @@ final class PillPanel: NSPanel {
         pillSize = size
         if firstSize, let pending = pendingPosition {
             pendingPosition = nil
-            setOriginIfNeeded(
-                PillPosition.resolvedPanelOrigin(
-                    for: pending.position, in: pending.visibleFrame, panelSize: frame.size, pillSize: pillSize,
-                    bottomInset: PillView.inset)
-            )
+            setOriginIfNeeded(origin(for: pending.position, in: pending.visibleFrame))
             return
         }
         reclampToScreen()
+    }
+
+    func reconfigure(size: CGSize, pillSize: CGSize, bottomInset: Double, position: PillPosition?) {
+        guard size != frame.size || pillSize != self.pillSize || bottomInset != self.bottomInset else { return }
+        stopMoving()
+        self.pillSize = pillSize
+        self.bottomInset = bottomInset
+        setFrame(NSRect(origin: frame.origin, size: size), display: true)
+        contentView?.frame = NSRect(origin: .zero, size: size)
+        if let visibleFrame = currentVisibleFrame() {
+            setOriginIfNeeded(origin(for: position, in: visibleFrame))
+        }
+        onFrameChange?()
     }
 
     func reclampToScreen() {
@@ -97,7 +121,7 @@ final class PillPanel: NSPanel {
         setOriginIfNeeded(
             PillPosition.clampedPanelOrigin(
                 frame.origin, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
-                bottomInset: PillView.inset)
+                bottomInset: bottomInset)
         )
     }
 
@@ -106,6 +130,7 @@ final class PillPanel: NSPanel {
         case .leftMouseDown:
             pendingClick?.cancel()
             pendingClick = nil
+            onPress?()
             if event.clickCount >= 2 {
                 dragAnchor = nil
                 didDrag = false
@@ -131,11 +156,12 @@ final class PillPanel: NSPanel {
                 setFrameOrigin(
                     PillPosition.clampedPanelOrigin(
                         candidate, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
-                        bottomInset: PillView.inset)
+                        bottomInset: bottomInset)
                 )
             } else {
                 setFrameOrigin(candidate)
             }
+            onFrameChange?()
         case .leftMouseUp:
             guard dragAnchor != nil else {
                 super.sendEvent(event)
@@ -147,12 +173,10 @@ final class PillPanel: NSPanel {
             if moved, let visibleFrame = activeVisibleFrame(for: NSEvent.mouseLocation) {
                 let saved = PillPosition.from(
                     panelOrigin: frame.origin, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
-                    bottomInset: PillView.inset)
+                    bottomInset: bottomInset, home: home)
                 if saved == nil {
-                    let target = PillPosition.resolvedPanelOrigin(
-                        for: nil, in: visibleFrame, panelSize: frame.size, pillSize: pillSize,
-                        bottomInset: PillView.inset)
-                    move(to: target, animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+                    let isStill = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                    move(to: origin(for: nil, in: visibleFrame), over: isStill ? 0 : Self.snapDuration)
                 }
                 onMove?(saved)
             } else if !moved {
@@ -177,14 +201,7 @@ final class PillPanel: NSPanel {
     private func currentVisibleFrame() -> NSRect? {
         let screens = NSScreen.screens
         if screens.count <= 1 { return (screens.first ?? screen ?? NSScreen.main)?.visibleFrame }
-        let probe: NSRect
-        if pillSize == .zero {
-            probe = frame
-        } else {
-            let origin = PillPosition.pillOrigin(
-                forPanelOrigin: frame.origin, panelSize: frame.size, pillSize: pillSize, bottomInset: PillView.inset)
-            probe = NSRect(origin: origin, size: pillSize)
-        }
+        let probe = pillSize == .zero ? frame : pillFrame
         let match = PillPosition.screenIndex(holding: probe, among: screens.map(\.frame)).map { screens[$0] }
         return (match ?? screen ?? FrontScreen.find())?.visibleFrame
     }
@@ -194,17 +211,63 @@ final class PillPanel: NSPanel {
         setFrameOrigin(target)
     }
 
-    private func move(to target: NSPoint, animated: Bool) {
+    func stopMoving() {
+        guard isMoving else { return }
+        NSAnimationContext.runAnimationGroup {
+            $0.duration = 0
+            animator().setFrame(frame, display: true)
+        }
+        moving = nil
+        onFrameChange?()
+    }
+
+    func movePill(to origin: NSPoint, over duration: TimeInterval) {
+        move(
+            to: PillPosition.panelOrigin(
+                forPillOrigin: origin, panelSize: frame.size, pillSize: pillSize, bottomInset: bottomInset),
+            over: duration)
+    }
+
+    func move(to target: NSPoint, over duration: TimeInterval) {
         guard hypot(frame.origin.x - target.x, frame.origin.y - target.y) > 0.5 else { return }
-        guard animated else {
+        guard duration > 0 else {
+            moving = nil
             setFrameOrigin(target)
+            onFrameChange?()
             return
         }
+        let move = UUID()
+        moving = move
         NSAnimationContext.runAnimationGroup {
-            $0.duration = Self.snapDuration
+            $0.duration = duration
             $0.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             animator().setFrame(NSRect(origin: target, size: frame.size), display: true)
+        } completionHandler: { [weak self] in
+            Task { @MainActor in
+                guard let self, self.moving == move else { return }
+                self.moving = nil
+                self.onFrameChange?()
+            }
         }
+    }
+
+    func unseen() -> FloatingPanel {
+        #if DEBUG
+            if HeadlessPanel.isActive {
+                let panel = HeadlessPanel(
+                    content: contentView ?? NSView(), size: frame.size, bottomInset: bottomInset, pillSize: pillSize,
+                    home: home)
+                panel.onMove = onMove
+                panel.onRecenter = onRecenter
+                panel.onDragEnd = onDragEnd
+                panel.onClick = onClick
+                panel.onPress = onPress
+                panel.onFrameChange = onFrameChange
+                panel.alphaValue = alphaValue
+                return panel
+            }
+        #endif
+        return self
     }
 }
 

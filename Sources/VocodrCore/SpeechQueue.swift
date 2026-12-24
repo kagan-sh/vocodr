@@ -40,10 +40,13 @@ public struct SpeechQueue: Sendable {
     public var queued: Int { max(lines.count - 1, 0) }
 
     public var queuedUtterances: Int {
-        guard let first = lines.first?.utteranceID else { return 0 }
-        var seen: Set<Int> = [first]
-        for line in lines where seen.insert(line.utteranceID).inserted {}
-        return max(seen.count - 1, 0)
+        var previous = lines.first?.utteranceID
+        var count = 0
+        for line in lines.dropFirst() where line.utteranceID != previous {
+            count += 1
+            previous = line.utteranceID
+        }
+        return count
     }
 
     public var speakingState: SpeakingState? {
@@ -94,8 +97,8 @@ public struct SpeechQueue: Sendable {
 
     /// Returns true when the chunk should be played. `duration` is how long it takes to play.
     public mutating func received(chunkFor id: Int, lasting duration: Duration) -> Bool {
-        helperAnswered = true
         guard let index = lines.firstIndex(where: { $0.id == id }) else { return false }
+        helperAnswered = true
         lines[index].unplayedChunks += 1
         longestChunk = max(longestChunk, duration)
         return true
@@ -136,8 +139,8 @@ public struct SpeechQueue: Sendable {
     }
 
     public mutating func finished(_ id: Int) -> [Effect] {
-        helperAnswered = true
         guard let index = lines.firstIndex(where: { $0.id == id }) else { return [] }
+        helperAnswered = true
         lines[index].made = true
         dropSpoken()
         return sendWaiting()
@@ -191,8 +194,7 @@ public struct SpeechQueue: Sendable {
     }
 
     private mutating func dropSpoken() {
-        while let first = lines.first, first.made, first.unplayedChunks == 0 {
-            lines.removeFirst()
-        }
+        let drop = lines.prefix { $0.made && $0.unplayedChunks == 0 }.count
+        if drop > 0 { lines.removeFirst(drop) }
     }
 }

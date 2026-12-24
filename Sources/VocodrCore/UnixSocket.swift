@@ -81,10 +81,10 @@ public enum SocketClient {
     }
 }
 
-enum UnixSocket {
+package enum UnixSocket {
     private static let maxLine = 1 << 20
 
-    static func make() throws(SocketError) -> Int32 {
+    package static func make() throws(SocketError) -> Int32 {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw lastError("socket") }
         var on: Int32 = 1
@@ -92,7 +92,7 @@ enum UnixSocket {
         return fd
     }
 
-    static func connect(to path: String) throws(SocketError) -> Int32 {
+    package static func connect(to path: String) throws(SocketError) -> Int32 {
         let fd = try make()
         let connected: Bool
         do throws(SocketError) {
@@ -108,7 +108,7 @@ enum UnixSocket {
         return fd
     }
 
-    static func withAddress(
+    package static func withAddress(
         _ path: String,
         _ body: (UnsafePointer<sockaddr>, socklen_t) -> Int32
     ) throws(SocketError) -> Int32 {
@@ -129,13 +129,13 @@ enum UnixSocket {
         }
     }
 
-    static func setTimeout(_ fd: Int32, seconds: Int = 5) {
+    package static func setTimeout(_ fd: Int32, seconds: Int = 5) {
         var timeout = timeval(tv_sec: seconds, tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
     }
 
-    static func write(_ data: Data, to fd: Int32) throws(SocketError) {
+    package static func write(_ data: Data, to fd: Int32) throws(SocketError) {
         var offset = 0
         while offset < data.count {
             let written = data[offset...].withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
@@ -146,7 +146,7 @@ enum UnixSocket {
     }
 
     /// Reads up to a newline or the end of the stream.
-    static func readLine(from fd: Int32) throws(SocketError) -> Data {
+    package static func readLine(from fd: Int32) throws(SocketError) -> Data {
         var line = Data()
         var chunk = [UInt8](repeating: 0, count: 4096)
         while line.count < maxLine {
@@ -163,7 +163,7 @@ enum UnixSocket {
         return line
     }
 
-    static func lastError(_ call: String) -> SocketError {
+    package static func lastError(_ call: String) -> SocketError {
         .failed("\(call): \(String(cString: strerror(errno)))")
     }
 }

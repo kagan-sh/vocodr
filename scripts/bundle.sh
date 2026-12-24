@@ -16,8 +16,7 @@ sign() {
   fi
 }
 
-swift build -c "$config" --product Vocodr
-swift build -c "$config" --product VocodrCLI
+swift build -c "$config"
 bin="$(swift build -c "$config" --show-bin-path)"
 
 rm -rf "$app"
@@ -59,3 +58,4 @@ sign "$sparkle_fw"
 sign "$app/Contents/Helpers/vocodr"
 sign --entitlements Resources/Vocodr.entitlements "$app"
 codesign --verify --deep --strict "$app"
+if [ "$config" = release ]; then scripts/headless-check.sh "$app/Contents/MacOS/Vocodr"; fi

@@ -14,7 +14,7 @@ public enum Pill: Equatable, Sendable {
     case listening(OutputMode)
     case working(OutputMode)
     case speaking(SpeakingState)
-    case call(CallPhase, notice: String? = nil, lock: LockName? = nil)
+    case call(CallPhase, notice: String? = nil, lock: LockName? = nil, speaking: SpeakingState? = nil)
     case sending(Int)
     case message(String)
 
@@ -29,7 +29,9 @@ public enum Pill: Equatable, Sendable {
     ) {
         if let callPhase {
             let notice: String? = if case .notice(let message) = status { message } else { nil }
-            self = .call(callPhase, notice: notice, lock: callLock)
+            self = .call(
+                callPhase, notice: notice, lock: callLock,
+                speaking: callPhase == .speaking ? speaking : nil)
             return
         }
         switch status {
@@ -68,21 +70,45 @@ public enum Pill: Equatable, Sendable {
         case .working(.dub): "Dubbing"
         case .speaking(let state):
             Self.speakingAnnouncement(state)
-        case .call(let phase, let notice, let lock):
-            [Self.callAnnouncement(phase), lock.map(Self.lockAnnouncement), notice].compactMap(\.self)
-                .joined(separator: " ")
-        case .sending(let left): left == SendCountdown.seconds ? "Sending in \(left). Press Escape to stop." : "\(left)"
+        case .call(let phase, let notice, let lock, let speaking):
+            [Self.callAnnouncement(phase, speaking: speaking), lock.map(Self.lockAnnouncement), notice]
+                .compactMap(\.self).joined(separator: " ")
+        case .sending(let left): left == SendCountdown.seconds ? label : "\(left)"
         case .message(let message): message
         }
     }
 
-    private static func callAnnouncement(_ phase: CallPhase) -> String {
-        switch phase {
-        case .listening: "Call mode active. Listening. Press Escape to end."
-        case .capturing: "Call mode, hearing you."
-        case .thinking: "Call mode, sending."
-        case .speaking: "Call mode, speaking. Speak to interrupt, or press Escape to end."
+    public var label: String? {
+        if case .sending(let left) = self { "Sending in \(left). Press Escape to stop." } else { announcement }
+    }
+
+    public static func callSpeechAnnouncement(from previous: Pill, to next: Pill) -> String? {
+        guard case .call(let oldPhase, _, _, let oldSpeaking) = previous,
+            case .call(let nextPhase, _, _, let nextSpeaking) = next, nextPhase == .speaking
+        else { return nil }
+        if oldPhase == .speaking,
+            (oldSpeaking?.speaker ?? SpeakerIdentity()) == (nextSpeaking?.speaker ?? SpeakerIdentity())
+        {
+            return nil
         }
+        return callAnnouncement(.speaking, speaking: nextSpeaking)
+    }
+
+    private static func callAnnouncement(_ phase: CallPhase, speaking: SpeakingState? = nil) -> String {
+        switch phase {
+        case .listening: return "Call mode active. Listening. Press Escape to end."
+        case .capturing: return "Call mode, hearing you."
+        case .thinking: return "Call mode, sending."
+        case .speaking:
+            let subject = speaking?.speaker.from.map { "\($0) speaking" } ?? "speaking"
+            return "Call mode, \(subject). Speak to interrupt, or press Escape to end."
+        case .muted: return "Call mode, microphone muted. Press Escape to end."
+        }
+    }
+
+    public static func muteAnnouncement(from previous: CallPhase, to next: CallPhase) -> String? {
+        guard (previous == .muted) != (next == .muted) else { return nil }
+        return next == .muted ? "Microphone muted" : "Microphone on"
     }
 
     public static func lockAnnouncement(_ lock: LockName?) -> String {
@@ -101,9 +127,13 @@ public enum Pill: Equatable, Sendable {
 public struct PillShortcuts: Equatable, Sendable {
     public let escapes: Set<ShortcutModifiers>
     public let tabs: Set<ShortcutModifiers>
+    public let offersMute: Bool
+    public let offersUndo: Bool
 
-    public init(pill: Pill, talk: Shortcut) {
+    public init(pill: Pill, talk: Shortcut, annotation: AnnotationStatus = AnnotationStatus()) {
         escapes = pill.escapeModifiers(talk: talk)
         tabs = pill.tabModifiers(talk: talk)
+        offersMute = if case .call = pill { true } else { false }
+        offersUndo = annotation.isDrawing && annotation.photoCount > 0
     }
 }

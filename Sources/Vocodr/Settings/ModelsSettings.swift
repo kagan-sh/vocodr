@@ -43,11 +43,8 @@ private struct ModelRow: View {
     @State private var justDownloaded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var state: ModelShelf.State {
-        library.state(of: entry, inUse: inUse)
-    }
-
     var body: some View {
+        let state = library.state(of: entry, inUse: inUse)
         let downloadSize = Bytes.text(library.shelf.downloadSize(of: entry, catalog: library.catalog))
         HStack(spacing: 10) {
             pick(state)

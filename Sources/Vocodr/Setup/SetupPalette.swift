@@ -92,6 +92,7 @@ struct SetupCardIntro: View {
 struct SetupHairlineRow<Detail: View, Action: View>: View {
     let number: String
     let title: String
+    var marker: String? = nil
     let subtitle: String
     let isReady: Bool
     let palette: SetupPalette
@@ -106,7 +107,26 @@ struct SetupHairlineRow<Detail: View, Action: View>: View {
                 .frame(width: 24, alignment: .leading)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.ink)
+                HStack(spacing: 6) {
+                    Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.ink)
+                    if let marker {
+                        Text(marker)
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .textCase(.uppercase)
+                            .foregroundStyle(palette.inkSoft)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(
+                                palette.chipBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .strokeBorder(palette.rule, lineWidth: 1)
+                            )
+                            .accessibilityLabel(marker)
+                    }
+                }
+                .accessibilityElement(children: .combine)
                 Text(subtitle)
                     .font(.system(size: 12.5))
                     .foregroundStyle(palette.inkSoft)

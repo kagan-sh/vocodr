@@ -14,6 +14,11 @@ do {
             "load \(timing.load), first sound \(timing.firstSound), \(String(format: "%.2f", timing.audioSeconds)) s of audio in \(timing.making)"
         )
     default:
+        #if DEBUG
+            if Headless.isActive {
+                await Headless.run()
+            }
+        #endif
         VocodrApp.main()
     }
 } catch {

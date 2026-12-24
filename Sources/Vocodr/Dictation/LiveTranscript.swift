@@ -15,12 +15,13 @@ final class LiveTranscript {
     @ObservationIgnored private var task: Task<Void, Never>?
 
     func follow(
-        _ microphone: Microphone, with transcriber: Transcriber, dictionary: CustomDictionary = CustomDictionary()
+        _ microphone: Microphone, with transcriber: any Transcribing, dictionary: CustomDictionary = CustomDictionary()
     ) {
         task?.cancel()
         text = ""
+        let initialCount = microphone.sampleCount
         task = Task { [weak self] in
-            var lastCount = 0
+            var lastCount = initialCount
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.pause)
                 guard !Task.isCancelled else { break }
@@ -28,10 +29,10 @@ final class LiveTranscript {
                 guard count != lastCount else { continue }
                 lastCount = count
                 guard
-                    let heard = try? await transcriber.transcribe(
-                        microphone.recent(seconds: Self.window), dictionary: dictionary), !Task.isCancelled
+                    let transcript = try? await transcriber.transcribe(microphone.recent(seconds: Self.window)),
+                    !Task.isCancelled
                 else { continue }
-                self?.text = heard
+                self?.text = transcript.message(marks: [], dictionary: dictionary).text
             }
         }
     }

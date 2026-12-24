@@ -37,6 +37,30 @@ struct ParallelChatsTests {
         #expect(lifted.rgb > 0x606060)
     }
 
+    @Test func liftedColorReachesFortyFiveToOneOnTheDarkSurface() {
+        func luminance(_ rgb: UInt32) -> Double {
+            func channel(_ value: UInt32) -> Double {
+                let c = Double(value) / 255
+                return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * channel((rgb >> 16) & 0xFF) + 0.7152 * channel((rgb >> 8) & 0xFF)
+                + 0.0722 * channel(rgb & 0xFF)
+        }
+        func contrast(_ first: UInt32, _ second: UInt32) -> Double {
+            let a = luminance(first)
+            let b = luminance(second)
+            return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        }
+        let surface = UInt32(0x0C101B)
+        let inputs = [UInt32(0x000000), 0x112233, 0x0000FF] + HexColor.palette.map(\.rgb)
+        for rgb in inputs {
+            let color = HexColor(rgb: rgb)
+            let lifted = color.liftedForDarkSurface
+            #expect(contrast(lifted.rgb, surface) >= 4.5)
+            if contrast(rgb, surface) >= 4.5 { #expect(lifted == color) }
+        }
+    }
+
     @Test func escapeGestureDistinguishesSingleSkipFromDoubleStop() {
         var gesture = EscapeGesture()
         #expect(gesture.press(at: .seconds(1)) == .skipCurrent)

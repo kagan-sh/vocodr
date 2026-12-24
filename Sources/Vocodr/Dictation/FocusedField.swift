@@ -1,31 +1,33 @@
-import AppKit
 import ApplicationServices
+import Foundation
 import VocodrCore
 
 @MainActor
 struct FocusedField {
-    private static let messagingTimeout: Float = 0.25
-    private static let focusWait: Duration = .milliseconds(400)
+    let app: DesktopApp
+    private let root: any DesktopElement
+    private let window: (any DesktopElement)?
+    private let element: (any DesktopElement)?
+    private let role: String?
+    private let tab: Task<LockedTab?, Never>
+
+    private static var desktop: any Desktop { DesktopHost.shared.current }
+    private static let focusWait: Duration = .seconds(1)
     private static let focusPoll: Duration = .milliseconds(20)
     private static let postedKeysLandWithin: Duration = .milliseconds(200)
 
-    let app: NSRunningApplication
-    private let root: AXUIElement
-    private let window: AXUIElement?
-    private let element: AXUIElement?
-
     static func current() -> FocusedField? {
-        guard let app = NSWorkspace.shared.frontmostApplication, app != .current else { return nil }
-        let root = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(root, messagingTimeout)
+        let desktop = Self.desktop
+        guard let app = desktop.frontApp(), !app.isCurrent else { return nil }
+        let root = desktop.root(app.processID, timeout: true)
+        let window = element(root, kAXFocusedWindowAttribute as String, timeout: true)
+        let field = element(root, kAXFocusedUIElementAttribute as String, timeout: true).flatMap {
+            string($0, kAXSubroleAttribute as String) == kAXSecureTextFieldSubrole ? nil : $0
+        }
         return FocusedField(
-            app: app,
-            root: root,
-            window: element(root, kAXFocusedWindowAttribute, timeout: true),
-            element: element(root, kAXFocusedUIElementAttribute, timeout: true).flatMap {
-                string($0, kAXSubroleAttribute) == kAXSecureTextFieldSubrole ? nil : $0
-            }
-        )
+            app: app, root: root, window: window, element: field,
+            role: field.flatMap { string($0, kAXRoleAttribute as String) },
+            tab: Task { await LockedTab.find(in: app.processID) })
     }
 
     var name: LockName {
@@ -33,72 +35,98 @@ struct FocusedField {
             element.flatMap { field in
                 [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute].lazy
                     .compactMap { Self.string(field, $0) }.first { !$0.isEmpty }
-            } ?? window.flatMap { Self.string($0, kAXTitleAttribute) }
-        return LockName(app: app.localizedName ?? "App", place: place, processID: app.processIdentifier)
+            } ?? windowTitle
+        return LockName(app: app.name ?? "App", place: place, processID: app.processID)
     }
 
-    var isGone: Bool {
-        app.isTerminated || window.map(Self.isInvalid) == true || element.map(Self.isInvalid) == true
+    var windowTitle: String? { window.flatMap { Self.string($0, kAXTitleAttribute) } }
+
+    func isGone() async -> Bool {
+        let desktop = Self.desktop
+        if desktop.isTerminated(app) || window.map(desktop.isInvalid) == true { return true }
+        guard let element, desktop.isInvalid(element) else { return false }
+        return await tab.value == nil
     }
 
-    var isFocused: Bool {
-        guard NSWorkspace.shared.frontmostApplication == app else { return false }
-        return matches(window, attribute: kAXFocusedWindowAttribute)
-            && matches(element, attribute: kAXFocusedUIElementAttribute)
+    func isFocused() async -> Bool {
+        let desktop = Self.desktop
+        guard desktop.frontApp()?.processID == app.processID,
+            matches(window, attribute: kAXFocusedWindowAttribute)
+        else { return false }
+        guard let tab = await tab.value else { return matches(element, attribute: kAXFocusedUIElementAttribute) }
+        guard await tab.isOpen() else { return false }
+        return matches(element, attribute: kAXFocusedUIElementAttribute) || tabMadeANewField
+    }
+
+    private var tabMadeANewField: Bool {
+        guard let element, Self.isInvalid(element) else { return false }
+        return Self.element(root, kAXFocusedUIElementAttribute, timeout: false)
+            .flatMap { Self.string($0, kAXRoleAttribute) } == role
     }
 
     func focus() async -> Bool {
-        guard !app.isTerminated else { return false }
-        app.activate()
+        let desktop = Self.desktop
+        guard !desktop.isTerminated(app) else { return false }
+        desktop.activate(app)
         if let window {
-            AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
-            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+            _ = desktop.set(window, kAXMainAttribute, to: true)
+            desktop.perform(window, kAXRaiseAction as String)
         }
-        if let element, NSWorkspace.shared.frontmostApplication == app {
-            AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+        if let tab = await tab.value, await !tab.isOpen() { await tab.open() }
+        if let element, desktop.frontApp()?.processID == app.processID {
+            _ = desktop.set(element, kAXFocusedAttribute, to: true)
         }
         let deadline = ContinuousClock.now + Self.focusWait
-        while !isFocused {
+        while await !isFocused() {
             guard ContinuousClock.now < deadline, (try? await Task.sleep(for: Self.focusPoll)) != nil else {
                 return false
             }
-            if let element, NSWorkspace.shared.frontmostApplication == app {
-                AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+            if let element, desktop.frontApp()?.processID == app.processID {
+                _ = desktop.set(element, kAXFocusedAttribute, to: true)
             }
         }
         return true
     }
 
+    func findTab() async {
+        _ = await tab.value
+    }
+
     func handBack(to previous: FocusedField?, waitForKeys: Bool) async {
-        guard let previous, !previous.app.isTerminated, NSWorkspace.shared.frontmostApplication == app else { return }
+        let desktop = Self.desktop
+        guard let previous, !desktop.isTerminated(previous.app), desktop.frontApp()?.processID == app.processID else {
+            return
+        }
         if waitForKeys { try? await Task.sleep(for: Self.postedKeysLandWithin) }
-        guard NSWorkspace.shared.frontmostApplication == app else { return }
+        guard desktop.frontApp()?.processID == app.processID else { return }
         _ = await previous.focus()
     }
 
-    private func matches(_ locked: AXUIElement?, attribute: String) -> Bool {
+    private func matches(_ locked: (any DesktopElement)?, attribute: String) -> Bool {
         guard let locked else { return true }
-        return Self.element(root, attribute, timeout: false).map { CFEqual(locked, $0) } ?? false
+        let desktop = Self.desktop
+        return desktop.read(root, attribute, timeout: false).flatMap { value -> (any DesktopElement)? in
+            if case .element(let element) = value { return element }
+            return nil
+        }.map { desktop.same(locked, $0) } ?? false
     }
 
-    private static func element(_ parent: AXUIElement, _ attribute: String, timeout: Bool) -> AXUIElement? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(parent, attribute as CFString, &value) == .success,
-            let value, CFGetTypeID(value) == AXUIElementGetTypeID()
+    nonisolated static func element(
+        _ parent: any DesktopElement, _ attribute: String, timeout: Bool
+    ) -> (any DesktopElement)? {
+        guard case .element(let element)? = DesktopHost.shared.current.read(parent, attribute, timeout: timeout)
         else { return nil }
-        let element = unsafeDowncast(value, to: AXUIElement.self)
-        if timeout { AXUIElementSetMessagingTimeout(element, messagingTimeout) }
         return element
     }
 
-    private static func string(_ element: AXUIElement, _ attribute: String) -> String? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
-        return value as? String
+    nonisolated static func string(_ element: any DesktopElement, _ attribute: String) -> String? {
+        guard case .string(let value)? = DesktopHost.shared.current.read(element, attribute, timeout: false) else {
+            return nil
+        }
+        return value
     }
 
-    private static func isInvalid(_ element: AXUIElement) -> Bool {
-        var value: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value) == .invalidUIElement
+    nonisolated static func isInvalid(_ element: any DesktopElement) -> Bool {
+        DesktopHost.shared.current.isInvalid(element)
     }
 }

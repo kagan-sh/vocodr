@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.macOS(.v26)],
     dependencies: [
         .package(url: "https://github.com/FluidInference/FluidAudio.git", exact: "0.18.7", traits: ["TTS"]),
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
     ],
     targets: [
         .target(name: "VocodrCore", swiftSettings: strict),
@@ -26,7 +26,7 @@ let package = Package(
         .testTarget(name: "VocodrCLITests", dependencies: ["VocodrCLI", "VocodrCore"], swiftSettings: strict),
         .testTarget(
             name: "VocodrIntegrationTests",
-            dependencies: ["VocodrCLI", "VocodrCore"],
+            dependencies: ["Vocodr", "VocodrCLI", "VocodrCore"],
             resources: [.copy("Fixtures")],
             swiftSettings: strict
         ),

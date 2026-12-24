@@ -68,7 +68,7 @@ struct KnobControl: View {
             switch press.key {
             case .upArrow, .rightArrow: turn(by: 1)
             case .downArrow, .leftArrow: turn(by: -1)
-            default: selection = dial.clicked(selection)
+            default: select(dial.clicked(selection))
             }
             return .handled
         }
@@ -92,10 +92,10 @@ struct KnobControl: View {
                 guard hypot(gesture.translation.width, gesture.translation.height) >= KnobDial.clickDistance else {
                     return
                 }
-                selection = dial.dragged(knobDrag(gesture, from: start))
+                select(dial.dragged(knobDrag(gesture, from: start)))
             }
             .onEnded { gesture in
-                selection = dial.dragged(knobDrag(gesture, from: dragStart ?? selection))
+                select(dial.dragged(knobDrag(gesture, from: dragStart ?? selection)))
                 dragStart = nil
             }
     }
@@ -110,7 +110,12 @@ struct KnobControl: View {
 
     private func turn(by steps: Int) {
         guard steps != 0 else { return }
-        selection = dial.stepped(selection, by: steps)
+        select(dial.stepped(selection, by: steps))
+    }
+
+    private func select(_ next: Int) {
+        guard next != selection else { return }
+        selection = next
     }
 }
 

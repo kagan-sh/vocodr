@@ -19,7 +19,6 @@ from pathlib import Path
 
 import mlx.core as mx
 import numpy as np
-from scipy import signal
 
 FRAMES = os.dup(1)
 os.dup2(2, 1)
@@ -68,13 +67,16 @@ class Upsample:
     """Doubles the sample rate across chunks without clicks at their edges: zeros between samples, then a low-pass that keeps its state."""
 
     def __init__(self) -> None:
+        from scipy import signal
+
         self.taps = signal.firwin(63, 0.5) * 2
         self.state = np.zeros(len(self.taps) - 1)
+        self.lfilter = signal.lfilter
 
     def __call__(self, audio):
         doubled = np.zeros(2 * len(audio))
         doubled[::2] = audio
-        out, self.state = signal.lfilter(self.taps, 1.0, doubled, zi=self.state)
+        out, self.state = self.lfilter(self.taps, 1.0, doubled, zi=self.state)
         return out.astype(np.float32)
 
 

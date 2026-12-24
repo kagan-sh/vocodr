@@ -260,6 +260,24 @@ struct SpeechQueueTests {
         #expect(queue.checkStall(at: start + .seconds(31), paused: false) == [.flushPlayer, .restartHelper])
     }
 
+    @Test(arguments: [false, true])
+    func staleEventsFromADroppedLineDoNotHideASilentHelper(audio: Bool) {
+        var queue = readyQueue()
+        let start = ContinuousClock.now
+        _ = queue.enqueue("First line here.", tone: .normal)
+        _ = queue.stop()
+        _ = queue.enqueue("Second line here.", tone: .normal)
+        _ = queue.checkStall(at: start)
+        if audio {
+            let accepted = queue.received(chunkFor: 1, lasting: .zero)
+            #expect(!accepted)
+        } else {
+            let effects = queue.finished(1)
+            #expect(effects.isEmpty)
+        }
+        #expect(queue.checkStall(at: start + .seconds(11)) == [.flushPlayer, .restartHelper])
+    }
+
     @Test func aHelperThatGoesSilentMidLineIsRestarted() {
         var queue = readyQueue()
         let start = ContinuousClock.now

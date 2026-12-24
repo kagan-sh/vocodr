@@ -1,11 +1,12 @@
 import Foundation
 
-/// The four items on the setup card, in order.
+/// The tracked items on the setup card, in order. Talk and draw is optional and not counted as ready progress.
 public enum SetupItem: Int, CaseIterable, Sendable {
     case microphone
     case paste
     case models
     case cli
+    case talkAndDraw
 
     public var number: String {
         String(format: "%02d", rawValue + 1)
@@ -17,8 +18,17 @@ public enum SetupItem: Int, CaseIterable, Sendable {
         case .paste: "Paste into apps"
         case .models: "Voice & Speech models"
         case .cli: "Agent command line"
+        case .talkAndDraw: "Talk and draw"
         }
     }
+
+    public var isOptional: Bool { self == .talkAndDraw }
+}
+
+public enum TalkAndDrawSetup: Equatable, Sendable {
+    case off
+    case needsScreenRecording
+    case ready
 }
 
 /// Live progress for the active model or runtime download shown on row 03.
@@ -58,22 +68,25 @@ public struct SetupState: Equatable, Sendable {
     public var hasHearing: Bool
     public var hasVoice: Bool
     public var hasCLI: Bool
+    public var talkAndDraw: TalkAndDrawSetup
 
     public init(
         microphone: Access,
         canPaste: Bool,
         hasHearing: Bool,
         hasVoice: Bool,
-        hasCLI: Bool = false
+        hasCLI: Bool = false,
+        talkAndDraw: TalkAndDrawSetup = .off
     ) {
         self.microphone = microphone
         self.canPaste = canPaste
         self.hasHearing = hasHearing
         self.hasVoice = hasVoice
         self.hasCLI = hasCLI
+        self.talkAndDraw = talkAndDraw
     }
 
-    /// The talk key cannot work without these; a voice and the CLI are optional.
+    /// The talk key cannot work without these; a voice, the CLI and talk and draw are optional.
     public var lacksEssentials: Bool {
         microphone != .allowed || !canPaste || !hasHearing
     }
@@ -89,11 +102,14 @@ public struct SetupState: Equatable, Sendable {
         case .paste: canPaste
         case .models: hasHearing && hasVoice
         case .cli: hasCLI
+        case .talkAndDraw: talkAndDraw == .ready
         }
     }
 
-    public var readyCount: Int { SetupItem.allCases.filter(isReady).count }
-    public var totalCount: Int { SetupItem.allCases.count }
+    public var readyCount: Int {
+        SetupItem.allCases.filter { !$0.isOptional && isReady($0) }.count
+    }
+    public var totalCount: Int { SetupItem.allCases.filter { !$0.isOptional }.count }
     public var isAllReady: Bool { readyCount == totalCount }
     public var progressLabel: String { "\(readyCount) / \(totalCount) READY" }
 

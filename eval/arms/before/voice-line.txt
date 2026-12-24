@@ -1,0 +1,1 @@
+(Voice mode, this message only: I'm listening, not reading, so speak a short plain answer with `vocodr say`, outcome first. Run `vocodr skill` once for the rules.)

@@ -126,6 +126,7 @@ struct SetupModelsRow: View {
                     .accessibilityLabel("Download voice and speech models")
             }
         }
+        .onChange(of: setup.uv.state) { _, _ in setup.completePendingVoiceDownloadIfNeeded() }
     }
 
     private func subtitle(ready: Bool, progress: SetupModelsProgress?, failure: String?) -> String {

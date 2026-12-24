@@ -6,44 +6,102 @@ import VocodrCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let preferences = Preferences()
-    lazy var library = ModelLibrary(catalog: Self.catalog, preferences: preferences)
-    lazy var voice = Voice(preferences: preferences, library: library)
-    let microphone = Microphone()
-    let paster = Paster()
+    let preferences: Preferences
+    let headless: Bool
+    lazy var library = ModelLibrary(
+        catalog: Self.catalog, preferences: preferences, downloadsEnabled: !headless)
+    lazy var voice: Voice = {
+        #if DEBUG
+            if headless {
+                let headless = Headless.shared
+                return Voice(
+                    preferences: preferences, library: library, speech: headless.speech,
+                    engine: { _, _ in headless.makeEngine() }, ready: { $0.kind == .voice })
+            }
+        #endif
+        return Voice(preferences: preferences, library: library)
+    }()
+    let microphone: Microphone
+    let paster: Paster
+    lazy var annotation: AnnotationSession = {
+        #if DEBUG
+            if headless {
+                return AnnotationSession(
+                    preferences: preferences, microphone: microphone, surface: Headless.shared.annotationSurface)
+            }
+        #endif
+        return AnnotationSession(preferences: preferences, microphone: microphone)
+    }()
     lazy var devices = AudioDevices(
         onSpeakerChange: { [weak self] in self?.voice.useSpeaker($0) },
         onMicrophoneChange: { [weak self] in self?.microphone.use($0?.id) }
     )
-    lazy var dictation = Dictation(
-        voice: voice, preferences: preferences, devices: devices, library: library, microphone: microphone,
-        paster: paster, delivery: Rehearsal.takes == nil ? .paste : .log
-    )
+    lazy var dictation: Dictation = {
+        var ready: ((CatalogEntry) -> Bool)?
+        var load: ((CatalogEntry, CatalogEntry) async throws -> any Transcribing)?
+        #if DEBUG
+            if headless {
+                let headless = Headless.shared
+                ready = { $0.kind == .hearing }
+                load = { pick, vad in try await headless.makeTranscriber(pick, vad) }
+            }
+        #endif
+        return Dictation(
+            voice: voice, preferences: preferences, devices: devices, library: library, microphone: microphone,
+            paster: paster, annotation: annotation, delivery: Rehearsal.takes == nil ? .paste : .log,
+            hearingReady: ready, loadHearing: load)
+    }()
     lazy var callMode = CallModeController(
         dictation: dictation, voice: voice, preferences: preferences, devices: devices, microphone: microphone,
-        paster: paster
+        paster: paster, annotation: annotation
     )
     lazy var commands = AgentCommands(voice: voice, dictation: dictation, callMode: callMode, preferences: preferences)
     let loginItem = LoginItem()
     let updater = Updater()
     private var powerObservers: [any NSObjectProtocol] = []
-    lazy var pill = PillPresenter(dictation: dictation, voice: voice, callMode: callMode, preferences: preferences)
+    lazy var pill = PillPresenter(
+        dictation: dictation, voice: voice, callMode: callMode, preferences: preferences, annotation: annotation)
     lazy var knob = MenuBarKnob(dictation: dictation, voice: voice, callMode: callMode)
     lazy var setup = SetupPresenter(
         dictation: dictation, voice: voice, preferences: preferences, library: library, devices: devices,
-        microphone: microphone
+        microphone: microphone, annotation: annotation
     )
+
+    override init() {
+        #if DEBUG
+            headless = Headless.isActive
+            preferences = headless ? Preferences(store: Headless.shared.defaults) : Preferences()
+            paster = headless ? Paster(pasteboard: Headless.shared.pasteboard) : Paster()
+        #else
+            headless = false
+            preferences = Preferences()
+            paster = Paster()
+        #endif
+        microphone = Microphone()
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         signal(SIGPIPE, SIG_IGN)
-        NSApp.servicesProvider = ReadAloudService(commands: commands)
+        if !headless { NSApp.servicesProvider = ReadAloudService(commands: commands) }
         listenForAgents()
-        devices.start()
-        watchPower()
+        if !headless {
+            devices.start()
+            watchPower()
+            updater.start()
+        }
         dictation.onWillBeginTake = { [weak self] in self?.callMode.stop() }
+        annotation.onAnnounce = { message in
+            Announcement.post(message)
+        }
+        annotation.onNotice = { [weak self] in self?.dictation.showNotice($0) }
+        annotation.onStartTake = { [weak self] in self?.dictation.startTakeWithDrawing() }
+        annotation.onDrawingBegan = { [weak self] in self?.callMode.drawingTurnedOn() }
+        annotation.onDrawingEnded = { [weak self] in self?.callMode.drawingTurnedOff() }
+        annotation.keptPhotos = { [weak self] in self?.dictation.kept.photos ?? [] }
+        annotation.start()
         dictation.start()
         callMode.startHotkey()
-        updater.start()
         _ = pill
         library.onChange = { [unowned self] in
             dictation.refresh()
@@ -51,7 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Task {
             await library.prepare()
-            if Rehearsal.takes == nil { setup.openIfNeeded() }
+            if !headless, Rehearsal.takes == nil { setup.openIfNeeded() }
         }
         if let takes = Rehearsal.takes { Task { await Rehearsal.run(takes, with: dictation) } }
     }
@@ -59,6 +117,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // The catalog ships inside the app; without it the app can't know any model, so it stops.
     private static let catalog: Catalog = {
         do {
+            #if DEBUG
+                if let path = ProcessInfo.processInfo.environment["VOCODR_CATALOG"] {
+                    return try Catalog.decode(try Data(contentsOf: URL(filePath: path)))
+                }
+            #endif
             return try ModelLibrary.bundledCatalog()
         } catch {
             fatalError("The model catalog is broken: \(error)")
@@ -108,7 +171,8 @@ struct VocodrApp: App {
             )
         } label: {
             MenuBarLabel(
-                knob: delegate.knob, isListening: delegate.dictation.status.isListening || delegate.callMode.isActive,
+                knob: delegate.knob,
+                isListening: delegate.dictation.status.isListening || delegate.callMode.isListening,
                 isSpeaking: delegate.voice.isSpeaking, setup: delegate.setup)
         }
         Window("Vocodr Settings", id: SettingsView.windowID) {

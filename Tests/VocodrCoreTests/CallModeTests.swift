@@ -3,98 +3,212 @@ import VocodrCore
 
 struct CallModeTests {
     @Test(arguments: [
-        (0.2, CallPause.short),
-        (1.2, .short),
-        (1.7, .normal),
-        (1.8, .normal),
-        (2.3, .relaxed),
-        (2.9, .long),
-        (5.0, .patient),
+        ("and uh", CallEnding.unfinished),
+        ("and uh.", .unfinished),
+        ("keeps ending the", .unfinished),
+        ("keeps ending the.", .unfinished),
+        ("I was going to", .unfinished),
+        ("It is because", .unfinished),
+        ("This is a", .unfinished),
+        ("Put it on the", .unfinished),
+        ("We should meet at", .unfinished),
+        ("Can you pass me the", .unfinished),
+        ("I think,", .unfinished),
+        ("Wait...", .unfinished),
+        ("Hold on…", .unfinished),
+        ("uh", .unfinished),
+        ("um.", .unfinished),
+        ("She said and uh?", .unfinished),
+        ("Done.", .finished),
+        ("The tests pass.", .finished),
+        ("Can you check that?", .finished),
+        ("Stop!", .finished),
+        ("He said \"done.\"", .finished),
+        ("I fixed the bug in CallMode.swift.", .finished),
+        ("Привет, как дела?", .finished),
+        ("Привет.", .finished),
+        ("", .unclear),
+        ("   ", .unclear),
+        ("Привет", .unclear),
+        ("こんにちは", .unclear),
+        ("maybe tomorrow", .unclear),
+        ("Turn it off.", .unclear),
+        ("turn it off", .unfinished),
+        ("I think I’m", .unfinished),
     ])
-    func snapsSavedCallPauseToNearestChoice(_ saved: Double, _ expected: CallPause) {
-        #expect(CallPause(nearest: saved) == expected)
+    func judgesEndings(_ text: String, _ expected: CallEnding) {
+        #expect(CallTurnJudge.ending(of: text) == expected)
+    }
+
+    private func silenceBeforeCommit(
+        _ ending: CallEnding?, pace: CallPace = .balanced, afterPauses pauses: Int = 0
+    ) -> Duration? {
+        var detector = CallTurnDetector()
+        var now = Duration.zero
+        for _ in 0..<pauses {
+            for (hasSpeech, wait) in [(true, 200), (false, 200), (false, 700)] {
+                now += .milliseconds(wait)
+                _ = detector.step(hasSpeech: hasSpeech, isAgentSpeaking: false, at: now, pace: pace)
+            }
+        }
+        now += .milliseconds(200)
+        _ = detector.step(hasSpeech: true, isAgentSpeaking: false, at: now, pace: pace)
+        for tick in 0..<200 {
+            let silence = Duration.milliseconds(100 * tick)
+            switch detector.step(hasSpeech: false, isAgentSpeaking: false, at: now + silence, pace: pace) {
+            case .probe: if let ending { detector.judge(ending) }
+            case .commitTurn: return silence
+            default: break
+            }
+        }
+        return nil
     }
 
     @Test(arguments: [
-        (CallPause.short, Duration.milliseconds(1200), "1.2 s"),
-        (.normal, .milliseconds(1800), "1.8 s"),
-        (.relaxed, .milliseconds(2400), "2.4 s"),
-        (.long, .milliseconds(3000), "3.0 s"),
-        (.patient, .milliseconds(3500), "3.5 s"),
+        (CallEnding?.some(.finished), CallPace.quick, 1200), (.finished, .balanced, 1600), (.finished, .patient, 2600),
+        (.unclear, .quick, 1800), (.unclear, .balanced, 2400), (.unclear, .patient, 3900),
+        (.unfinished, .quick, 4500), (.unfinished, .balanced, 6000), (.unfinished, .patient, 8000),
+        (nil, .balanced, 8000),
     ])
-    func pauseDurationsMatchRawSeconds(_ pause: CallPause, _ duration: Duration, _ label: String) {
-        #expect(pause.duration == duration)
-        #expect(pause.label == label)
+    func waitsToFitTheWords(_ ending: CallEnding?, _ pace: CallPace, _ milliseconds: Int) {
+        #expect(silenceBeforeCommit(ending, pace: pace) == .milliseconds(milliseconds))
     }
 
-    @Test func detectsSpeechStartAndCommitsAfterConfiguredSilencePause() {
+    @Test(arguments: [
+        (CallEnding.finished, 1, 1800), (.finished, 5, 2600), (.finished, 9, 2600),
+        (.unclear, 1, 2800), (.unclear, 5, 4400), (.unclear, 9, 4400), (.unfinished, 9, 6000),
+    ])
+    func waitsLongerForSomeoneWhoPauses(_ ending: CallEnding, _ pauses: Int, _ milliseconds: Int) {
+        #expect(silenceBeforeCommit(ending, afterPauses: pauses) == .milliseconds(milliseconds))
+    }
+
+    private func step(
+        _ detector: inout CallTurnDetector, _ hasSpeech: Bool, _ seconds: Double
+    ) -> CallTurnDetector.Event? {
+        detector.step(hasSpeech: hasSpeech, isAgentSpeaking: false, at: .seconds(seconds), pace: .balanced)
+    }
+
+    @Test func aFourSecondPauseAfterAndUhKeepsTheTurn() {
         var detector = CallTurnDetector()
-        let pause = CallPause.normal.duration
-
-        #expect(detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(0), pause: pause) == nil)
-        #expect(!detector.isCapturing)
-
-        #expect(
-            detector.step(hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(200), pause: pause)
-                == .speechStarted)
+        #expect(step(&detector, true, 0) == .speechStarted)
+        #expect(step(&detector, false, 1) == nil)
+        #expect(step(&detector, false, 2) == .probe)
+        detector.judge(CallTurnJudge.ending(of: "The dependencies we have and uh."))
+        #expect(step(&detector, false, 5) == nil)
+        #expect(step(&detector, true, 5.2) == nil)
         #expect(detector.isCapturing)
+    }
 
-        // Brief pause under 1.8s does not commit; resuming speech resets the silence timer.
-        #expect(detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(600), pause: pause) == nil)
-        #expect(detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(2000), pause: pause) == nil)
-        #expect(detector.step(hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(2200), pause: pause) == nil)
-
-        // Exact 1.8s silence commits the turn.
-        #expect(detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(2600), pause: pause) == nil)
-        #expect(detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(4399), pause: pause) == nil)
-        #expect(
-            detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(4400), pause: pause)
-                == .commitTurn)
-        #expect(!detector.isCapturing)
+    @Test func aLateJudgementOfAnEarlierPauseIsIgnored() {
+        var detector = CallTurnDetector()
+        #expect(step(&detector, true, 0) == .speechStarted)
+        #expect(step(&detector, false, 1) == nil)
+        #expect(step(&detector, false, 2) == .probe)
+        #expect(step(&detector, true, 3) == nil)
+        detector.judge(.finished)
+        #expect(step(&detector, false, 4) == nil)
+        #expect(step(&detector, false, 5) == .probe)
+        #expect(step(&detector, false, 11) == nil)
+        #expect(step(&detector, false, 12) == .commitTurn)
     }
 
     @Test func bargeInRequiresThreeConsecutiveFramesAndCooldownBlocksPostSpeechEcho() {
         var detector = CallTurnDetector()
-        let pause = CallPause.normal.duration
 
-        // Two stray speech frames do not interrupt the agent.
-        #expect(detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(200), pause: pause) == nil)
-        #expect(detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(400), pause: pause) == nil)
-        #expect(detector.step(hasSpeech: false, isAgentSpeaking: true, at: .milliseconds(600), pause: pause) == nil)
-        #expect(!detector.isCapturing)
-
-        // Agent stops speaking -> 600ms post-speech echo cooldown ignores leftover speaker echo.
-        #expect(detector.step(hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(800), pause: pause) == nil)
-        #expect(detector.isInEchoCooldown(at: .milliseconds(1399)))
-        #expect(detector.step(hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(1200), pause: pause) == nil)
-        #expect(!detector.isCapturing)
-
-        // After cooldown expires, normal speech starts capture.
         #expect(
-            detector.step(hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(1400), pause: pause)
+            detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(200), pace: .balanced) == nil)
+        #expect(
+            detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(400), pace: .balanced) == nil)
+        #expect(
+            detector.step(hasSpeech: false, isAgentSpeaking: true, at: .milliseconds(600), pace: .balanced) == nil)
+        #expect(!detector.isCapturing)
+
+        #expect(
+            detector.step(hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(800), pace: .balanced) == nil)
+        #expect(detector.isInEchoCooldown(at: .milliseconds(1399)))
+        #expect(
+            detector.step(hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(1200), pace: .balanced) == nil)
+        #expect(!detector.isCapturing)
+
+        #expect(
+            detector.step(hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(1400), pace: .balanced)
                 == .speechStarted)
         detector.reset()
 
-        // Three consecutive speech frames trigger barge-in and stay in capture.
-        #expect(detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(2000), pause: pause) == nil)
-        #expect(detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(2200), pause: pause) == nil)
         #expect(
-            detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(2400), pause: pause) == .bargeIn)
+            detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(2000), pace: .balanced) == nil)
+        #expect(
+            detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(2200), pace: .balanced) == nil)
+        #expect(
+            detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(2400), pace: .balanced)
+                == .bargeIn)
         #expect(detector.isCapturing)
 
-        // Staying in capture while agentSpeaking is still true never re-triggers barge-in.
-        #expect(detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(2600), pause: pause) == nil)
-        #expect(detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(3000), pause: pause) == nil)
-        // Non-monotonic timestamp does not prematurely commit.
-        #expect(detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(2900), pause: pause) == nil)
         #expect(
-            detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(4800), pause: pause)
+            detector.step(hasSpeech: true, isAgentSpeaking: true, at: .milliseconds(2600), pace: .balanced) == nil)
+        #expect(
+            detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(3000), pace: .balanced) == nil)
+        #expect(
+            detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(2900), pace: .balanced) == nil)
+        #expect(
+            detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(3700), pace: .balanced)
+                == .probe)
+        detector.judge(.finished)
+        #expect(
+            detector.step(hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(4600), pace: .balanced)
                 == .commitTurn)
         #expect(!detector.isCapturing)
     }
 
+    @Test func aHeldTurnDoesNotEndUntilTheHoldReleases() {
+        var detector = CallTurnDetector()
+        #expect(
+            detector.step(
+                hasSpeech: true, isAgentSpeaking: false, at: .milliseconds(0), pace: .balanced) == .speechStarted)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .seconds(1), pace: .balanced, isHeld: true) == nil)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .seconds(3), pace: .balanced, isHeld: true) == nil)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .seconds(4), pace: .balanced) == nil)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(4700), pace: .balanced) == .probe)
+        detector.judge(.finished)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(5599), pace: .balanced) == nil)
+        #expect(
+            detector.step(
+                hasSpeech: false, isAgentSpeaking: false, at: .milliseconds(5600), pace: .balanced) == .commitTurn)
+    }
+
     @Test func defaultCallShortcutIsOptionShiftSpace() {
         #expect(Shortcut.call.label == "⌥⇧Space")
+    }
+
+    @Test func muteClosesTheMicrophoneUntilUnmuted() {
+        var line = CallMicrophone()
+        let first = line.claimOpening()
+        #expect(first)
+        let repeated = line.claimOpening()
+        #expect(!repeated)
+
+        line.toggleMute()
+        #expect(line.isMuted)
+        #expect(!line.isOpen)
+        let whileMuted = line.claimOpening()
+        #expect(!whileMuted)
+
+        line.toggleMute()
+        #expect(!line.isMuted)
+        #expect(!line.isOpen)
+        let reopened = line.claimOpening()
+        #expect(reopened)
+        #expect(line.isOpen)
     }
 
     @Test func callAudioDetectsSignalAboveLoudnessFloor() {

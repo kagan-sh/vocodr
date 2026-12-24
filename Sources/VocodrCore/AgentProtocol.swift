@@ -89,4 +89,13 @@ public enum AppPaths {
         ?? URL.applicationSupportDirectory.appending(path: "Vocodr", directoryHint: .isDirectory)
     public static let socket = support.appending(path: "vocodr.sock").path(percentEncoded: false)
     public static let models = support.appending(path: "models", directoryHint: .isDirectory)
+    public static let photos: URL = {
+        if let root = ProcessInfo.processInfo.environment["VOCODR_DATA_DIR"] {
+            return URL(filePath: root, directoryHint: .isDirectory)
+                .appending(path: "photos", directoryHint: .isDirectory)
+        }
+        return URL.cachesDirectory
+            .appending(path: "sh.kagan.vocodr", directoryHint: .isDirectory)
+            .appending(path: "photos", directoryHint: .isDirectory)
+    }()
 }

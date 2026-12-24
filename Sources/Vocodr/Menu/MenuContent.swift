@@ -15,8 +15,8 @@ struct MenuContent: View {
 
     var body: some View {
         let status = StatusLine(
-            dictation: callMode.isActive ? .recording : dictation.status, voice: voice.phase, notice: voice.notice,
-            isSpeaking: voice.isSpeaking)
+            dictation: callMode.isListening ? .recording : dictation.status, voice: voice.phase, notice: voice.notice,
+            isSpeaking: voice.isSpeaking, isMuted: callMode.isMuted)
         Label {
             Text(verbatim: "")
         } icon: {
@@ -28,7 +28,9 @@ struct MenuContent: View {
         Button(callMode.isActive ? "End Call Mode" : "Start Call Mode") { callMode.toggle() }
             .badge(Text(preferences.callShortcut.label))
         if callMode.isActive {
-            Button(callMode.lock.map { "Unlock from \($0.label)" } ?? "Lock to Focused Field") { callMode.toggleLock() }
+            Button(callMode.isMuted ? "Unmute Microphone" : "Mute Microphone") { callMode.toggleMute() }
+                .badge(Text(Shortcut.mute.label))
+            Button(callMode.lock.map(\LockName.unlockTitle) ?? "Lock to Focused Field") { callMode.toggleLock() }
         }
         if voice.isSpeaking {
             // The pill's own Escape hotkey stops speech; the badge only names it, so the menu shows
@@ -36,12 +38,13 @@ struct MenuContent: View {
             Button("Stop Speaking") { voice.stop() }
                 .badge(Text("esc"))
         }
-        if dictation.canPasteLast {
-            Button("Paste Last Dictation") { dictation.pasteLast() }
+        if dictation.canPasteKept {
+            Menu("Paste Last Dictation") {
+                ForEach(dictation.kept.entries) { entry in
+                    Button(entry.take.label) { dictation.paste(entry) }
+                }
+            }
         }
-        Toggle(
-            "Voice Cue for Agents",
-            isOn: Binding(get: { preferences.addsVoiceLine }, set: { preferences.addsVoiceLine = $0 }))
         Divider()
         voicePicker
         DevicePicker(
@@ -50,18 +53,20 @@ struct MenuContent: View {
         DevicePicker(
             title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection, showsCurrent: true)
         Divider()
-        if preferences.pillPosition != nil {
-            Button("Reset Pill Position") { preferences.pillPosition = nil }
-        }
-        if updater.isAvailable {
-            let label = updater.availableUpdateVersion.map { "Update Available (v\($0))…" } ?? "Check for Updates…"
-            Button(label) { updater.checkForUpdates() }
+        if let version = updater.availableUpdateVersion {
+            Button("Update Available (v\(version))…") { updater.checkForUpdates() }
                 .disabled(!updater.canCheckForUpdates)
         }
-        Button("Setup…") { setup.show() }
-        Button("Quick Guide…") { openWindow.openAndActivate(id: QuickGuideView.windowID) }
         Button("Settings…") { openWindow.openAndActivate(id: SettingsView.windowID) }
             .keyboardShortcut(",")
+        Menu("Help") {
+            Button("Quick Guide…") { openWindow.openAndActivate(id: QuickGuideView.windowID) }
+            Button("Setup…") { setup.show() }
+            if updater.isAvailable {
+                Button("Check for Updates…") { updater.checkForUpdates() }
+                    .disabled(!updater.canCheckForUpdates)
+            }
+        }
         Button("Quit Vocodr") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }

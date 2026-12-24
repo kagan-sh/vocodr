@@ -29,18 +29,49 @@ public struct HexColor: Codable, Equatable, Hashable, Sendable {
         String(format: "#%06X", rgb)
     }
 
-    public var liftedForDarkSurface: HexColor {
-        let r = Double((rgb >> 16) & 0xFF) / 255.0
-        let g = Double((rgb >> 8) & 0xFF) / 255.0
-        let b = Double(rgb & 0xFF) / 255.0
-        let luma = 0.299 * r + 0.587 * g + 0.114 * b
-        let floor = 0.42
-        guard luma < floor else { return self }
-        let lift = (floor - luma) / max(1.0 - luma, 0.001)
-        let nr = UInt32(((r + (1.0 - r) * lift) * 255.0).rounded())
-        let ng = UInt32(((g + (1.0 - g) * lift) * 255.0).rounded())
-        let nb = UInt32(((b + (1.0 - b) * lift) * 255.0).rounded())
+    public var liftedForDarkSurface: HexColor { lifted(toContrast: 4.5) }
+    public var liftedForHighContrast: HexColor { lifted(toContrast: 7) }
+
+    private static let darkSurface = HexColor(rgb: 0x0C101B)
+
+    private func lifted(toContrast target: Double) -> HexColor {
+        guard Self.contrastRatio(self, Self.darkSurface) < target else { return self }
+        var low = 0.0
+        var high = 1.0
+        for _ in 0..<16 {
+            let mid = (low + high) / 2
+            if Self.contrastRatio(Self.mix(self, toward: mid), Self.darkSurface) >= target {
+                high = mid
+            } else {
+                low = mid
+            }
+        }
+        return Self.mix(self, toward: high)
+    }
+
+    private static func mix(_ color: HexColor, toward amount: Double) -> HexColor {
+        let r = Double((color.rgb >> 16) & 0xFF) / 255.0
+        let g = Double((color.rgb >> 8) & 0xFF) / 255.0
+        let b = Double(color.rgb & 0xFF) / 255.0
+        let nr = UInt32(((r + (1.0 - r) * amount) * 255.0).rounded())
+        let ng = UInt32(((g + (1.0 - g) * amount) * 255.0).rounded())
+        let nb = UInt32(((b + (1.0 - b) * amount) * 255.0).rounded())
         return HexColor(rgb: (nr << 16) | (ng << 8) | nb)
+    }
+
+    private static func contrastRatio(_ first: HexColor, _ second: HexColor) -> Double {
+        let a = relativeLuminance(first)
+        let b = relativeLuminance(second)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    private static func relativeLuminance(_ color: HexColor) -> Double {
+        func channel(_ value: UInt32) -> Double {
+            let c = Double(value) / 255.0
+            return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel((color.rgb >> 16) & 0xFF) + 0.7152 * channel((color.rgb >> 8) & 0xFF)
+            + 0.0722 * channel(color.rgb & 0xFF)
     }
 
     public static func forSpeaker(_ name: String) -> HexColor {

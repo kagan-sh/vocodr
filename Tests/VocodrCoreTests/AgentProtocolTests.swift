@@ -82,6 +82,16 @@ struct StatusTests {
     ) {
         #expect(Status.afterNotice(covering: failure, modelLoaded: modelLoaded) == expected)
     }
+
+    @Test(arguments: [
+        (Status.loading, Status.ready),
+        (.failed("Parakeet did not load"), .ready),
+        (.failed("F18 is taken"), .failed("F18 is taken")),
+        (.recording, .recording),
+    ])
+    func aLoadedModelClearsEveryFailureButATakenShortcut(_ status: Status, _ expected: Status) {
+        #expect(status.afterLoading(shortcutProblem: "F18 is taken") == expected)
+    }
 }
 
 struct PaceTests {

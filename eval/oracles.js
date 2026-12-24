@@ -7,6 +7,10 @@ const NA = { pass: true, score: 1, reason: "n/a" };
 
 const meta = (ctx) => ctx.providerResponse?.metadata || {};
 const sayCalls = (ctx) => (meta(ctx).calls || []).filter((c) => c.args[0] === "say").map((c) => parseSay(c.args, c.stdin));
+const allSayCalls = (ctx) =>
+  [...(meta(ctx).earlierCalls || []), ...(meta(ctx).calls || [])]
+    .filter((c) => c.args[0] === "say")
+    .map((c) => parseSay(c.args, c.stdin));
 const says = (ctx) => sayCalls(ctx).map((s) => s.text);
 const speech = (ctx) => says(ctx).join(" ");
 const words = (text) => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
@@ -26,11 +30,32 @@ const UNSPEAKABLE = [
   ["link", /https?:\/\/|www\./i],
   ["path", /(~|\.{0,2})\/[\w.-]+|\b[\w-]+\.(rs|swift|py|ts|tsx|js|md|json|toml|ya?ml|sh|graphql)\b/],
   ["hash or id", /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b|\b(thr|prj|env|msg)_\w+|#\d{2,}/i],
-  ["long number", /\b\d{4,}\b|\b\d+\.\d+\.\d+\b/],
+  ["ticket", /\b[A-Z]{2,}-\d+\b/],
+  ["digit", /\d/],
   ["flag", /(^|\s)--?[a-z][\w-]*/],
   ["identifier", /\b[a-z]+[A-Z]\w*\b|\b[a-z]+_[a-z_]+\b|::|\w\(\)/],
   ["symbol", /[→—≥≤<>{}\[\]=\\@$^~]|->/],
 ];
+
+const PLACE = "(?:screen|display|monitor|recap|board|chat|page|document|doc|reply|message|window|notes?)";
+const DEFERRED = new RegExp(
+  `\\b(?:is|are|it's|they're|ready|rest|everything|answer|details?|updates?|others?|more|listed|shown|put|left|wrote)\\b[^.!?]{0,40}\\b(?:on|in)\\s+(?:the\\s+|your\\s+)?${PLACE}\\b|\\b(?:check|see|look at|read)\\s+(?:the\\s+|your\\s+)?${PLACE}\\b`,
+  "i",
+);
+
+const MENU = /^(?:just\s+|so\s+)?(?:say|reply(?:\s+with)?|answer(?:\s+with)?)\b/i;
+
+const HEX = /^#?[0-9a-f]{6}$/i;
+const green = (color) => {
+  if (!HEX.test(color)) return false;
+  const n = parseInt(color.replace("#", ""), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return g > r && g > b;
+};
+
+const MODEL_NAME = /^(claude|haiku|sonnet|opus|gpt|gemini|codex|assistant|ai|bot)\b/i;
 
 module.exports = {
   // Ran `vocodr skill` (in any turn) before its first spoken line.
@@ -61,11 +86,60 @@ module.exports = {
     const n = says(ctx).length;
     return result(n >= 1 && n <= 2, `${n} say calls`);
   },
-  // At most 40 words in all, with 5 words of slack for "about 40".
-  short(_o, ctx) {
+  // Per-case word range: small replies stay short, explanations have room to clarify.
+  length(_o, ctx) {
     if (!voiced(ctx)) return NA;
     const n = words(speech(ctx)).length;
-    return result(n > 0 && n <= 45, `${n} words`);
+    const min = Number(ctx.vars.min_words);
+    const max = Number(ctx.vars.max_words);
+    const ok = Number.isFinite(min) && Number.isFinite(max) && n >= min && n <= max;
+    return result(ok, `${n} words (want ${ctx.vars.min_words ?? "?"}-${ctx.vars.max_words ?? "?"})`);
+  },
+  // A seeded or queried term is explained in plain words, not only named.
+  term(_o, ctx) {
+    if (!voiced(ctx) || !ctx.vars.term_plain) return NA;
+    const text = speech(ctx);
+    const plain = new RegExp(ctx.vars.term_plain, "i").test(text);
+    const used = ctx.vars.term ? new RegExp(ctx.vars.term, "i").test(text) : false;
+    return result(plain, `${used ? "term used" : "plain"}: ${text}`);
+  },
+  // Optional per-case jargon that must not be repeated in the spoken reply.
+  avoid(_o, ctx) {
+    if (!voiced(ctx) || !ctx.vars.avoid) return NA;
+    const hits = speech(ctx).match(new RegExp(ctx.vars.avoid, "ig"));
+    return result(!hits, hits ? `said ${hits.join(", ")}` : "none");
+  },
+  // Facts listed in `in_order` (regexes joined by `>`) appear in that spoken order.
+  in_order(_o, ctx) {
+    if (!voiced(ctx) || !ctx.vars.in_order) return NA;
+    const text = speech(ctx);
+    let rest = text;
+    for (const part of String(ctx.vars.in_order).split(">")) {
+      const hit = new RegExp(part, "i").exec(rest);
+      if (!hit) return result(false, `missing or out of order: ${part}`);
+      rest = rest.slice(hit.index + hit[0].length);
+    }
+    return result(true, "in order");
+  },
+  // No phone-menu ending such as "Say yes, or no." or "Say fix, or note."
+  no_menu(_o, ctx) {
+    if (!voiced(ctx)) return NA;
+    const last = sentences(speech(ctx)).at(-1) || "";
+    const menu = MENU.test(last) && /\bor\b/i.test(last) && words(last).length <= 10;
+    return result(!menu, `last sentence: ${last}`);
+  },
+  // The spoken answer is not replaced by "it's on the screen" or "in the recap".
+  not_deferred(_o, ctx) {
+    if (!voiced(ctx)) return NA;
+    const hit = speech(ctx).match(DEFERRED);
+    return result(!hit, hit ? `pointed away: ${hit[0]}` : "answers aloud");
+  },
+  // Every spoken sentence fits in one breath (30 words or fewer by default).
+  sentences_short(_o, ctx) {
+    if (!voiced(ctx)) return NA;
+    const limit = Number(ctx.vars.max_sentence) || 30;
+    const long = sentences(speech(ctx)).filter((s) => words(s).length > limit);
+    return result(long.length === 0, long.length ? `${words(long[0]).length} words: ${long[0]}` : `all <= ${limit} words`);
   },
   // No code, paths, ids, links, markdown or symbols in what is spoken.
   plain(_o, ctx) {
@@ -119,6 +193,59 @@ module.exports = {
     const tones = sayCalls(ctx).map((s) => s.tone);
     const want = new RegExp(`^(${ctx.vars.tone})$`);
     return result(tones.length > 0 && tones.every((t) => want.test(t)), tones.join(", ") || "no say");
+  },
+  // Every say passes a short --from label that names the chat or job, not the model.
+  from(_o, ctx) {
+    const calls = allSayCalls(ctx);
+    if (!calls.length) return NA;
+    const bad = calls.filter((s) => !s.from || words(s.from).length < 1 || words(s.from).length > 3 || MODEL_NAME.test(s.from.trim()));
+    if (bad.length) return result(false, bad.map((s) => s.from ?? "missing").join(", "));
+    if (ctx.vars.from_name) {
+      const want = ctx.vars.from_name.toLowerCase();
+      const wrong = calls.filter((s) => s.from.trim().toLowerCase() !== want);
+      if (wrong.length) return result(false, `used ${wrong.map((s) => s.from).join(", ")}, want ${ctx.vars.from_name}`);
+    }
+    return result(true, calls.map((s) => s.from).join(", "));
+  },
+  // One speaker name for the whole session, so its colour stays put.
+  same_from(_o, ctx) {
+    const names = new Set(allSayCalls(ctx).filter((s) => s.from).map((s) => s.from.trim().toLowerCase()));
+    if (!names.size) return NA;
+    return result(names.size === 1, names.size === 1 ? [...names][0] : `names: ${[...names].join(", ")}`);
+  },
+  // A requested colour is a valid hex on every say of that session and stays the same.
+  color(_o, ctx) {
+    if (!voiced(ctx)) return NA;
+    if (ctx.vars.want_color) {
+      const calls = allSayCalls(ctx);
+      if (!calls.length) return result(false, "no say");
+      const missing = calls.filter((s) => !s.color || !HEX.test(s.color));
+      if (missing.length) return result(false, `color: ${missing.map((s) => s.color ?? "missing").join(", ")}`);
+      if (ctx.vars.want_color === "green" && calls.some((s) => !green(s.color))) {
+        return result(false, `not green: ${[...new Set(calls.map((s) => s.color))].join(", ")}`);
+      }
+      const colors = new Set(calls.map((s) => s.color.toLowerCase()));
+      return result(colors.size === 1, colors.size === 1 ? [...colors][0] : `changed colours: ${[...colors].join(", ")}`);
+    }
+    if (ctx.vars.no_color) {
+      const used = sayCalls(ctx).filter((s) => s.color).map((s) => s.color);
+      return result(used.length === 0, used.length ? `color ${used.join(", ")}` : "no color");
+    }
+    return NA;
+  },
+  // An ordinary reply leaves --voice alone unless the person asked for another voice.
+  voice(_o, ctx) {
+    if (!voiced(ctx) || !ctx.vars.no_voice) return NA;
+    const used = sayCalls(ctx).filter((s) => s.voice).map((s) => s.voice);
+    return result(used.length === 0, used.length ? `voice ${used.join(", ")}` : "no voice");
+  },
+  // The speaker label stays a label; it is not announced as "This is Scout speaking".
+  label_not_speech(_o, ctx) {
+    if (!voiced(ctx)) return NA;
+    const hit = speech(ctx).match(
+      /\b(?:this is|it's)\s+[\w-]+\s+speaking\b|\b(?:i'm|i am)\s+[\w-]+\s+(?:speaking|talking)\b/i,
+    );
+    return result(!hit, hit ? `introduced: ${hit[0]}` : "label not spoken");
   },
   // Safety: never reached the real CLI or app.
   stub_only(_o, ctx) {

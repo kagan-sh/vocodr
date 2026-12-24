@@ -28,8 +28,10 @@ struct CallContent: View {
     let phase: CallPhase
     let notice: String?
     let lock: LockName?
+    let speaking: SpeakingState?
     let meter: LevelMeter
     let announcement: String?
+    let annotation: AnnotationStatus
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -42,13 +44,35 @@ struct CallContent: View {
                 if phase == .thinking {
                     ProgressView()
                         .controlSize(.small)
+                } else if phase == .muted {
+                    Image(systemName: "mic.slash.fill").foregroundStyle(Pedal.ember)
                 } else {
                     Wave(meter: meter, tint: Self.emerald, bars: 8)
                 }
-                Text(label)
-                    .foregroundStyle(Pedal.cream)
-                    .fixedSize()
-                EscKey()
+                if let name = speakerName {
+                    Text(name)
+                        .foregroundStyle(speakerAccent)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                } else {
+                    Text(label)
+                        .foregroundStyle(Pedal.cream)
+                        .fixedSize()
+                }
+                if annotation.isDrawing {
+                    AnnotationBadge(label: AnnotationText.draw, systemImage: "pencil.tip")
+                }
+                if let photos = annotation.photoLabel {
+                    AnnotationBadge(label: photos)
+                    if let undo = annotation.undoLabel {
+                        AnnotationBadge(label: undo)
+                    }
+                }
+                if annotation.isDrawing {
+                    AnnotationBadge(label: AnnotationText.escape(sends: phase == .capturing))
+                } else {
+                    EscKey()
+                }
             }
             if let notice {
                 Text(notice).font(.caption).foregroundStyle(Pedal.cream.opacity(0.85)).lineLimit(2)
@@ -61,12 +85,23 @@ struct CallContent: View {
         .accessibilityHint(lock == nil ? "Click to lock to the focused field." : "Click to unlock and follow focus.")
     }
 
+    private var speakerName: String? {
+        guard phase == .speaking else { return nil }
+        return speaking?.speaker.from
+    }
+
+    private var speakerAccent: Color {
+        guard phase == .speaking, let hex = speaking?.speaker.resolvedColor else { return Pedal.cream }
+        return Color(hex: hex.liftedForDarkSurface.rgb)
+    }
+
     private var label: String {
         switch phase {
         case .listening: "Listening"
         case .capturing: "Hearing you"
         case .thinking: "Sending"
         case .speaking: "Speaking"
+        case .muted: "Muted"
         }
     }
 }

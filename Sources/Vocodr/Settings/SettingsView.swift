@@ -46,8 +46,25 @@ struct SettingsView: View {
     let loginItem: LoginItem
     let library: ModelLibrary
     let updater: Updater
-    @State private var page = SettingsPage.general
+    @State private var page: SettingsPage
     @Environment(\.colorScheme) private var colorScheme
+
+    init(
+        dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences,
+        devices: AudioDevices, microphone: Microphone, loginItem: LoginItem, library: ModelLibrary,
+        updater: Updater, page: SettingsPage = .general
+    ) {
+        self.dictation = dictation
+        self.voice = voice
+        self.callMode = callMode
+        self.preferences = preferences
+        self.devices = devices
+        self.microphone = microphone
+        self.loginItem = loginItem
+        self.library = library
+        self.updater = updater
+        _page = State(initialValue: page)
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -110,6 +127,7 @@ private struct GeneralSettings: View {
                     Text("Haptic tap")
                     Text("When listening starts and stops")
                 }
+                talkAndDraw
             }
             Section {
                 LabeledContent {
@@ -127,19 +145,15 @@ private struct GeneralSettings: View {
                     Text("Call Mode shortcut")
                     Text("Hands-free conversation with barge-in")
                 }
-                Picker("End-of-turn pause", selection: $preferences.callPause) {
-                    ForEach(CallPause.allCases) { pause in
-                        Text(pause.label).tag(pause)
+                Picker("End-of-turn pause", selection: $preferences.callPace) {
+                    ForEach(CallPace.allCases) { pace in
+                        Text(pace.label).tag(pace)
                     }
                 }
             }
+            LookSettings(preferences: preferences)
             Section {
-                Toggle(
-                    "Open at login",
-                    isOn: Binding(
-                        get: { loginItem.state == .on || loginItem.state == .needsApproval },
-                        set: { loginItem.set($0) }
-                    ))
+                openAtLogin
                 loginStatus
             }
             Section {
@@ -185,6 +199,24 @@ private struct GeneralSettings: View {
         }
     }
 
+    private var openAtLogin: some View {
+        Toggle(
+            "Open at login",
+            isOn: Binding(
+                get: { loginItem.state == .on || loginItem.state == .needsApproval },
+                set: { loginItem.set($0) }
+            ))
+    }
+
+    private var talkAndDraw: some View {
+        Toggle(isOn: $preferences.talkAndDraw) {
+            Text("Talk and draw")
+            Text(
+                "Draw on screen with \(Shortcut.draw.label). Needs Screen Recording. Photos go to the agent and may reach its model provider; kept for 24 hours."
+            )
+        }
+    }
+
     private func pauseAllHotkeys() {
         dictation.pauseHotkey()
         callMode.pauseHotkey()
@@ -207,7 +239,7 @@ private struct SoundSettings: View {
         Form {
             Section {
                 DevicePicker(title: "Microphone", route: devices.microphones, selection: $devices.microphoneSelection)
-                LabeledContent("Level") { meter }
+                LabeledContent("Level") { SoundMeter(level: level) }
             } footer: {
                 if let standIn {
                     Text(standIn)
@@ -216,7 +248,10 @@ private struct SoundSettings: View {
             }
             Section {
                 DevicePicker(title: "Speaker", route: devices.speakers, selection: $devices.speakerSelection)
-                Toggle("Play a click when listening starts", isOn: $preferences.playsListenClick)
+                Toggle(isOn: $preferences.playsSounds) {
+                    Text("Play sounds")
+                    Text("When listening starts and when a reply is on its way")
+                }
             }
         }
         .onChange(of: appearsActive, initial: true) {
@@ -240,18 +275,20 @@ private struct SoundSettings: View {
         return "\(systemDefault.name) would switch to call quality while you talk, so Vocodr listens with "
             + "\(used.name). Pick \(systemDefault.name) above to use it anyway."
     }
+}
 
-    @ViewBuilder
-    private var meter: some View {
-        switch level?.state ?? .off {
-        case .running, .off:
+private struct SoundMeter: View {
+    let level: MicLevel?
+
+    var body: some View {
+        if level?.state == .notAllowed {
+            Text("Allow the microphone to see the level")
+                .foregroundStyle(.secondary)
+        } else {
             ProgressView(value: level?.level ?? 0)
                 .frame(width: 180)
                 .accessibilityLabel("Microphone level")
                 .accessibilityValue("\(Int((level?.level ?? 0) * 100)) percent")
-        case .notAllowed:
-            Text("Allow the microphone to see the level")
-                .foregroundStyle(.secondary)
         }
     }
 }

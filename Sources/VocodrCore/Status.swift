@@ -25,6 +25,14 @@ public enum Status: Equatable, Sendable {
         modelLoaded ? .ready : failure.map(Status.failed) ?? .loading
     }
 
+    public func afterLoading(shortcutProblem: String?) -> Status {
+        switch self {
+        case .loading: .ready
+        case .failed(let reason) where reason != shortcutProblem: .ready
+        default: self
+        }
+    }
+
     /// The microphone is taken for a take: from the key press until its release.
     public var isListening: Bool {
         self == .starting || self == .recording

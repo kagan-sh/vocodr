@@ -40,6 +40,8 @@ step "secrets"
 scripts/secret-scan.sh
 step "build (warnings are errors)"
 swift build
+step "release guard"
+scripts/headless-check.sh --self-test
 step "tests"
 swift test --parallel
 step "smoke"

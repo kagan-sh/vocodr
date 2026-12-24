@@ -14,14 +14,13 @@ enum FileTranscription {
         else { throw FileModeError.unknown(pick) }
         let file = try AVAudioFile(forReading: url)
         let sink = SampleSink()
-        while file.framePosition < file.length,
-            let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: MicrophoneCapture.bufferSize)
-        {
+        let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: MicrophoneCapture.bufferSize)
+        while file.framePosition < file.length, let buffer {
             try file.read(into: buffer)
             sink.append(buffer)
         }
-        return try await Transcriber.load(hearing, vad: vad).transcribe(
-            sink.drain(), dictionary: preferences.dictionary)
+        return try await Transcriber.load(hearing, vad: vad).transcribe(sink.drain().samples)
+            .message(marks: [], dictionary: preferences.dictionary).text
     }
 }
 

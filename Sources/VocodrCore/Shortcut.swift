@@ -36,6 +36,8 @@ public struct Shortcut: Codable, Hashable, Sendable {
 
     public static let talk = Shortcut(unchecked: 49, key: "Space", modifiers: .option)
     public static let call = Shortcut(unchecked: 49, key: "Space", modifiers: [.option, .shift])
+    public static let mute = Shortcut(unchecked: 46, key: "M", modifiers: [.option, .shift])
+    public static let draw = Shortcut(unchecked: 2, key: "D", modifiers: [.option, .shift])
     public static let f13ToF20KeyCodes: Set<UInt32> = [105, 107, 113, 106, 64, 79, 80, 90]
 
     public init(keyCode: UInt32, key: String, modifiers: ShortcutModifiers) throws(ShortcutRefusal) {
@@ -60,6 +62,16 @@ public struct Shortcut: Codable, Hashable, Sendable {
     }
 
     public var label: String { modifiers.symbols + key }
+
+    public static let fixed: [Shortcut] = [.mute, .draw]
+
+    public func clashes(with other: Shortcut) -> Bool {
+        keyCode == other.keyCode && modifiers == other.modifiers
+    }
+
+    public static func canBind(_ candidate: Shortcut, other: Shortcut) -> Bool {
+        !candidate.clashes(with: other) && !fixed.contains { candidate.clashes(with: $0) }
+    }
 }
 
 public struct ShortcutSlotState: Equatable, Sendable {

@@ -2,6 +2,19 @@
 import FluidAudio
 import VocodrCore
 
+protocol Transcribing: Sendable {
+    func transcribe(_ samples: [Float]) async throws -> Transcript
+    func hasRecentSpeech(in samples: [Float], tailMilliseconds: Int) async -> Bool
+}
+
+extension Transcribing {
+    func hasRecentSpeech(in samples: [Float]) async -> Bool {
+        await hasRecentSpeech(in: samples, tailMilliseconds: 350)
+    }
+}
+
+extension Transcriber: Transcribing {}
+
 /// Parakeet TDT behind Silero VAD, loaded from the catalog's folders. Takes 16 kHz mono samples;
 /// returns "" when nobody spoke. A cancelled call throws before it reaches Parakeet.
 actor Transcriber {
@@ -36,18 +49,28 @@ actor Transcriber {
         return Transcriber(asr: asr, vad: VadManager(vadModel: vadModel))
     }
 
-    func transcribe(_ samples: [Float], dictionary: CustomDictionary) async throws -> String {
+    func transcribe(_ samples: [Float]) async throws -> Transcript {
         try Task.checkCancellation()
         let segments = try await vad.segmentSpeech(samples)
-        guard let first = segments.first, let last = segments.last else { return "" }
+        guard let first = segments.first, let last = segments.last else { return Transcript(text: "", words: []) }
         let rate = ASRConstants.sampleRate
-        let speech = Array(
-            samples[first.startSample(sampleRate: rate)..<min(last.endSample(sampleRate: rate), samples.count)])
-        guard speech.count >= ASRConstants.minimumRequiredSamples(forSampleRate: rate) else { return "" }
+        let offset = first.startSample(sampleRate: rate)
+        let end = min(last.endSample(sampleRate: rate), samples.count)
+        let speech = offset == 0 && end == samples.count ? samples : Array(samples[offset..<end])
+        guard speech.count >= ASRConstants.minimumRequiredSamples(forSampleRate: rate) else {
+            return Transcript(text: "", words: [])
+        }
         // A live reading that was cancelled stops here, so the take's final reading does not wait for it.
         try Task.checkCancellation()
         var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
-        return dictionary.apply(to: try await asr.transcribe(speech, decoderState: &state).text)
+        let result = try await asr.transcribe(speech, decoderState: &state)
+        let words = buildWordTimings(from: result.tokenTimings ?? []).map {
+            SpokenWord(
+                text: $0.word,
+                start: offset + Int(($0.startTime * Double(rate)).rounded()),
+                end: offset + Int(($0.endTime * Double(rate)).rounded()))
+        }
+        return Transcript(text: result.text, words: words)
     }
 
     func hasRecentSpeech(in samples: [Float], tailMilliseconds: Int = 350) async -> Bool {

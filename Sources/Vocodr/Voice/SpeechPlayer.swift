@@ -3,16 +3,28 @@ import OSLog
 import Synchronization
 import VocodrCore
 
-/// Plays a voice's mono audio at that voice's sample rate, and the listening click. The output is
+protocol SpeechOutput: Sendable {
+    var meter: LevelMeter { get }
+    func warm()
+    func play(_ samples: [Float], onPlayed: @escaping @Sendable () -> Void)
+    func play(_ cue: Cue) async
+    func flush()
+    func setHeld(_ held: Bool)
+    func route(to device: AudioDeviceID)
+    func use(sampleRate: Double)
+    func use(pace: Double)
+    func close()
+}
+
+/// Plays a voice's mono audio at that voice's sample rate, and the cues. The output is
 /// started ahead, when a voice is ready or the speaker changes, so a sound only has to be scheduled;
 /// it stops after half a minute of silence so the speaker can idle. Starting the output can take most
 /// of a second, so the engine lives on its own serial queue: callers only send it commands, which
 /// it runs in order. The voice goes through a time-pitch unit, so the pace changes and the pitch stays.
-actor SpeechPlayer {
+actor SpeechPlayer: SpeechOutput {
     private enum Command {
         case warm
         case play([Float], onPlayed: @Sendable () -> Void)
-        case click
         case flush
         case hold(Bool)
         case route(AudioDeviceID)
@@ -30,13 +42,14 @@ actor SpeechPlayer {
     private nonisolated let commands: AsyncStream<Command>.Continuation
     private let engine = AVAudioEngine()
     private let node = AVAudioPlayerNode()
-    private let cue = AVAudioPlayerNode()
+    private let cues = AVAudioPlayerNode()
     private let timePitch = AVAudioUnitTimePitch()
-    private let click = SpeechPlayer.load("/System/Library/Sounds/Tink.aiff")
     // 48 kHz mono float is always a valid format
     // swift-format-ignore: NeverForceUnwrap
-    private var format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+    private let cueFormat = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
+    private lazy var format = cueFormat
     private var held = false
+    private var cueSamples: [Cue: [Float]] = [:]
     private var device: AudioDeviceID?
     private var unplayed = 0
     private var idle: Task<Void, Never>?
@@ -61,9 +74,20 @@ actor SpeechPlayer {
         commands.yield(.play(samples, onPlayed: onPlayed))
     }
 
-    /// The soft click that says listening has started. It is not held with the voice.
-    nonisolated func playClick() {
-        commands.yield(.click)
+    /// Returns once the cue has ended, so a microphone opened next does not hear it as a word.
+    func play(_ cue: Cue) async {
+        if schedule(cue) { try? await Task.sleep(for: .seconds(cue.duration)) }
+    }
+
+    private func schedule(_ cue: Cue) -> Bool {
+        guard cue != .reply || !held else { return false }
+        let samples = cueSamples[cue] ?? cue.samples(rate: cueFormat.sampleRate)
+        cueSamples[cue] = samples
+        guard let buffer = Self.buffer(samples, cueFormat), start() else { return false }
+        cues.scheduleBuffer(buffer, at: nil, options: .interrupts)
+        cues.play()
+        if unplayed == 0 { idleSoon() }
+        return true
     }
 
     /// Drops what is scheduled; each dropped buffer still reports that it played.
@@ -103,7 +127,6 @@ actor SpeechPlayer {
             switch command {
             case .warm: warmUp()
             case .play(let samples, let onPlayed): schedule(samples, onPlayed: onPlayed)
-            case .click: playCue()
             case .flush: node.stop()
             case .hold(let held): hold(held)
             case .route(let device): moveTo(device)
@@ -122,9 +145,9 @@ actor SpeechPlayer {
         pace(1)
         engine.connect(timePitch, to: engine.mainMixerNode, format: format)
         engine.connect(node, to: timePitch, format: format)
-        engine.attach(cue)
-        engine.connect(cue, to: engine.mainMixerNode, format: click?.format)
-        cue.volume = 0.25
+        engine.attach(cues)
+        engine.connect(cues, to: engine.mainMixerNode, format: cueFormat)
+        cues.volume = 0.4
         tapOutput()
         observer = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
@@ -140,12 +163,9 @@ actor SpeechPlayer {
 
     private func schedule(_ samples: [Float], onPlayed: @escaping @Sendable () -> Void) {
         guard !samples.isEmpty,
-            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
-            let channel = buffer.floatChannelData?[0],
+            let buffer = Self.buffer(samples, format),
             start()
         else { return onPlayed() }
-        buffer.frameLength = buffer.frameCapacity
-        channel.update(from: samples, count: samples.count)
         unplayed += 1
         idle?.cancel()
         node.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
@@ -153,13 +173,6 @@ actor SpeechPlayer {
             Task { await self?.playedOne() }
         }
         if !held, !node.isPlaying { node.play() }
-    }
-
-    private func playCue() {
-        guard let click, start() else { return }
-        cue.scheduleBuffer(click, at: nil, options: .interrupts)
-        cue.play()
-        if unplayed == 0 { idleSoon() }
     }
 
     private func hold(_ held: Bool) {
@@ -211,7 +224,7 @@ actor SpeechPlayer {
             try engine.start()
             // A player keeps `isPlaying` across an engine stop, yet plays nothing scheduled after it until stopped.
             node.stop()
-            cue.stop()
+            cues.stop()
             logger.info("output started in \(ContinuousClock.now - started, privacy: .public)")
             return true
         } catch {
@@ -274,12 +287,12 @@ actor SpeechPlayer {
         }
     }
 
-    private nonisolated static func load(_ path: String) -> AVAudioPCMBuffer? {
-        guard let file = try? AVAudioFile(forReading: URL(filePath: path)),
-            let buffer = AVAudioPCMBuffer(
-                pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
-            (try? file.read(into: buffer)) != nil
+    private static func buffer(_ samples: [Float], _ format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+            let channel = buffer.floatChannelData?[0]
         else { return nil }
+        buffer.frameLength = buffer.frameCapacity
+        channel.update(from: samples, count: samples.count)
         return buffer
     }
 }

@@ -8,14 +8,17 @@ struct PillView: View {
     let presenter: PillPresenter
     let dictation: Dictation
     let voice: Voice
+    let annotation: AnnotationSession
+    let preferences: Preferences
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var glass
 
     var body: some View {
         let shown = presenter.displayedPill
+        let status = annotation.status
         GlassEffectContainer {
             if shown != .idle {
-                content(for: shown)
+                content(for: shown, status: status, talkAndDraw: preferences.talkAndDraw)
                     .font(.callout.weight(.medium))
                     .padding(.horizontal, 16)
                     .frame(minWidth: 44, minHeight: 44)
@@ -76,12 +79,14 @@ struct PillView: View {
     }
 
     @ViewBuilder
-    private func content(for pill: Pill) -> some View {
+    private func content(for pill: Pill, status: AnnotationStatus, talkAndDraw: Bool) -> some View {
         switch pill {
         case .idle:
             EmptyView()
         case .listening(let mode):
-            ListeningContent(mode: mode, meter: dictation.meter, transcript: dictation.transcript)
+            ListeningContent(
+                mode: mode, meter: dictation.meter, transcript: dictation.transcript, annotation: status,
+                talkAndDraw: talkAndDraw)
         case .working(let mode):
             HStack(spacing: 8) {
                 ProgressView()
@@ -94,11 +99,11 @@ struct PillView: View {
             .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
         case .speaking(let state):
             SpeakingContent(state: state, meter: voice.meter, announcement: pill.announcement)
-        case .call(let phase, let notice, let lock):
+        case .call(let phase, let notice, let lock, let speaking):
             CallContent(
-                phase: phase, notice: notice, lock: lock,
+                phase: phase, notice: notice, lock: lock, speaking: speaking,
                 meter: phase == .speaking ? voice.meter : dictation.meter,
-                announcement: pill.announcement)
+                announcement: pill.announcement, annotation: status)
         case .sending(let left):
             HStack(spacing: 10) {
                 CountdownRing(left: left)
@@ -107,7 +112,7 @@ struct PillView: View {
                 EscKey()
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Sending in \(left). Press Escape to stop.")
+            .accessibilityLabel(pill.label ?? "")
         case .message(let message):
             Label(message, systemImage: "exclamationmark.circle")
                 .lineLimit(2)
@@ -120,6 +125,8 @@ private struct ListeningContent: View {
     let mode: OutputMode
     let meter: LevelMeter
     let transcript: LiveTranscript
+    let annotation: AnnotationStatus
+    let talkAndDraw: Bool
 
     var body: some View {
         HStack(spacing: 10) {
@@ -131,15 +138,25 @@ private struct ListeningContent: View {
                 .truncationMode(.head)
                 .contentTransition(.opacity)
             if mode == .dub {
-                Label("Dub", systemImage: "waveform")
+                AnnotationBadge(label: "Dub", systemImage: "waveform", style: .chip)
+            }
+            if annotation.isDrawing {
+                AnnotationBadge(label: AnnotationText.draw, systemImage: "pencil.tip", style: .chip)
+            }
+            if let photos = annotation.photoLabel {
+                Text(photos)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Pedal.cream)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Pedal.navy, in: Capsule())
+                    .foregroundStyle(Pedal.navy)
                     .fixedSize()
-            } else if transcript.text.isEmpty {
-                Text("tab · dub")
+                if let undo = annotation.undoLabel {
+                    Text(undo)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Pedal.navy.opacity(0.75))
+                        .fixedSize()
+                }
+            }
+            if transcript.text.isEmpty, mode == .text {
+                Text(talkAndDraw ? "tab · dub · \(AnnotationText.drawHint)" : "tab · dub")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(Pedal.navy)
                     .accessibilityHidden(true)
