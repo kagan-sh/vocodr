@@ -38,8 +38,8 @@ final class Paster {
     private static var asked = false
     private let clipboard: ClipboardPaste<NSPasteboardItem>
 
-    init() {
-        let board = NSPasteboard.general
+    init(pasteboard: NSPasteboard = .general) {
+        let board = pasteboard
         clipboard = ClipboardPaste(
             read: { board.pasteboardItems?.map(Self.copy) ?? [] },
             write: { items in
@@ -49,7 +49,7 @@ final class Paster {
             },
             changeCount: { board.changeCount },
             sleep: { try await Task.sleep(for: $0) },
-            postPaste: { Self.post(kVK_ANSI_V, flags: .maskCommand) }
+            postPaste: { DesktopHost.shared.current.paste() }
         )
     }
 
@@ -57,13 +57,15 @@ final class Paster {
     /// system dialog on every press. The first ask puts Vocodr in the list in System Settings.
     @discardableResult
     static func askForAccessibility() -> Bool {
-        if asked { return AXIsProcessTrusted() }
+        let desktop = DesktopHost.shared.current
+        if asked { return desktop.accessibilityTrusted }
         asked = true
-        return AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        if desktop.accessibilityTrusted { return true }
+        return desktop.requestAccessibility()
     }
 
     func checkReady() throws(PasteRefusal) {
-        if IsSecureEventInputEnabled() { throw .secureInput }
+        if DesktopHost.shared.current.secureInput { throw .secureInput }
         if !Self.askForAccessibility() { throw .noAccessibility }
     }
 
@@ -75,17 +77,18 @@ final class Paster {
     func paste(
         _ message: Message, addingVoiceLine: Bool,
         target: (@MainActor () async -> Bool)? = nil
-    ) async throws -> NSRunningApplication? {
+    ) async throws -> DesktopApp? {
         let pieces = message.pieces(addingVoiceLine: addingVoiceLine)
         guard !pieces.isEmpty else { return nil }
-        let initialApp = NSWorkspace.shared.frontmostApplication
+        let desktop = DesktopHost.shared.current
+        let initialApp = desktop.frontApp()
         try await pastePieces(
             pieces, gap: PasteTiming.betweenPastes, restoreAfter: Self.restoreDelay
         ) { index in
             guard index > 0 else { return }
             if let target {
                 guard await target() else { throw PasteRefusal.targetChanged }
-            } else if let initialApp, NSWorkspace.shared.frontmostApplication != initialApp {
+            } else if let initialApp, desktop.frontApp() != initialApp {
                 throw PasteRefusal.targetChanged
             }
         }
@@ -125,16 +128,7 @@ final class Paster {
     }
 
     func pressReturn() throws(PasteRefusal) {
-        if IsSecureEventInputEnabled() { throw .secureInput }
-        Self.post(kVK_Return, flags: [])
-    }
-
-    private static func post(_ key: Int, flags: CGEventFlags) {
-        let source = CGEventSource(stateID: .privateState)
-        for keyDown in [true, false] {
-            let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(key), keyDown: keyDown)
-            event?.flags = flags
-            event?.post(tap: .cghidEventTap)
-        }
+        if DesktopHost.shared.current.secureInput { throw .secureInput }
+        DesktopHost.shared.current.pressReturn()
     }
 }

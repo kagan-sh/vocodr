@@ -13,7 +13,8 @@ final class CallTurnProbe {
     }
 
     func start(
-        with transcriber: Transcriber, dictionary: CustomDictionary, judge: @escaping @MainActor (CallEnding) -> Void
+        with transcriber: any Transcribing, dictionary: CustomDictionary,
+        judge: @escaping @MainActor (CallEnding) -> Void
     ) {
         reading?.cancel()
         heard = nil

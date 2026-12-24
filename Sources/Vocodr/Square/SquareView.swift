@@ -219,4 +219,7 @@ final class SquareView: NSView {
             callLight.addSublayer(ring)
         }
     }
+    #if DEBUG
+        var headlessSpeaker: HexColor? { speakerTint }
+    #endif
 }

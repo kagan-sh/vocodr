@@ -2,6 +2,19 @@
 import FluidAudio
 import VocodrCore
 
+protocol Transcribing: Sendable {
+    func transcribe(_ samples: [Float]) async throws -> Transcript
+    func hasRecentSpeech(in samples: [Float], tailMilliseconds: Int) async -> Bool
+}
+
+extension Transcribing {
+    func hasRecentSpeech(in samples: [Float]) async -> Bool {
+        await hasRecentSpeech(in: samples, tailMilliseconds: 350)
+    }
+}
+
+extension Transcriber: Transcribing {}
+
 /// Parakeet TDT behind Silero VAD, loaded from the catalog's folders. Takes 16 kHz mono samples;
 /// returns "" when nobody spoke. A cancelled call throws before it reaches Parakeet.
 actor Transcriber {

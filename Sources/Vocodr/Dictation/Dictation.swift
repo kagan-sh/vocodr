@@ -16,7 +16,7 @@ final class Dictation {
         didSet {
             voice.hold(status.isListening)
             if status.isListening != oldValue.isListening, preferences.tapsOnListen {
-                NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                Haptics.perform(.levelChange)
             }
         }
     }
@@ -34,9 +34,11 @@ final class Dictation {
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private let delivery: Delivery
     @ObservationIgnored private let annotation: AnnotationSession
+    @ObservationIgnored private let hearingReady: ((CatalogEntry) -> Bool)?
+    @ObservationIgnored private let loadHearing: (CatalogEntry, CatalogEntry) async throws -> any Transcribing
 
-    @ObservationIgnored private var transcriber: Transcriber?
-    var loadedTranscriber: Transcriber? { transcriber }
+    @ObservationIgnored private var transcriber: (any Transcribing)?
+    var loadedTranscriber: (any Transcribing)? { transcriber }
     var isTranscribing: Bool { transcription != nil }
     @ObservationIgnored var onWillBeginTake: (() -> Void)?
     /// The hearing model loaded or loading now.
@@ -55,7 +57,9 @@ final class Dictation {
 
     init(
         voice: Voice, preferences: Preferences, devices: AudioDevices, library: ModelLibrary, microphone: Microphone,
-        paster: Paster, annotation: AnnotationSession, delivery: Delivery = .paste
+        paster: Paster, annotation: AnnotationSession, delivery: Delivery = .paste,
+        hearingReady: ((CatalogEntry) -> Bool)? = nil,
+        loadHearing: ((CatalogEntry, CatalogEntry) async throws -> any Transcribing)? = nil
     ) {
         self.voice = voice
         self.preferences = preferences
@@ -65,6 +69,8 @@ final class Dictation {
         self.paster = paster
         self.annotation = annotation
         self.delivery = delivery
+        self.hearingReady = hearingReady
+        self.loadHearing = loadHearing ?? { try await Transcriber.load($0, vad: $1) }
     }
 
     /// The take's loudness, for the pill's wave.
@@ -96,7 +102,7 @@ final class Dictation {
     /// The old model keeps working until the new one has loaded.
     func refresh() {
         let catalog = library.catalog
-        let ready = catalog.entries(of: .hearing).filter(library.isReady)
+        let ready = catalog.entries(of: .hearing).filter { hearingReady?($0) ?? library.isReady($0) }
         guard let pick = ready.first(where: { $0.id == preferences.hearingModel }) ?? ready.first,
             let vad = pick.requires.compactMap(catalog.entry).first
         else {
@@ -112,7 +118,7 @@ final class Dictation {
         Task {
             do {
                 let started = ContinuousClock.now
-                let loaded = try await Transcriber.load(pick, vad: vad)
+                let loaded = try await loadHearing(pick, vad)
                 guard hearing == pick else { return }
                 logger.info("\(pick.id, privacy: .public) loaded in \(ContinuousClock.now - started, privacy: .public)")
                 transcriber = loaded
@@ -169,7 +175,7 @@ final class Dictation {
         startRecording(transcriber, pressedAt: pressedAt, drawing: false, began: began)
     }
 
-    private func readyToBegin() -> Transcriber? {
+    private func readyToBegin() -> (any Transcribing)? {
         cancelSend()
         guard let transcriber else {
             refuse(notLoadedReason)
@@ -214,7 +220,7 @@ final class Dictation {
     }
 
     private func startRecording(
-        _ transcriber: Transcriber, pressedAt: Duration, drawing: Bool, began: ContinuousClock.Instant
+        _ transcriber: any Transcribing, pressedAt: Duration, drawing: Bool, began: ContinuousClock.Instant
     ) {
         onWillBeginTake?()
         annotation.beginTake(drawing: drawing)
@@ -228,7 +234,7 @@ final class Dictation {
         logger.info("take: \(Self.milliseconds(ContinuousClock.now - began)) ms on the main thread to begin")
     }
 
-    private func openMicrophone(for transcriber: Transcriber) async {
+    private func openMicrophone(for transcriber: any Transcribing) async {
         do throws(MicrophoneError) {
             try await microphone.beginTake(capped: true)
         } catch {
@@ -274,7 +280,7 @@ final class Dictation {
         guard status.isListening else { return }
         outputMode = outputMode.toggled
         if preferences.tapsOnListen {
-            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            Haptics.perform(.alignment)
         }
     }
 
@@ -308,7 +314,7 @@ final class Dictation {
         }
     }
 
-    private func paste(_ take: KeptTake, as id: Int?, with transcriber: Transcriber) async {
+    private func paste(_ take: KeptTake, as id: Int?, with transcriber: any Transcribing) async {
         let dictionary = preferences.dictionary
         let (left, outcome) = await take.paste(
             transcribe: { samples, marks in
@@ -327,7 +333,7 @@ final class Dictation {
         }
     }
 
-    private func dub(_ samples: [Float], marks: [Mark], with transcriber: Transcriber) async {
+    private func dub(_ samples: [Float], marks: [Mark], with transcriber: any Transcribing) async {
         let id = kept.add(.audio(samples, marks: marks))
         let dictionary = preferences.dictionary
         do {

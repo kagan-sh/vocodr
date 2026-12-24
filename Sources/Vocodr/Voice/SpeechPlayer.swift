@@ -3,12 +3,25 @@ import OSLog
 import Synchronization
 import VocodrCore
 
+protocol SpeechOutput: Sendable {
+    var meter: LevelMeter { get }
+    func warm()
+    func play(_ samples: [Float], onPlayed: @escaping @Sendable () -> Void)
+    func play(_ cue: Cue) async
+    func flush()
+    func setHeld(_ held: Bool)
+    func route(to device: AudioDeviceID)
+    func use(sampleRate: Double)
+    func use(pace: Double)
+    func close()
+}
+
 /// Plays a voice's mono audio at that voice's sample rate, and the cues. The output is
 /// started ahead, when a voice is ready or the speaker changes, so a sound only has to be scheduled;
 /// it stops after half a minute of silence so the speaker can idle. Starting the output can take most
 /// of a second, so the engine lives on its own serial queue: callers only send it commands, which
 /// it runs in order. The voice goes through a time-pitch unit, so the pace changes and the pitch stays.
-actor SpeechPlayer {
+actor SpeechPlayer: SpeechOutput {
     private enum Command {
         case warm
         case play([Float], onPlayed: @Sendable () -> Void)

@@ -15,7 +15,7 @@ final class LiveTranscript {
     @ObservationIgnored private var task: Task<Void, Never>?
 
     func follow(
-        _ microphone: Microphone, with transcriber: Transcriber, dictionary: CustomDictionary = CustomDictionary()
+        _ microphone: Microphone, with transcriber: any Transcribing, dictionary: CustomDictionary = CustomDictionary()
     ) {
         task?.cancel()
         text = ""

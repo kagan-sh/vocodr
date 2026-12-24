@@ -29,7 +29,8 @@ final class AnnotationSession {
     @ObservationIgnored var keptPhotos: () -> Set<URL> = { [] }
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let microphone: Microphone
-    @ObservationIgnored private var panels: [DrawingPanel] = []
+    @ObservationIgnored private let surface: any AnnotationSurface
+    @ObservationIgnored private var panels: [any AnnotationCanvas] = []
     @ObservationIgnored private var queue: [FinishedStroke] = []
     @ObservationIgnored private var inkLocations: [UUID: CGDirectDisplayID] = [:]
     @ObservationIgnored private var worker: Task<Void, Never>?
@@ -43,9 +44,12 @@ final class AnnotationSession {
     }
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "annotate")
 
-    init(preferences: Preferences, microphone: Microphone) {
+    init(
+        preferences: Preferences, microphone: Microphone, surface: (any AnnotationSurface)? = nil
+    ) {
         self.preferences = preferences
         self.microphone = microphone
+        self.surface = surface ?? LiveAnnotationSurface()
     }
 
     func start() {
@@ -123,8 +127,8 @@ final class AnnotationSession {
     }
 
     func requestScreenPermission() -> Bool {
-        if CGPreflightScreenCaptureAccess() { return true }
-        _ = CGRequestScreenCaptureAccess()
+        if surface.hasPermission() { return true }
+        _ = surface.requestPermission()
         onNotice?(AnnotationText.permission)
         return false
     }
@@ -189,13 +193,9 @@ final class AnnotationSession {
     }
 
     private func showPanels() {
-        for screen in NSScreen.screens {
-            let panel = DrawingPanel(screen: screen)
-            panel.onSample = { [weak self] in self?.microphone.sampleCount ?? 0 }
-            panel.onStroke = { [weak self] stroke in self?.enqueue(stroke) }
-            panel.orderFrontRegardless()
-            panels.append(panel)
-        }
+        panels = surface.panels(
+            onSample: { [weak self] in self?.microphone.sampleCount ?? 0 },
+            onStroke: { [weak self] stroke in self?.enqueue(stroke) })
     }
 
     private func stopTaking() {
@@ -259,8 +259,8 @@ final class AnnotationSession {
         do {
             try AnnotationPhotos.prepare(AppPaths.photos)
             expire()
-            try await AnnotationCapture.take(
-                display: stroke.displayID, crop: crop, stroke: stroke.points, number: number, url: url)
+            try await surface.capture(
+                display: stroke.displayID, crop: crop, stroke: stroke, number: number, url: url)
             guard generation == self.generation, token == workerToken else {
                 try? FileManager.default.removeItem(at: url)
                 return
@@ -271,7 +271,7 @@ final class AnnotationSession {
             }
             inkLocations.removeValue(forKey: stroke.id)
             if preferences.tapsOnListen {
-                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                Haptics.perform(.alignment)
             }
             onAnnounce?(AnnotationText.taken(number))
         } catch {
@@ -295,5 +295,57 @@ final class AnnotationSession {
     private func dismissInk(_ id: UUID) {
         guard let displayID = inkLocations.removeValue(forKey: id) else { return }
         panels.first { $0.displayID == displayID }?.dismiss(id)
+    }
+}
+
+@MainActor
+protocol AnnotationCanvas: AnyObject {
+    var displayID: CGDirectDisplayID { get }
+    func dismiss(_ id: UUID)
+    func close()
+}
+
+extension DrawingPanel: AnnotationCanvas {}
+
+@MainActor
+protocol AnnotationSurface {
+    func hasPermission() -> Bool
+    func requestPermission() -> Bool
+    func panels(
+        onSample: @escaping () -> Int, onStroke: @escaping (FinishedStroke) -> Void
+    ) -> [any AnnotationCanvas]
+    func capture(
+        display: CGDirectDisplayID, crop: AnnotationCrop, stroke: FinishedStroke, number: Int, url: URL
+    ) async throws
+}
+
+struct LiveAnnotationSurface: AnnotationSurface {
+    func hasPermission() -> Bool {
+        CGPreflightScreenCaptureAccess()
+    }
+
+    func requestPermission() -> Bool {
+        if CGPreflightScreenCaptureAccess() { return true }
+        _ = CGRequestScreenCaptureAccess()
+        return false
+    }
+
+    func panels(
+        onSample: @escaping () -> Int, onStroke: @escaping (FinishedStroke) -> Void
+    ) -> [any AnnotationCanvas] {
+        NSScreen.screens.map { screen in
+            let panel = DrawingPanel(screen: screen)
+            panel.onSample = onSample
+            panel.onStroke = onStroke
+            panel.orderFrontRegardless()
+            return panel
+        }
+    }
+
+    func capture(
+        display: CGDirectDisplayID, crop: AnnotationCrop, stroke: FinishedStroke, number: Int, url: URL
+    ) async throws {
+        try await AnnotationCapture.take(
+            display: display, crop: crop, stroke: stroke.points, number: number, url: url)
     }
 }

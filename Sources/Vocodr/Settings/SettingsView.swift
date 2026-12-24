@@ -46,8 +46,25 @@ struct SettingsView: View {
     let loginItem: LoginItem
     let library: ModelLibrary
     let updater: Updater
-    @State private var page = SettingsPage.general
+    @State private var page: SettingsPage
     @Environment(\.colorScheme) private var colorScheme
+
+    init(
+        dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences,
+        devices: AudioDevices, microphone: Microphone, loginItem: LoginItem, library: ModelLibrary,
+        updater: Updater, page: SettingsPage = .general
+    ) {
+        self.dictation = dictation
+        self.voice = voice
+        self.callMode = callMode
+        self.preferences = preferences
+        self.devices = devices
+        self.microphone = microphone
+        self.loginItem = loginItem
+        self.library = library
+        self.updater = updater
+        _page = State(initialValue: page)
+    }
 
     var body: some View {
         NavigationSplitView {

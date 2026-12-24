@@ -59,3 +59,4 @@ sign "$sparkle_fw"
 sign "$app/Contents/Helpers/vocodr"
 sign --entitlements Resources/Vocodr.entitlements "$app"
 codesign --verify --deep --strict "$app"
+if [ "$config" = release ]; then scripts/headless-check.sh "$app/Contents/MacOS/Vocodr"; fi

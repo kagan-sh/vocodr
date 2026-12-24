@@ -26,7 +26,7 @@ let package = Package(
         .testTarget(name: "VocodrCLITests", dependencies: ["VocodrCLI", "VocodrCore"], swiftSettings: strict),
         .testTarget(
             name: "VocodrIntegrationTests",
-            dependencies: ["VocodrCLI", "VocodrCore"],
+            dependencies: ["Vocodr", "VocodrCLI", "VocodrCore"],
             resources: [.copy("Fixtures")],
             swiftSettings: strict
         ),

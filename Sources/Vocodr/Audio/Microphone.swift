@@ -2,6 +2,14 @@ import AVFoundation
 import Synchronization
 import VocodrCore
 
+protocol MicrophoneCaptureSource: Sendable {
+    func want(_ demand: MicrophoneDemand)
+    func sync() async throws(MicrophoneError)
+    func drop()
+}
+
+extension MicrophoneCapture: MicrophoneCaptureSource {}
+
 /// The microphone for dictation and for the Sound page's level. One engine serves both: it runs
 /// while a take or the level needs it, and stays built and prepared in between, so the next take
 /// starts at once. It is never left running between takes, so the mic light goes out and a
@@ -21,8 +29,14 @@ final class Microphone {
     let meter = LevelMeter()
     var onTakeLimit: (@MainActor () -> Void)?
     static let deniedNotice = "Allow Vocodr in Privacy & Security > Microphone, then try again."
+    static var accessOverride: (() -> SetupState.Access)?
+    static var requestOverride: (() async -> Bool)?
+    static var captureFactory: @MainActor (MicrophoneTap, MicrophoneDemand) -> any MicrophoneCaptureSource = {
+        MicrophoneCapture(tap: $0.block, demand: $1)
+    }
     static var access: SetupState.Access {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        if let accessOverride { return accessOverride() }
+        return switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: .allowed
         case .notDetermined: .notAsked
         default: .denied
@@ -30,14 +44,14 @@ final class Microphone {
     }
     private let tap = MicrophoneTap()
     private let levels = LevelWatchers()
-    private var capture: MicrophoneCapture
+    private var capture: any MicrophoneCaptureSource
     private var device: AudioDeviceID?
     private var lifecycle = MicrophoneLifecycle()
     private var users: Set<User> = []
     private var pendingStart: StartSignal?
 
     init() {
-        capture = MicrophoneCapture(tap: tap.block, demand: MicrophoneDemand())
+        capture = Self.captureFactory(tap, MicrophoneDemand())
     }
 
     /// Builds the engine for this microphone now, off the main thread, when the microphone is allowed.
@@ -47,6 +61,11 @@ final class Microphone {
     }
 
     func requestAccess(device: @autoclosure () -> AudioDeviceID?) async -> Bool {
+        if let requestOverride = Self.requestOverride {
+            let granted = await requestOverride()
+            if granted { use(device()) }
+            return granted
+        }
         let granted = await AVCaptureDevice.requestAccess(for: .audio)
         if granted { use(device()) }
         return granted
@@ -184,7 +203,7 @@ final class Microphone {
     }
 
     private func sync(onFailure: (@Sendable (MicrophoneError) -> Void)? = nil) {
-        let allowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        let allowed = Self.access == .allowed
         let demand = MicrophoneDemand(
             device: device, lifecycle: lifecycle.demand(allowed: allowed, active: !users.isEmpty))
         capture.want(demand)
@@ -202,7 +221,7 @@ final class Microphone {
     private func replaceCapture() {
         let old = capture
         old.drop()
-        capture = MicrophoneCapture(tap: tap.block, demand: MicrophoneDemand())
+        capture = Self.captureFactory(tap, MicrophoneDemand())
         Task { try? await old.sync() }
     }
 }

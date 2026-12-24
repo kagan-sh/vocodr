@@ -5,7 +5,7 @@ import VocodrCore
 /// The window of the pill or the square: never key, so the front app gets the Cmd-V. Larger than what it
 /// shows, so that can grow and move; its clear part lets clicks through only while `ignoresMouseEvents`
 /// is never set, even to false.
-final class FloatingPanel: NSPanel {
+class FloatingPanel: NSPanel {
     private static let snapDuration = 0.2
     private static let dragDeadzone = 3.0
 
@@ -248,6 +248,25 @@ final class FloatingPanel: NSPanel {
                 self.onFrameChange?()
             }
         }
+    }
+
+    func unseen() -> FloatingPanel {
+        #if DEBUG
+            if HeadlessPanel.isActive {
+                let panel = HeadlessPanel(
+                    content: contentView ?? NSView(), size: frame.size, bottomInset: bottomInset, pillSize: pillSize,
+                    home: home)
+                panel.onMove = onMove
+                panel.onRecenter = onRecenter
+                panel.onDragEnd = onDragEnd
+                panel.onClick = onClick
+                panel.onPress = onPress
+                panel.onFrameChange = onFrameChange
+                panel.alphaValue = alphaValue
+                return panel
+            }
+        #endif
+        return self
     }
 }
 

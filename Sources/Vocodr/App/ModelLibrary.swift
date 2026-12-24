@@ -16,14 +16,16 @@ final class ModelLibrary {
 
     @ObservationIgnored var onChange: @MainActor () -> Void = {}
     @ObservationIgnored private let preferences: Preferences
+    @ObservationIgnored private let downloadsEnabled: Bool
     @ObservationIgnored private var queue: [String] = []
     @ObservationIgnored private var running: (id: String, task: Task<Void, Never>)?
     @ObservationIgnored private var speed: [String: (start: ContinuousClock.Instant, bytes: Int64)] = [:]
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "models")
 
-    init(catalog: Catalog, preferences: Preferences) {
+    init(catalog: Catalog, preferences: Preferences, downloadsEnabled: Bool = true) {
         self.catalog = catalog
         self.preferences = preferences
+        self.downloadsEnabled = downloadsEnabled
     }
 
     static func bundledCatalog() throws -> Catalog {
@@ -64,14 +66,14 @@ final class ModelLibrary {
         let installed = await Self.scan(catalog)
         shelf = ModelShelf(installed: installed)
         logger.info("installed: \(installed.sorted().joined(separator: ", "), privacy: .public)")
-        if !catalog.entries(of: .hearing).contains(where: isReady) {
+        if downloadsEnabled, !catalog.entries(of: .hearing).contains(where: isReady) {
             download(preferences.hearingModel)
         }
         onChange()
     }
 
     func download(_ id: String) {
-        guard let entry = catalog.entry(id), shelf.begin(entry) else { return }
+        guard downloadsEnabled, let entry = catalog.entry(id), shelf.begin(entry) else { return }
         queue.append(id)
         startNext()
     }

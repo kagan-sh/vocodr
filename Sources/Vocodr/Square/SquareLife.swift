@@ -115,7 +115,7 @@ final class SquareLife {
     }
 
     private var canAnimate: Bool {
-        isSeen && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        isSeen && !DesktopHost.shared.current.reduceMotion
             && !ProcessInfo.processInfo.isLowPowerModeEnabled
     }
 
@@ -150,13 +150,13 @@ final class SquareLife {
         guard let face else { return nil }
         let now = CACurrentMediaTime()
         mind.advance(to: now)
-        let reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let reducesMotion = DesktopHost.shared.current.reduceMotion
         let isLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         let isOnBattery = Self.isOnBattery
         let limits = SquareLimits(
             reducesMotion: reducesMotion, isLowPower: isLowPower, isOnBattery: isOnBattery,
             secondsSinceKey: face == .resting
-                ? CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) : .infinity)
+                ? DesktopHost.shared.current.secondsSinceLastKey() : .infinity)
         let isDozing = face == .resting && now - lastUse > SquareTricks.dozesAfter
         view.bouncesDots = face == .thinking && !reducesMotion
         if reducesMotion { return stillStep(face) }

@@ -116,7 +116,7 @@ final class CallModeController {
         annotation.beginCall()
         let cue = voice.play(.call)
         if preferences.tapsOnListen {
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            Haptics.perform(.levelChange)
         }
         detector.reset()
         probe.reset()
@@ -147,7 +147,7 @@ final class CallModeController {
         line = CallMicrophone()
         phase = nil
         if preferences.tapsOnListen {
-            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            Haptics.perform(.levelChange)
         }
     }
 
@@ -206,7 +206,7 @@ final class CallModeController {
         }
     }
 
-    private func runLoop(session: Int, with transcriber: Transcriber) async {
+    private func runLoop(session: Int, with transcriber: any Transcribing) async {
         let origin = ContinuousClock.now
         while !Task.isCancelled, session == sessionID, isActive {
             if line.claimOpening() {
@@ -216,7 +216,7 @@ final class CallModeController {
             guard !Task.isCancelled, session == sessionID, isActive else { break }
             guard line.isOpen else { continue }
 
-            let secureInput = IsSecureEventInputEnabled()
+            let secureInput = DesktopHost.shared.current.secureInput
             if securePause.update(secureInput: secureInput) {
                 dictation.showNotice(PasteRefusal.secureInput.message)
             }
@@ -284,7 +284,7 @@ final class CallModeController {
         }
     }
 
-    private func commitAtLimit(session: Int, with transcriber: Transcriber) async -> Bool {
+    private func commitAtLimit(session: Int, with transcriber: any Transcribing) async -> Bool {
         let limit = TakeLimit(sampleRate: ASRConstants.sampleRate)
         guard detector.isCapturing, limit.isFull(count: microphone.bufferedSampleCount) else { return false }
         probe.extendToEnd()
@@ -294,7 +294,7 @@ final class CallModeController {
         return true
     }
 
-    private func commitTurn(session: Int, with transcriber: Transcriber) async {
+    private func commitTurn(session: Int, with transcriber: any Transcribing) async {
         let (heard, samples, first) = probe.takeTurn()
         guard !samples.isEmpty else {
             if session == sessionID, isActive { phase = restingPhase }
@@ -383,7 +383,7 @@ final class CallModeController {
             posted = true
             try await Task.sleep(for: PasteTiming.waitBeforeReturn(for: message))
             guard session == self.sessionID, !Task.isCancelled, self.isActive else { return }
-            if let app, NSWorkspace.shared.frontmostApplication != app { throw PasteRefusal.targetChanged }
+            if let app, DesktopHost.shared.current.frontApp() != app { throw PasteRefusal.targetChanged }
             do {
                 try self.paster.pressReturn()
             } catch {

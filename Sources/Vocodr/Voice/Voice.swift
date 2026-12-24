@@ -44,7 +44,9 @@ final class Voice {
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private(set) var engine: (any SpeechEngine)?
     @ObservationIgnored let exports = VoiceExports()
-    @ObservationIgnored private let player = SpeechPlayer()
+    @ObservationIgnored private let player: any SpeechOutput
+    @ObservationIgnored private let engineFactory: (CatalogEntry, Catalog) -> any SpeechEngine
+    @ObservationIgnored private let ready: (CatalogEntry) -> Bool
     @ObservationIgnored private var restarts = RestartGuard()
     @ObservationIgnored private var restart: Task<Void, Never>?
     @ObservationIgnored private var speaker: AudioDeviceID?
@@ -53,9 +55,16 @@ final class Voice {
     @ObservationIgnored private var broken: Set<String> = []
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "voice")
 
-    init(preferences: Preferences, library: ModelLibrary) {
+    init(
+        preferences: Preferences, library: ModelLibrary, speech: (any SpeechOutput)? = nil,
+        engine: ((CatalogEntry, Catalog) -> any SpeechEngine)? = nil,
+        ready: ((CatalogEntry) -> Bool)? = nil
+    ) {
         self.preferences = preferences
         self.library = library
+        player = speech ?? SpeechPlayer()
+        engineFactory = engine ?? { Voice.engine(for: $0, in: $1) }
+        self.ready = ready ?? { library.isReady($0) }
         player.use(pace: preferences.pace.rawValue)
     }
 
@@ -81,7 +90,7 @@ final class Voice {
     func refresh() {
         let catalog = library.catalog
         let pick = VoicePick.choose(preferred: preferences.voiceModel, catalog: catalog) {
-            library.isReady($0) && !broken.contains($0.id)
+            ready($0) && !broken.contains($0.id)
         }
         self.pick = pick
         pickNotice = Self.notice(for: pick, catalog: catalog, broken: broken, installed: library.shelf.installed)
@@ -187,7 +196,7 @@ final class Voice {
     }
 
     private func start(_ entry: CatalogEntry) {
-        let engine = Self.engine(for: entry, in: library.catalog)
+        let engine = engineFactory(entry, library.catalog)
         self.engine = engine
         phase = .loading
         player.use(sampleRate: engine.sampleRate)

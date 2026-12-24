@@ -75,6 +75,9 @@ final class SquareWindow {
                 MainActor.assumeIsolated { self?.followSettings() }
             },
         ]
+        #if DEBUG
+            Headless.shared.square = self
+        #endif
     }
 
     func applyLook() {
@@ -193,7 +196,7 @@ final class SquareWindow {
             guard let self else { return }
             if callMode.isActive { callMode.toggleLock() } else if face == .resting { life.smile() }
         }
-        return panel
+        return panel.unseen()
     }
 
     private func followDrag() {
@@ -276,4 +279,13 @@ final class SquareWindow {
         }
         life.hear(level, as: shown)
     }
+
+    #if DEBUG
+        var headlessFace: SquareFace? { face }
+        var headlessPill: Pill { pill }
+        var headlessStays: Bool { stays }
+        var headlessView: SquareView { view }
+        var headlessPanel: FloatingPanel { window.panel }
+        var headlessAway: Bool { flight.isAway }
+    #endif
 }

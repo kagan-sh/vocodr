@@ -80,7 +80,10 @@
 # +81: Call Mode names the speaking agent in its sign and pill, speaker colours reach 4.5:1, and one size scale.
 # +89: words with times: Transcript in Core, a Transcript from the hearing model, and the dictionary run when words are composed.
 # +1452: talk and draw: sample clock, crop, numbered marks and photos, capture timeout, paste checks, drawing layer, messages, kept takes, settings and Call Mode turns.
-total 17017
+# +1392: headless test mode: debug-only fakes, control socket and offscreen render, with desktop, key,
+# voice and panel seams.
+# +584: sound in, hearing, annotation surface, paste and desktop seams for headless dictation and Call Mode.
+total 19013
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 # +3: the microphone opens after the cue, which it would hear as a word.
@@ -93,9 +96,18 @@ file Sources/Vocodr/Dictation/CallModeController.swift 421
 # +3: a take that reaches the length limit finishes and pastes like a release.
 # +1: dictation and dub compose their words through the transcript and dictionary.
 # +38: talk and draw begins, finishes and cancels takes with marks and messages.
-file Sources/Vocodr/Dictation/Dictation.swift 423
+# +6: hearing availability and loader seams for scripted or real transcribers.
+file Sources/Vocodr/Dictation/Dictation.swift 435
 # +6: the Talk and draw toggle in General settings.
-file Sources/Vocodr/Settings/SettingsView.swift 306
+# +9: initial page argument so each settings page can be rendered offscreen.
+file Sources/Vocodr/Settings/SettingsView.swift 330
 # +33: Voice tracks active SpeakingState, resolves per-utterance voice overrides with fallback, and supports skipCurrent.
 # +4: a reply that starts from silence plays its cue, and Call Mode can wait for one.
-file Sources/Vocodr/Voice/Voice.swift 330
+# +9: speech output, engine factory and pick-availability seams for the headless voice.
+file Sources/Vocodr/Voice/Voice.swift 360
+# +58: annotation surface seam for headless runs without panels, permissions or screen capture.
+file Sources/Vocodr/Annotate/AnnotationSession.swift 360
+# +10: part B headless controls (audio, hearing, marks, desktop).
+file Sources/Vocodr/Headless/HeadlessControl.swift 310
+# +33: part B paste, return, annotation and locked-tab defaults on the fake desktop.
+file Sources/Vocodr/Headless/HeadlessDesktop.swift 360

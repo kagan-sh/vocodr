@@ -10,7 +10,7 @@ final class FloatingWindow {
     private static let easeOut = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
     private static let easeIn = CAMediaTimingFunction(controlPoints: 0.4, 0, 1, 1)
 
-    private(set) lazy var panel = makePanel()
+    private(set) lazy var panel = makePanel().unseen()
     private(set) var isFadingOut = false
     private var fadeGeneration: UInt64 = 0
     private let makePanel: () -> FloatingPanel
@@ -40,7 +40,7 @@ final class FloatingWindow {
             if !panel.isOnActiveSpace {
                 logger.notice("pill pinned to another Space; a new window joins every Space")
                 panel.orderOut(nil)
-                panel = makePanel()
+                panel = makePanel().unseen()
                 panel.alphaValue = 0
                 panel.show(at: position())
             }

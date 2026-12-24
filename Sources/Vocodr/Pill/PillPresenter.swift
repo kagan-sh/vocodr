@@ -37,7 +37,7 @@ final class PillPresenter {
         }
         switch pill {
         case .listening:
-            if dictation.cancelTake() { AccessibilityNotification.Announcement("Cancelled").post() }
+            if dictation.cancelTake() { Announcement.post("Cancelled") }
         case .sending: dictation.cancelSend()
         case .speaking:
             switch escapeGesture.press(at: time) {
@@ -46,7 +46,7 @@ final class PillPresenter {
             }
         case .call:
             callMode.stop()
-            AccessibilityNotification.Announcement("Call mode ended").post()
+            Announcement.post("Call mode ended")
         case .idle, .working, .message: voice.stop()
         }
     }
@@ -209,25 +209,25 @@ final class PillPresenter {
 
     private func announce(from previous: Pill, to next: Pill, wasListening: Bool) {
         if case .listening(let mode) = next, wasListening {
-            AccessibilityNotification.Announcement(mode == .dub ? "Dub mode" : "Text mode").post()
+            Announcement.post(mode == .dub ? "Dub mode" : "Text mode")
         } else if case .speaking(let prev) = previous, case .speaking(let curr) = next, prev.speaker == curr.speaker {
             if curr.queued > prev.queued {
-                AccessibilityNotification.Announcement("\(curr.queued) waiting").post()
+                Announcement.post("\(curr.queued) waiting")
             }
         } else if case .call(let previousPhase, let previousNotice, let previousLock, _) = previous,
             case .call(let currentPhase, let currentNotice, let currentLock, _) = next
         {
             if let change = Pill.muteAnnouncement(from: previousPhase, to: currentPhase) {
-                AccessibilityNotification.Announcement(change).post()
+                Announcement.post(change)
             } else if currentNotice != previousNotice, let currentNotice {
-                AccessibilityNotification.Announcement(currentNotice).post()
+                Announcement.post(currentNotice)
             } else if currentLock != previousLock {
-                AccessibilityNotification.Announcement(Pill.lockAnnouncement(currentLock)).post()
+                Announcement.post(Pill.lockAnnouncement(currentLock))
             } else if let speech = Pill.callSpeechAnnouncement(from: previous, to: next) {
-                AccessibilityNotification.Announcement(speech).post()
+                Announcement.post(speech)
             }
         } else if let announcement = next.announcement {
-            AccessibilityNotification.Announcement(announcement).post()
+            Announcement.post(announcement)
         }
     }
 

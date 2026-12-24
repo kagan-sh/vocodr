@@ -44,10 +44,10 @@ final class SquareFlight {
         }
         switch face {
         case .hearing:
-            guard let app = NSWorkspace.shared.frontmostApplication, app != .current else { return }
+            guard let app = DesktopHost.shared.current.frontApp(), !app.isCurrent else { return }
             search?.cancel()
             search = Task { [weak self] in
-                let found = await TypingPlace.find(in: app.processIdentifier)
+                let found = await TypingPlace.find(in: app.processID)
                 guard !Task.isCancelled, let self else { return }
                 place = found
                 flyOut()
@@ -100,7 +100,7 @@ final class SquareFlight {
     }
 
     private func flyOut() {
-        let screens = NSScreen.screens
+        let screens = DesktopHost.shared.current.screens()
         let whole = CGSize(
             width: view.bodySize.width / 2 + view.signReach, height: view.bodySize.height)
         guard !Self.isStill, let place,
@@ -148,7 +148,7 @@ final class SquareFlight {
     private static func quiet(after seconds: Double) async -> Bool {
         try? await Task.sleep(for: .seconds(seconds))
         while !Task.isCancelled,
-            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < typingPause
+            DesktopHost.shared.current.secondsSinceLastKey() < typingPause
         {
             try? await Task.sleep(for: .seconds(typingPause))
         }
@@ -156,6 +156,6 @@ final class SquareFlight {
     }
 
     private static var isStill: Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled
+        DesktopHost.shared.current.reduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled
     }
 }
