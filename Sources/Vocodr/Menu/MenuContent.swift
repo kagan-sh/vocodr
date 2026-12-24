@@ -38,8 +38,12 @@ struct MenuContent: View {
             Button("Stop Speaking") { voice.stop() }
                 .badge(Text("esc"))
         }
-        if dictation.canPasteLast {
-            Button("Paste Last Dictation") { dictation.pasteLast() }
+        if dictation.canPasteKept {
+            Menu("Paste Last Dictation") {
+                ForEach(dictation.kept.entries) { entry in
+                    Button(entry.take.label) { dictation.paste(entry) }
+                }
+            }
         }
         Divider()
         voicePicker

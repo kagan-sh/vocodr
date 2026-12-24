@@ -40,7 +40,7 @@ final class Dictation {
     @ObservationIgnored var onWillBeginTake: (() -> Void)?
     /// The hearing model loaded or loading now.
     private(set) var hearing: CatalogEntry?
-    var kept: KeptTake?
+    var kept = KeptTakes()
     @ObservationIgnored private var gesture = HotkeyGesture()
     @ObservationIgnored private let paster: Paster
     @ObservationIgnored private var slot: ShortcutSlot?
@@ -226,7 +226,7 @@ final class Dictation {
             if mode == .dub {
                 await dub(samples, with: transcriber)
             } else {
-                await paste(.audio(samples), with: transcriber)
+                await paste(.audio(samples), as: nil, with: transcriber)
             }
         }
     }
@@ -250,35 +250,35 @@ final class Dictation {
         return true
     }
 
-    var canPasteLast: Bool {
-        guard kept != nil, transcriber != nil, transcription == nil else { return false }
+    var canPasteKept: Bool {
+        guard !kept.entries.isEmpty, transcriber != nil, transcription == nil else { return false }
         switch status {
         case .ready, .notice: return true
         case .loading, .starting, .recording, .transcribing, .sending, .failed: return false
         }
     }
 
-    func pasteLast() {
-        guard canPasteLast, let kept, let transcriber else { return }
+    func paste(_ entry: KeptTakes.Entry) {
+        guard canPasteKept, let transcriber else { return }
         outputMode = .text
         status = .transcribing
         transcription = Task {
             defer { transcription = nil }
-            await paste(kept, with: transcriber)
+            await paste(entry.take, as: entry.id, with: transcriber)
         }
     }
 
-    private func paste(_ take: KeptTake, with transcriber: Transcriber) async {
+    private func paste(_ take: KeptTake, as id: Int?, with transcriber: Transcriber) async {
         let addsVoiceLine = preferences.addsVoiceLine
         let dictionary = preferences.dictionary
-        let (kept, outcome) = await take.paste(
+        let (left, outcome) = await take.paste(
             transcribe: {
                 PasteText.compose(
                     try await transcriber.transcribe($0, dictionary: dictionary), addingVoiceLine: addsVoiceLine)
             },
             paste: deliver
         )
-        self.kept = kept
+        if let id { kept.update(id, to: left) } else if let left { kept.add(left) }
         switch outcome {
         case .pasted: sendAfterPasting()
         case .heardNothing: show("Heard nothing.")
@@ -288,16 +288,16 @@ final class Dictation {
     }
 
     private func dub(_ samples: [Float], with transcriber: Transcriber) async {
-        kept = .audio(samples)
+        let id = kept.add(.audio(samples))
         let dictionary = preferences.dictionary
         do {
             let text = try await transcriber.transcribe(samples, dictionary: dictionary).trimmingCharacters(
                 in: .whitespacesAndNewlines)
             guard !text.isEmpty else {
-                kept = nil
+                kept.update(id, to: nil)
                 return show("Heard nothing.")
             }
-            kept = .text(text)
+            kept.update(id, to: .text(text))
             let url = try await voice.exportTemporaryDub(text, tone: .normal)
             try await deliverFile(url)
             if status == .transcribing { status = .ready }

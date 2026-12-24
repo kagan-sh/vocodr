@@ -282,7 +282,7 @@ final class CallModeController {
             guard session == sessionID, !Task.isCancelled else { return }
             if refusal == .secureInput { _ = securePause.update(secureInput: true) }
             if let composed {
-                dictation.kept = .text(composed)
+                dictation.kept.add(.text(composed))
                 dictation.showNotice("\(refusal.message) \(Dictation.keptNotice)")
             } else {
                 dictation.showNotice(refusal.message)

@@ -33,3 +33,41 @@ public enum KeptTake: Equatable, Sendable {
         }
     }
 }
+
+extension KeptTake {
+    private static let longestLabel = 48
+
+    public var label: String {
+        guard case .text(let text) = self else { return "Not transcribed yet" }
+        let words = text.replacing(PasteText.voiceLine, with: "").split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        return words.count > Self.longestLabel ? "\(words.prefix(Self.longestLabel - 1))…" : words
+    }
+}
+
+public struct KeptTakes: Sendable {
+    public struct Entry: Identifiable, Sendable {
+        public let id: Int
+        public fileprivate(set) var take: KeptTake
+    }
+
+    public static let most = 3
+
+    public private(set) var entries: [Entry] = []
+    private var added = 0
+
+    public init() {}
+
+    @discardableResult
+    public mutating func add(_ take: KeptTake) -> Int {
+        added += 1
+        entries.insert(Entry(id: added, take: take), at: 0)
+        entries = Array(entries.prefix(Self.most))
+        return added
+    }
+
+    public mutating func update(_ id: Int, to take: KeptTake?) {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+        if let take { entries[index].take = take } else { entries.remove(at: index) }
+    }
+}

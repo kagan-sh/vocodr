@@ -59,3 +59,31 @@ struct KeptTakeTests {
         }
     }
 }
+
+struct KeptTakesTests {
+    @Test func keepsTheLastThreeNewestFirst() {
+        var kept = KeptTakes()
+        for text in ["one", "two", "three", "four"] { kept.add(.text(text)) }
+        #expect(kept.entries.map(\.take) == [.text("four"), .text("three"), .text("two")])
+        #expect(Set(kept.entries.map(\.id)).count == 3)
+    }
+
+    @Test func aTakeKeepsItsPlaceWhenItGetsItsWords() {
+        var kept = KeptTakes()
+        let first = kept.add(.audio([0.1]))
+        kept.add(.text("two"))
+        kept.update(first, to: .text("one"))
+        #expect(kept.entries.map(\.take) == [.text("two"), .text("one")])
+        kept.update(first, to: nil)
+        #expect(kept.entries.map(\.take) == [.text("two")])
+    }
+
+    @Test(arguments: [
+        (KeptTake.audio([0.1]), "Not transcribed yet"),
+        (.text("Fix the\n  build. \(PasteText.voiceLine)"), "Fix the build."),
+        (.text(String(repeating: "a", count: 60)), String(repeating: "a", count: 47) + "…"),
+    ])
+    func labelsATakeByItsWords(_ take: KeptTake, _ label: String) {
+        #expect(take.label == label)
+    }
+}
