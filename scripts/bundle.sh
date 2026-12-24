@@ -16,8 +16,7 @@ sign() {
   fi
 }
 
-swift build -c "$config" --product Vocodr
-swift build -c "$config" --product VocodrCLI
+swift build -c "$config"
 bin="$(swift build -c "$config" --show-bin-path)"
 
 rm -rf "$app"
