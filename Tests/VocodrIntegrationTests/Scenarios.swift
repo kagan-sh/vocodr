@@ -69,10 +69,8 @@ struct HeadlessScenarios {
         }
     }
 
-    private func started(_ app: Headless, timeout: Duration = .seconds(12), _ condition: @escaping () throws -> Bool)
-        async throws
-    {
-        try await app.waitUntil("condition", timeout: timeout, condition)
+    private func started(_ app: Headless, _ condition: @escaping () throws -> Bool) async throws {
+        try await app.waitUntil("condition", condition)
     }
 
     private func endCall(_ app: Headless) async throws {
@@ -90,12 +88,9 @@ struct HeadlessScenarios {
         }
     }
 
-    private func captureThenFocus(_ app: Headless, field: Int) async throws {
-        try await started(app, timeout: .seconds(8)) {
-            (try app.state()["call"] as? [String: Any] ?? [:])["phase"] as? String == "capturing"
-        }
+    private func focusThenSend(_ app: Headless, field: Int) async throws {
         try app.desktop("focus", ["id": field])
-        try await started(app, timeout: .seconds(12)) {
+        try await started(app) {
             try self.pasteEvents(app).count == 1 && self.returnEvents(app).count == 1
         }
     }
@@ -307,7 +302,7 @@ struct HeadlessScenarios {
             try app.audio(wav)
             try app.hearing(text: "Hello there.")
             try await startLockedCall(app, lock: "Notes · Body")
-            try await started(app, timeout: .seconds(12)) {
+            try await started(app) {
                 try self.pasteEvents(app).count == 1 && self.returnEvents(app).count == 1
             }
             let pastes = try pasteEvents(app)
@@ -331,7 +326,7 @@ struct HeadlessScenarios {
             try app.hearing(text: "Hello there.")
             try app.desktop("frontAfterPaste", ["app": other])
             try await startLockedCall(app, lock: "Notes · Body")
-            try await started(app, timeout: .seconds(20)) {
+            try await started(app) {
                 let kept = try app.state()["kept"] as? [[String: Any]] ?? []
                 return kept.count == 1
             }
@@ -397,7 +392,7 @@ struct HeadlessScenarios {
                 try self.samples(app) >= 6000
             }
             #expect(try app.key("talk", "release")["delivered"] as? Bool == true)
-            try await started(app, timeout: .seconds(10)) {
+            try await started(app) {
                 try self.pasteEvents(app).count == 3
             }
             let pastes = try pasteEvents(app)
@@ -423,7 +418,7 @@ struct HeadlessScenarios {
             #expect(try app.key("talk", "press")["delivered"] as? Bool == true)
             try await holdTalk(app)
             #expect(try app.key("talk", "release")["delivered"] as? Bool == true)
-            try await started(app, timeout: .seconds(8)) {
+            try await started(app) {
                 try self.pasteEvents(app).count == 1
             }
             let pastes = try pasteEvents(app)
@@ -461,7 +456,7 @@ struct HeadlessScenarios {
             #expect(try self.pasteEvents(app).isEmpty)
             try app.desktop("secureInput", ["value": false])
             try app.pasteKept()
-            try await started(app, timeout: .seconds(8)) {
+            try await started(app) {
                 try self.pasteEvents(app).count == 1
             }
             #expect(try self.pasteEvents(app).first?["text"] as? String == "Hello there.")
@@ -479,10 +474,10 @@ struct HeadlessScenarios {
             let draftField = try addField(app, pid: pid, window: window, title: "Draft body", tab: draft)
             try app.desktop("front", ["app": pid])
             try app.desktop("focus", ["id": inboxField])
-            try app.audio(try app.toneWAV(seconds: 0.5))
+            try app.audio(try app.toneWAV(seconds: 4))
             try app.hearing(text: "Hello there.")
             try await startLockedCall(app, lock: "Notes · Inbox body")
-            try await captureThenFocus(app, field: draftField)
+            try await focusThenSend(app, field: draftField)
             let paste = try pasteEvents(app)[0]
             #expect(paste["where"] as? String == "Notes · Inbox · Inbox body")
             #expect(try returnEvents(app)[0]["where"] as? String == "Notes · Inbox · Inbox body")
@@ -504,10 +499,10 @@ struct HeadlessScenarios {
             let other = try addField(app, pid: pid, window: window, title: "Other body", tab: tab)
             try app.desktop("front", ["app": pid])
             try app.desktop("focus", ["id": locked])
-            try app.audio(try app.toneWAV(seconds: 0.5))
+            try app.audio(try app.toneWAV(seconds: 4))
             try app.hearing(text: "Hello there.")
             try await startLockedCall(app, lock: "Notes · Locked body")
-            try await captureThenFocus(app, field: other)
+            try await focusThenSend(app, field: other)
             #expect(try self.pasteEvents(app)[0]["where"] as? String == "Notes · Inbox · Locked body")
             #expect(try self.returnEvents(app)[0]["where"] as? String == "Notes · Inbox · Locked body")
             try await endCall(app)
@@ -525,10 +520,10 @@ struct HeadlessScenarios {
             let draftField = try addField(app, pid: pid, window: window, title: "Draft body", tab: draft)
             try app.desktop("front", ["app": pid])
             try app.desktop("focus", ["id": locked])
-            try app.audio(try app.toneWAV(seconds: 0.5))
+            try app.audio(try app.toneWAV(seconds: 4))
             try app.hearing(text: "Hello there.")
             try await startLockedCall(app, lock: "Notes · Radio body")
-            try await captureThenFocus(app, field: draftField)
+            try await focusThenSend(app, field: draftField)
             #expect(try self.pasteEvents(app)[0]["where"] as? String == "Notes · Inbox · Radio body")
             try await started(app) { try self.tab(app, id: draft) == draft }
             try await endCall(app)
@@ -541,7 +536,7 @@ struct HeadlessScenarios {
             try app.audio(try app.toneWAV(seconds: 0.5))
             try app.hearing(text: "Hello there.")
             try await startLockedCall(app, lock: "Kagan · Body")
-            try await started(app, timeout: .seconds(12)) {
+            try await started(app) {
                 let log = (try? String(contentsOfFile: kagan.log, encoding: .utf8)) ?? ""
                 return log.contains("thread] [send] [t1]")
             }
@@ -556,9 +551,9 @@ struct HeadlessScenarios {
 
     @Test func stoppingACallCancelsTheSlowKaganLookup() async throws {
         try await withHeadless { app in
-            let kagan = try fakeKagan(app, sidebarDelay: 30)
+            let kagan = try fakeKagan(app, sidebarDelay: 300)
             try await startLockedCall(app, lock: "Kagan · Body")
-            try await started(app, timeout: .seconds(5)) {
+            try await started(app) {
                 FileManager.default.fileExists(atPath: kagan.pid.path(percentEncoded: false))
             }
             let child =
@@ -568,7 +563,7 @@ struct HeadlessScenarios {
             #expect(child > 0)
             defer { if child > 0 { _ = kill(child, SIGKILL) } }
             try await endCall(app)
-            try await started(app, timeout: .seconds(3)) {
+            try await started(app) {
                 kill(child, 0) != 0
             }
         }

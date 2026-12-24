@@ -119,7 +119,7 @@
             tasks[line] = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(2))
                 guard !Task.isCancelled, let self, let onEvent = self.onEvent else { return }
-                onEvent(.audio(line: line, samples: [Float](repeating: 0, count: Int(self.sampleRate * 4))))
+                onEvent(.audio(line: line, samples: [Float](repeating: 0, count: Int(self.sampleRate * 60))))
                 onEvent(.finished(line: line))
                 self.tasks[line] = nil
             }

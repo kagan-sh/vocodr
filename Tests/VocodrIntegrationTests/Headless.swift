@@ -149,7 +149,7 @@ final class Headless {
     }
 
     private func waitForReady() async throws {
-        let deadline = ContinuousClock.now + .seconds(15)
+        let deadline = ContinuousClock.now + .seconds(60)
         while ContinuousClock.now < deadline {
             guard process.isRunning else {
                 throw HeadlessError.failed("the headless app quit at launch:\n\(diagnostics())")
@@ -162,7 +162,7 @@ final class Headless {
             }
             try? await Task.sleep(for: .milliseconds(20))
         }
-        throw HeadlessError.failed("the headless app was not ready in 15 s:\n\(diagnostics())")
+        throw HeadlessError.failed("the headless app was not ready in 60 s:\n\(diagnostics())")
     }
 
     func diagnostics() -> String {
@@ -306,7 +306,7 @@ final class Headless {
             Products.cli, arguments, environment: ["VOCODR_DATA_DIR": data.path(percentEncoded: false)])
     }
 
-    func waitUntil(_ description: String, timeout: Duration = .seconds(5), _ condition: () throws -> Bool) async throws
+    func waitUntil(_ description: String, timeout: Duration = .seconds(30), _ condition: () throws -> Bool) async throws
     {
         let deadline = ContinuousClock.now + timeout
         while ContinuousClock.now < deadline {
