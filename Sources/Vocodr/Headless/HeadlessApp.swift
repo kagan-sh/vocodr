@@ -247,6 +247,7 @@
                 "pillWidth": panel.pillFrame.size.width,
                 "pillHeight": panel.pillFrame.size.height,
                 "visible": panel.isVisible,
+                "moving": panel.isMoving,
                 "away": square.headlessAway,
             ]
         }

@@ -105,6 +105,7 @@ class FloatingPanel: NSPanel {
 
     func reconfigure(size: CGSize, pillSize: CGSize, bottomInset: Double, position: PillPosition?) {
         guard size != frame.size || pillSize != self.pillSize || bottomInset != self.bottomInset else { return }
+        stopMoving()
         self.pillSize = pillSize
         self.bottomInset = bottomInset
         setFrame(NSRect(origin: frame.origin, size: size), display: true)

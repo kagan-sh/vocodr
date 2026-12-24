@@ -202,6 +202,21 @@ struct HeadlessScenarios {
         }
     }
 
+    @Test func aSizeChangedInFlightOutlastsTheFlight() async throws {
+        try await withHeadless { app in
+            @MainActor func square() throws -> [String: Any] { try app.state()["square"] as? [String: Any] ?? [:] }
+            let regular = try #require(try square()["width"] as? Double)
+            _ = try app.setting("squareStaysOnScreen", true)
+            try await app.waitUntil("the square in flight") { try square()["moving"] as? Bool == true }
+            _ = try app.setting("squareSize", SquareSize.large.rawValue)
+            try await app.waitUntil("the large square at rest") {
+                let now = try square()
+                return now["size"] as? String == SquareSize.large.rawValue && now["moving"] as? Bool == false
+            }
+            #expect(try square()["width"] as? Double == regular * SquareSize.large.scale)
+        }
+    }
+
     @Test func squareColoursSizesAndFirstLook() async throws {
         try await withHeadless { app in
             let first = try app.state()
