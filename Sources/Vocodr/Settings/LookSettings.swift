@@ -10,6 +10,14 @@ struct LookSettings: View {
                 Text("Pill").tag(Look.pill)
                 Text("Floating square").tag(Look.square)
             }
+            if preferences.look == .pill, preferences.pillPosition != nil {
+                LabeledContent {
+                    Button("Reset Pill Position") { preferences.pillPosition = nil }
+                } label: {
+                    Text("Pill position")
+                    Text("Double-click the pill to recenter it too")
+                }
+            }
             if preferences.look == .square {
                 Toggle(isOn: $preferences.squareStaysOnScreen) {
                     Text("Keep it on screen")

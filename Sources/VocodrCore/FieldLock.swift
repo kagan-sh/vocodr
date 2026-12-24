@@ -21,6 +21,8 @@ public struct LockName: Equatable, Sendable {
     public var spoken: String {
         place.map { "\(app), \($0)" } ?? app
     }
+
+    public var unlockTitle: String { "Unlock from \(app)" }
 }
 
 public enum LockedDelivery {

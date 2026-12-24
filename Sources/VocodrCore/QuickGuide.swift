@@ -44,7 +44,13 @@ public struct QuickGuideItem: Identifiable, Equatable, Sendable {
                 number: "04",
                 title: "Custom Words & Pill",
                 detail:
-                    "Teach spellings with vocodr dict add or Settings > Dictionary. Drag the pill anywhere; double-click to recenter. Settings can swap it for a floating square."
+                    "Teach spellings with vocodr dict add or Settings > Dictionary. Drag the pill anywhere; double-click to recenter."
+            ),
+            Self(
+                id: "floating-square",
+                number: "05",
+                title: "Floating Square",
+                detail: "In Settings > General, swap the pill for a floating square. \(Look.square.sentence)"
             ),
         ]
     }

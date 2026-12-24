@@ -80,6 +80,15 @@ struct PreferencesTests {
         #expect(again.pillPosition == PillPosition(x: 0.25, y: 0.75))
     }
 
+    @Test func choosingSquareKeepsFinishedSetupDismissed() {
+        let preferences = Preferences(store: store)
+        preferences.dismissedSetup = true
+        preferences.look = .square
+        let again = Preferences(store: store)
+        #expect(again.look == .square)
+        #expect(again.dismissedSetup)
+    }
+
     @Test func clearsPillPositionWhenReset() {
         let preferences = Preferences(store: store)
         preferences.pillPosition = PillPosition(x: 0.8, y: 0.2)

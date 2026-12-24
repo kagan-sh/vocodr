@@ -101,4 +101,15 @@ struct SetupTests {
     func pastePaneNameMatchesMacOSVersion(majorVersion: Int, expected: String) {
         #expect(SetupState.pastePaneName(macOSMajorVersion: majorVersion) == expected)
     }
+
+    @Test func lookChoicesDescribePillAndSquare() {
+        #expect(Look.allCases == [.pill, .square])
+        #expect(Look.pill.title == "Pill")
+        #expect(Look.square.title == "Floating square")
+        #expect(Look.pill.sentence == "A compact capsule that shows what Vocodr is doing.")
+        #expect(
+            Look.square.sentence
+                == "It flies beside the text field, shows its state on its own small sign, and hops off screen when idle."
+        )
+    }
 }

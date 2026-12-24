@@ -3,6 +3,21 @@ import Observation
 
 public enum Look: String, CaseIterable, Sendable {
     case pill, square
+
+    public var title: String {
+        switch self {
+        case .pill: "Pill"
+        case .square: "Floating square"
+        }
+    }
+
+    public var sentence: String {
+        switch self {
+        case .pill: "A compact capsule that shows what Vocodr is doing."
+        case .square:
+            "It flies beside the text field, shows its state on its own small sign, and hops off screen when idle."
+        }
+    }
 }
 
 /// The person's settings, saved in `UserDefaults`.
