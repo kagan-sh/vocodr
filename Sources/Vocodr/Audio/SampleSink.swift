@@ -15,10 +15,6 @@ final class SampleSink: Sendable {
     private let converter = AudioConverter()
     private let state = Mutex(State())
 
-    init(limit: TakeLimit? = nil) {
-        state.withLock { $0.limit = limit }
-    }
-
     @discardableResult
     func append(_ buffer: AVAudioPCMBuffer) -> Bool {
         let isFull = state.withLock { state in
@@ -53,13 +49,8 @@ final class SampleSink: Sendable {
         }
     }
 
-    var count: Int {
-        state.withLock { $0.clock.total }
-    }
-
-    var bufferedCount: Int {
-        state.withLock { $0.samples.count }
-    }
+    var count: Int { state.withLock { $0.clock.total } }
+    var bufferedCount: Int { state.withLock { $0.samples.count } }
 
     /// The last `seconds` heard so far, at the hearing model's rate.
     func suffix(seconds: Int) -> [Float] {
@@ -69,10 +60,6 @@ final class SampleSink: Sendable {
     func suffix(milliseconds: Int) -> [Float] {
         let count = max((milliseconds * ASRConstants.sampleRate) / 1000, 1)
         return state.withLock { Array($0.samples.suffix(count)) }
-    }
-
-    func trim(keepingSeconds: Int) {
-        trim(keepingMilliseconds: keepingSeconds * 1000)
     }
 
     func trim(keepingMilliseconds: Int) {
@@ -94,6 +81,13 @@ final class SampleSink: Sendable {
         state.withLock { state in
             let first = state.clock.start
             let removed = min(index, state.samples.count)
+            guard removed < state.samples.count else {
+                defer {
+                    state.samples.removeAll()
+                    state.clock.dropFirst(removed)
+                }
+                return (state.samples, first)
+            }
             defer {
                 state.samples.removeFirst(removed)
                 state.clock.dropFirst(removed)
