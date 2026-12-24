@@ -14,6 +14,7 @@ struct SentencesTests {
         ("It is done! Do you want more? Yes.", ["It is done!", "Do you want more?", "Yes."]),
         ("It costs 3.5 dollars.", ["It costs 3.5 dollars."]),
         ("Wait... what?", ["Okay, wait... what?"]),
+        ("I was going to... stop there.", ["I was going to... stop there."]),
         ("He said \"stop.\" Then he left.", ["He said \"stop.\"", "Then he left."]),
         ("The first line\nthe second line", ["The first line", "the second line"]),
         ("  lots   of\tspace.  ", ["Okay, lots of space."]),
