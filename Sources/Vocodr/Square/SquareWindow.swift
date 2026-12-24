@@ -13,7 +13,9 @@ final class SquareWindow {
         position: { [preferences] in preferences.squarePosition }, makePanel: { [unowned self] in makePanel() })
     private lazy var life = SquareLife(
         view: view, mood: { [preferences] in preferences.squareMood },
-        drift: { [weak self] in self?.drift() })
+        drift: { [weak self] in self?.drift() },
+        field: { [weak self] in self?.flight.watchingField },
+        squareFrame: { [weak self] in self?.window.panel.pillFrame })
     private lazy var flight = SquareFlight(
         view: view, panel: { [unowned self] in window.panel },
         savedHome: { [preferences] in preferences.squarePosition }, onLeft: { [weak self] in self?.hide() })
@@ -25,6 +27,7 @@ final class SquareWindow {
     private var isAsleep = false { didSet { life.isSeen = !isCovered && !isAsleep } }
     private var observers: [any NSObjectProtocol] = []
     private var generator = SystemRandomNumberGenerator()
+    private var lastDragSample: (x: Double, time: Double)?
 
     init(dictation: Dictation, voice: Voice, callMode: CallModeController, preferences: Preferences) {
         self.dictation = dictation
@@ -150,7 +153,10 @@ final class SquareWindow {
             preferences.squarePosition = $0
             settle()
         }
-        panel.onFrameChange = { [weak self] in self?.refreshSign() }
+        panel.onFrameChange = { [weak self] in
+            self?.refreshSign()
+            self?.followDrag()
+        }
         panel.onRecenter = { [weak self] in
             self?.preferences.squarePosition = nil
             self?.recenter()
@@ -160,13 +166,30 @@ final class SquareWindow {
             self?.settle()
         }
         panel.onDragEnd = { [weak self] in
-            if self?.face == nil { self?.window.hide {} }
+            guard let self else { return }
+            lastDragSample = nil
+            if face != nil { life.drop() }
+            if face == nil { window.hide {} }
         }
         panel.onClick = { [weak self] in
             guard let self else { return }
             if callMode.isActive { callMode.toggleLock() } else if face == .resting { life.smile() }
         }
         return panel
+    }
+
+    private func followDrag() {
+        let panel = window.panel
+        let now = CACurrentMediaTime()
+        let x = Double(panel.pillFrame.midX)
+        guard panel.isDragging else {
+            lastDragSample = nil
+            return
+        }
+        if let last = lastDragSample {
+            life.drag(velocityX: (x - last.x) / max(now - last.time, 1 / 120))
+        }
+        lastDragSample = (x, now)
     }
 
     private func drift() -> (side: Double, duration: Double)? {
@@ -233,6 +256,6 @@ final class SquareWindow {
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow(meter, as: shown, turn: turn) }
         }
-        view.hear(level, as: shown)
+        life.hear(level, as: shown)
     }
 }

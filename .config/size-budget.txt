@@ -67,9 +67,14 @@
 # +1430: the floating square in place of the pill: its motion, tricks and limits in Core, its layers and window, Settings and menu.
 # +33: the square follows live accessibility and power changes, a wide pill goes above or below it, and the countdown keeps a full VoiceOver label.
 # +471: the square flies to the text and to replies, hops off the screen when idle, and says its state on a screen of its own; the pill beside it is gone.
-total 13754
+# +121: the shorter menu, the pill or square choice in Setup with a still picture of each, and the square in the Quick Guide.
+# +166: Call Mode ends a turn by its last words (CallTurnJudge, CallTurnProbe), learns the person's pauses, and has three paces for the seconds.
+# +13: hash reads drained per chunk, knob writes only on a change, and spoken text rules that skip a copy.
+# +809: the square lives: gaze before head and body, uneven blinks, breath, energy and habit, nods and beats to the voice, weight in flight.
+total 14863
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
-file Sources/Vocodr/Dictation/CallModeController.swift 322
+# +11: the loop reads the words so far in a pause and sends them when the turn ends.
+file Sources/Vocodr/Dictation/CallModeController.swift 333
 # +58: Dictation toggles Text/Dub mode, applies CustomDictionary, and exposes loadedTranscriber/showNotice/onWillBeginTake for CallMode.
 # +14: a notice keeps the model failure it covers, and a press without a model says that failure; Call Mode can see a take still pasting.
 # +3: a take that reaches the length limit finishes and pastes like a release.

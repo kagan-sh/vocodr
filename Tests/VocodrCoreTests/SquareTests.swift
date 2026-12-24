@@ -3,19 +3,6 @@ import Testing
 import VocodrCore
 
 struct SquareTests {
-    // SplitMix64, so a simulated day is the same day each time.
-    private struct SeededGenerator: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9E37_79B9_7F4A_7C15
-            var value = state
-            value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
-            value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
-            return value ^ (value >> 31)
-        }
-    }
-
     @Test(arguments: [
         (Pill.idle, SquareFace.resting), (.listening(.dub), .hearing),
         (.working(.text), .thinking),
@@ -81,7 +68,7 @@ struct SquareTests {
         var done: [SquareTrick] = []
         var now = 0.0
         while now < 8 * 3600 {
-            let trick = tricks.pick(at: now, quiet: now, mood: mood, using: &generator)
+            let trick = tricks.pick(at: now, quiet: now, mood: mood, mind: SquareMind(), using: &generator)
             if let trick { done.append(trick) }
             now += (trick?.duration ?? 0) + SquareTricks.gap(quiet: now, mood: mood, using: &generator)
         }

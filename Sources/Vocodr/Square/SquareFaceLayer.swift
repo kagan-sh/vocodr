@@ -10,7 +10,6 @@ final class SquareFaceLayer: CALayer {
     private struct Light {
         let glow = CALayer()
         let core = CALayer()
-
         init(_ color: CGColor, x: Double, y: Double = 0, width: Double, height: Double, in parent: CALayer) {
             glow.backgroundColor = color.copy(alpha: 0.22)
             core.backgroundColor = color
@@ -22,7 +21,6 @@ final class SquareFaceLayer: CALayer {
             core.cornerRadius = width / 2
             resize(width: width, height: height)
         }
-
         func resize(width: Double, height: Double) {
             core.bounds.size = CGSize(width: width, height: max(height, width))
             glow.bounds.size = CGSize(width: width + 3.6, height: max(height, width) + 3.6)
@@ -66,7 +64,6 @@ final class SquareFaceLayer: CALayer {
     override init(layer: Any) {
         super.init(layer: layer)
     }
-
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
@@ -102,18 +99,13 @@ final class SquareFaceLayer: CALayer {
         }
     }
 
-    func setBlinking(_ blinks: Bool) {
-        blinker.removeAllAnimations()
-        guard blinks else { return }
+    func setBlinking(_ plan: SquareBlinkPlan?) {
+        blinker.removeAnimation(forKey: "blink")
+        guard let plan, plan.duration > 0, plan.values.count > 1 else { return }
         let blink = CAKeyframeAnimation(keyPath: "transform.scale.y")
-        let length = 13.0
-        let starts = [2.6, 7.1, 7.5]
-        blink.values = [1] + starts.flatMap { _ in [1, 0.08, 1] } + [1]
-        blink.keyTimes = ([0] + starts.flatMap { [$0, $0 + 0.08, $0 + 0.25] } + [length]).map {
-            NSNumber(value: $0 / length)
-        }
-        blink.duration = length
-        blink.repeatCount = .infinity
+        blink.values = plan.values.map { NSNumber(value: $0) }
+        blink.keyTimes = plan.keyTimes.map { NSNumber(value: $0) }
+        blink.duration = plan.duration
         blinker.add(blink, forKey: "blink")
     }
 

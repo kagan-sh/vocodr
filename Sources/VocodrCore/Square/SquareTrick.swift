@@ -6,7 +6,6 @@ public enum SquareMood: String, CaseIterable, Sendable {
 
 public enum SquareTrick: CaseIterable, Sendable {
     case glance, slowBlink, turnKnob, perkUp, lookAround, curious, watchKnob, wiggle, drift, nodOff, yawn, barrelRoll
-
     public var duration: Double {
         switch self {
         case .glance: 0.9
@@ -24,7 +23,6 @@ public enum SquareTrick: CaseIterable, Sendable {
 
     var isTiny: Bool { self == .glance || self == .slowBlink || self == .turnKnob }
     var isRare: Bool { self == .yawn || self == .barrelRoll }
-
     var weight: Double {
         switch self {
         case .glance: 3.2
@@ -133,24 +131,28 @@ public enum SquareTrick: CaseIterable, Sendable {
 
 public struct SquareTricks: Sendable {
     public static let dozesAfter = 480.0
-
     private var last: SquareTrick?
     private var doneAt: [SquareTrick: Double] = [:]
 
     public init() {}
 
     public mutating func pick(
-        at now: Double, quiet: Double, mood: SquareMood, using generator: inout some RandomNumberGenerator
+        at now: Double, quiet: Double, mood: SquareMood, mind: SquareMind,
+        using generator: inout some RandomNumberGenerator
     ) -> SquareTrick? {
-        let energy = Self.energy(quiet)
         let choices = SquareTrick.allCases.filter { trick in
             trick != last && (mood == .lively || trick.isTiny)
                 && now - (doneAt[trick] ?? -.infinity) >= trick.secondsBetween
         }
         let weights = choices.map { trick in
+            let energy = max(Self.energy(quiet), mind.energy)
+            let curiosity = mind.curiosity
             if trick.isTiny { return trick.weight * (1.25 - 0.5 * energy) }
-            if trick.isRare { return trick.weight }
-            return trick.weight * (0.25 + 1.5 * energy) * (quiet > Self.dozesAfter ? 0.4 : 1)
+            if trick.isRare { return trick.weight * (0.6 + 0.8 * curiosity) }
+            let base = trick.weight * (0.25 + 1.5 * energy) * (quiet > Self.dozesAfter ? 0.4 : 1)
+            let curious = [.curious, .lookAround, .watchKnob, .turnKnob].contains(trick)
+            let active = [.wiggle, .barrelRoll, .drift].contains(trick)
+            return base * (curious ? 0.65 + 0.7 * curiosity : 1) * (active ? 0.5 + energy : 1)
         }
         guard let lastChoice = choices.last else { return nil }
         var roll = Double.random(in: 0..<weights.reduce(0, +), using: &generator)
@@ -213,5 +215,22 @@ public enum SquareDrift {
 
     public static func duration(over distance: Double) -> Double {
         max(slowest, distance / pointsPerSecond)
+    }
+}
+
+public struct SquareVariation: Equatable, Sendable {
+    public let side: Double
+    public let scale: Double
+    public let tempo: Double
+
+    public static func random(
+        energy: Double, using generator: inout some RandomNumberGenerator
+    ) -> SquareVariation {
+        let level = min(max(energy, 0), 1)
+        return SquareVariation(
+            side: Bool.random(using: &generator) ? 1.0 : -1.0,
+            scale: min(
+                max(Double.random(in: 0.82...1.18, using: &generator) * (0.85 + 0.25 * level), 0.75), 1.3),
+            tempo: Double.random(in: 0.88...1.18, using: &generator))
     }
 }

@@ -9,7 +9,6 @@ public struct SquarePose: Equatable, Sendable {
     public static let dozing = SquarePose([
         .dial: -0.5, .eye: 0.13, .nod: 0.8, .gazeY: 0.8, .tilt: 0.16, .hover: 3, .squash: 0.04,
     ])
-
     var joints = SIMD16<Double>()
 
     init(_ values: [Joint: Double] = [:]) {
@@ -31,19 +30,23 @@ public struct SquarePose: Equatable, Sendable {
         pose[.gazeY] = self[.nod]
         return pose
     }
+
+    public func scaled(toward base: SquarePose, by scale: Double) -> SquarePose {
+        var pose = self
+        for joint in Joint.allCases { pose[joint] = base[joint] + (self[joint] - base[joint]) * scale }
+        return pose
+    }
 }
 
 public struct SquareMotion: Sendable {
     public struct Moment: Equatable, Sendable {
         public let pose: SquarePose
         let velocity: SIMD16<Double>
-
         public static let rest = Moment(pose: .rest, velocity: SIMD16())
     }
 
     public static let posesPerSecond = 30
     private static let stepsPerPose = 4
-
     public let moments: [Moment]
     public var duration: Double { Double(moments.count - 1) / Double(Self.posesPerSecond) }
     public var end: Moment { moments[moments.count - 1] }
@@ -66,6 +69,23 @@ public struct SquareMotion: Sendable {
             if tick % Self.stepsPerPose == 0 {
                 moments.append(Moment(pose: SquarePose(joints: pose), velocity: velocity))
             }
+        }
+        self.moments = moments
+    }
+
+    public init(sampledFrom start: Moment, duration: Double, pose: (Double) -> SquarePose) {
+        guard duration > 0 else {
+            moments = [start]
+            return
+        }
+        let rate = Double(Self.posesPerSecond)
+        let count = max(1, Int((duration * rate).rounded(.up)))
+        var previous = start.pose
+        var moments = [start]
+        for tick in 1...count {
+            let frame = pose(min(Double(tick) / rate, duration))
+            moments.append(Moment(pose: frame, velocity: (frame.joints - previous.joints) * rate))
+            previous = frame
         }
         self.moments = moments
     }

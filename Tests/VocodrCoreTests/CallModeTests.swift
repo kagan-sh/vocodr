@@ -82,34 +82,34 @@ struct CallModeTests {
         #expect(silenceBeforeCommit(ending, afterPauses: pauses) == .milliseconds(milliseconds))
     }
 
+    private func step(
+        _ detector: inout CallTurnDetector, _ hasSpeech: Bool, _ seconds: Double
+    ) -> CallTurnDetector.Event? {
+        detector.step(hasSpeech: hasSpeech, isAgentSpeaking: false, at: .seconds(seconds), pace: .balanced)
+    }
+
     @Test func aFourSecondPauseAfterAndUhKeepsTheTurn() {
         var detector = CallTurnDetector()
-        let step = { (hasSpeech: Bool, seconds: Double) in
-            detector.step(hasSpeech: hasSpeech, isAgentSpeaking: false, at: .seconds(seconds), pace: .balanced)
-        }
-        #expect(step(true, 0) == .speechStarted)
-        #expect(step(false, 1) == nil)
-        #expect(step(false, 2) == .probe)
+        #expect(step(&detector, true, 0) == .speechStarted)
+        #expect(step(&detector, false, 1) == nil)
+        #expect(step(&detector, false, 2) == .probe)
         detector.judge(CallTurnJudge.ending(of: "The dependencies we have and uh."))
-        #expect(step(false, 5) == nil)
-        #expect(step(true, 5.2) == nil)
+        #expect(step(&detector, false, 5) == nil)
+        #expect(step(&detector, true, 5.2) == nil)
         #expect(detector.isCapturing)
     }
 
     @Test func aLateJudgementOfAnEarlierPauseIsIgnored() {
         var detector = CallTurnDetector()
-        let step = { (hasSpeech: Bool, seconds: Double) in
-            detector.step(hasSpeech: hasSpeech, isAgentSpeaking: false, at: .seconds(seconds), pace: .balanced)
-        }
-        #expect(step(true, 0) == .speechStarted)
-        #expect(step(false, 1) == nil)
-        #expect(step(false, 2) == .probe)
-        #expect(step(true, 3) == nil)
+        #expect(step(&detector, true, 0) == .speechStarted)
+        #expect(step(&detector, false, 1) == nil)
+        #expect(step(&detector, false, 2) == .probe)
+        #expect(step(&detector, true, 3) == nil)
         detector.judge(.finished)
-        #expect(step(false, 4) == nil)
-        #expect(step(false, 5) == .probe)
-        #expect(step(false, 11) == nil)
-        #expect(step(false, 12) == .commitTurn)
+        #expect(step(&detector, false, 4) == nil)
+        #expect(step(&detector, false, 5) == .probe)
+        #expect(step(&detector, false, 11) == nil)
+        #expect(step(&detector, false, 12) == .commitTurn)
     }
 
     @Test func bargeInRequiresThreeConsecutiveFramesAndCooldownBlocksPostSpeechEcho() {

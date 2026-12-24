@@ -7,24 +7,25 @@ final class SquareView: NSView {
     static let bodySize = NSSize(width: 61, height: 59)
     static let bottomInset = (panelSize.height - bodySize.height) / 2
     private static let unit = 0.666
-    private static let feet = 64.0
-
+    static let feet = 64.0
     private let sign = SquareSignLayer()
     private let stage = CALayer()
-    private let hover = CALayer()
+    let hover = CALayer()
+    let flight = CALayer()
     private let body = CALayer()
+    let headOffset = CALayer()
     private let head = CALayer()
-    private let enamel = CALayer()
+    let dialOffset = CALayer()
     private let dial = CALayer()
+    let enamel = CALayer()
     private let litTicks = CAShapeLayer()
     private let pointer = CALayer()
-    private let face = SquareFaceLayer()
+    let face = SquareFaceLayer()
     private let scanLines = CALayer()
     private let callLight = CALayer()
     private var shown: SquareFace?
     private var pointerFollowsVoice = false
     private var drawn: (scale: Double, contrast: Bool)?
-
     override var isFlipped: Bool { true }
 
     init() {
@@ -33,7 +34,7 @@ final class SquareView: NSView {
         stage.position = CGPoint(x: Self.panelSize.width / 2, y: Self.panelSize.height / 2)
         stage.sublayerTransform = CATransform3DMakeScale(Self.unit, Self.unit, 1)
         body.position.y = Self.feet
-        head.position.y = -Self.feet
+        headOffset.position.y = -Self.feet
         for layer in [enamel, scanLines] { layer.bounds.size = SquareInk.size }
         dial.bounds.size = SquareInk.size
         let middle = CGPoint(x: SquareInk.size.width / 2, y: SquareInk.size.height / 2)
@@ -45,15 +46,17 @@ final class SquareView: NSView {
         layer?.addSublayer(sign)
         layer?.addSublayer(stage)
         stage.addSublayer(hover)
-        hover.addSublayer(body)
-        body.addSublayer(head)
-        for layer in [enamel, dial, callLight] { head.addSublayer(layer) }
+        hover.addSublayer(flight)
+        flight.addSublayer(body)
+        body.addSublayer(headOffset)
+        headOffset.addSublayer(head)
+        for layer in [enamel, dialOffset, callLight] { head.addSublayer(layer) }
+        dialOffset.addSublayer(dial)
         for layer in [litTicks, face, scanLines, pointer] { dial.addSublayer(layer) }
         play(SquareMotion(holding: .rest))
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
     }
-
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
@@ -91,13 +94,13 @@ final class SquareView: NSView {
         light(shown == .waiting ? 5..<6 : 0..<0)
     }
 
-    func hear(_ loudness: Float, as shown: SquareFace) {
-        let level = min(max((Double(loudness) - 0.35) / 0.45, 0), 1)
+    func hear(_ level: Double, as shown: SquareFace) {
+        let value = min(max(level, 0), 1)
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.06)
-        face.hear(level, as: shown)
-        pointer.setValue((level * 2 - 1) * 2.35, forKeyPath: "transform.rotation.z")
-        if shown == .hearing { light(0..<Int(level * 10) + 1) }
+        face.hear(value, as: shown)
+        pointer.setValue((value * 2 - 1) * 2.35, forKeyPath: "transform.rotation.z")
+        if shown == .hearing { light(0..<Int(value * 10) + 1) }
         CATransaction.commit()
     }
 
@@ -139,37 +142,6 @@ final class SquareView: NSView {
         CATransaction.commit()
     }
 
-    var hovers = false {
-        didSet {
-            guard hovers != oldValue else { return }
-            guard hovers else {
-                let y = hover.presentation()?.position.y ?? 0
-                hover.removeAllAnimations()
-                enamel.removeAllAnimations()
-                return ease(hover, from: y)
-            }
-            let bob = CABasicAnimation(keyPath: "position.y")
-            bob.fromValue = 0
-            bob.toValue = -6
-            bob.duration = 2.8
-            bob.autoreverses = true
-            bob.repeatCount = .infinity
-            bob.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            bob.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
-            hover.add(bob, forKey: "bob")
-            let ink = CAKeyframeAnimation(keyPath: "contentsRect")
-            ink.values = (0..<SquareInk.cells).map(Self.cell)
-            ink.calculationMode = .discrete
-            ink.duration = 2
-            ink.repeatCount = .infinity
-            enamel.add(ink, forKey: "ink")
-        }
-    }
-
-    var blinks = false {
-        didSet { if blinks != oldValue { face.setBlinking(blinks) } }
-    }
-
     var bouncesDots = false {
         didSet { if bouncesDots != oldValue { face.setBouncing(bouncesDots) } }
     }
@@ -180,28 +152,7 @@ final class SquareView: NSView {
             isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
-    func fly(side: Double, over duration: Double) {
-        let lean = CAKeyframeAnimation(keyPath: "transform.rotation.z")
-        lean.values = [0, side * 0.24, side * 0.16, -side * 0.07, 0]
-        let hop = CAKeyframeAnimation(keyPath: "position.y")
-        hop.values = [0, -16, 0]
-        hop.isAdditive = true
-        for (animation, key) in [(lean, "lean"), (hop, "hop")] {
-            animation.calculationMode = .cubic
-            animation.duration = duration
-            stage.add(animation, forKey: key)
-        }
-    }
-
-    private func ease(_ layer: CALayer, from y: Double) {
-        let rise = CABasicAnimation(keyPath: "position.y")
-        rise.fromValue = y
-        rise.duration = 0.4
-        rise.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
-        layer.add(rise, forKey: "rise")
-    }
-
-    private static func cell(_ index: Int) -> CGRect {
+    static func cell(_ index: Int) -> CGRect {
         CGRect(x: Double(index) / Double(SquareInk.cells), y: 0, width: 1 / Double(SquareInk.cells), height: 1)
     }
 

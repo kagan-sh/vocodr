@@ -5,11 +5,10 @@ import VocodrCore
 @MainActor
 final class SquareFlight {
     private static let typingPause = 3.0
-
     private(set) var isAway = false
     private(set) var corner = PillPosition.corner
     private(set) var opensRight: Bool?
-
+    var watchingField: CGRect? { isAway ? place?.field : nil }
     private let view: SquareView
     private let panel: () -> FloatingPanel
     private let savedHome: () -> PillPosition?
@@ -131,7 +130,12 @@ final class SquareFlight {
         guard distance > 1 else { return }
         let duration = Self.isStill ? 0 : SquarePerch.duration(over: distance)
         view.show(nil, opensRight: true)
-        if duration > 0 { view.fly(side: origin.x < start.x ? -1 : 1, over: duration) }
+        if duration > 0 {
+            let side = origin.x < start.x ? -1.0 : 1.0
+            let plan = SquareTravel.plan(
+                from: panel.pillFrame, toward: origin, side: side, flight: duration)
+            view.fly(plan)
+        }
         panel.movePill(to: origin, over: duration)
     }
 
