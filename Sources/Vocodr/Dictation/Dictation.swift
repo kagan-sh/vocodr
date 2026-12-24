@@ -114,7 +114,7 @@ final class Dictation {
                 guard hearing == pick else { return }
                 logger.info("\(pick.id, privacy: .public) loaded in \(ContinuousClock.now - started, privacy: .public)")
                 transcriber = loaded
-                if status == .loading { status = .ready }
+                status = status.afterLoading(shortcutProblem: slot?.problem)
             } catch {
                 guard hearing == pick else { return }
                 hearing = nil
