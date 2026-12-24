@@ -74,7 +74,8 @@
 # +5: the square's long animations run at 30 frames a second.
 # +33: three wooden cues made in Core, for the talk key, Call Mode and a reply, in place of the system click.
 # +218: Call Mode sends straight to the locked kagan thread, finds the locked tab again in other apps, the menu keeps three takes, and About says what Vocodr is.
-total 15119
+# +8: the square is the first look of a new install, and an install from before it keeps the pill.
+total 15127
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 # +3: the microphone opens after the cue, which it would hear as a word.

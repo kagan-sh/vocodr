@@ -46,6 +46,7 @@ public final class Preferences {
         static let squareStaysOnScreen = "squareStaysOnScreen"
         static let squareShowsWords = "squareShowsWords"
         static let squarePosition = "squarePosition"
+        static let updaterHasRun = "SUHasLaunchedBefore"
     }
 
     public var talkShortcut: Shortcut {
@@ -134,11 +135,17 @@ public final class Preferences {
             store.data(forKey: Key.dictionary)
             .flatMap { try? JSONDecoder().decode(CustomDictionary.self, from: $0) } ?? CustomDictionary()
         pillPosition = Self.position(in: store, forKey: Key.pillPosition)
-        look = store.string(forKey: Key.look).flatMap(Look.init) ?? .pill
+        look = store.string(forKey: Key.look).flatMap(Look.init) ?? (Self.isFirstLaunch(store) ? .square : .pill)
         squareMood = store.string(forKey: Key.squareMood).flatMap(SquareMood.init) ?? .lively
         squareStaysOnScreen = store.object(forKey: Key.squareStaysOnScreen) as? Bool ?? false
         squareShowsWords = store.bool(forKey: Key.squareShowsWords)
         squarePosition = Self.position(in: store, forKey: Key.squarePosition)
+        store.set(look.rawValue, forKey: Key.look)
+    }
+
+    private static func isFirstLaunch(_ store: UserDefaults) -> Bool {
+        [Key.dismissedSetup, Key.talkShortcut, Key.hearingModel, Key.voiceModel, Key.pillPosition, Key.updaterHasRun]
+            .allSatisfy { store.object(forKey: $0) == nil }
     }
 
     private func save(_ position: PillPosition?, forKey key: String) {

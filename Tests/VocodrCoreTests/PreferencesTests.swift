@@ -28,7 +28,7 @@ struct PreferencesTests {
         #expect(!preferences.dismissedSetup)
         #expect(preferences.dictionary.entries.isEmpty)
         #expect(preferences.pillPosition == nil)
-        #expect(preferences.look == .pill)
+        #expect(preferences.look == .square)
         #expect(preferences.squareMood == .lively)
         #expect(!preferences.squareStaysOnScreen)
         #expect(!preferences.squareShowsWords)
@@ -87,6 +87,18 @@ struct PreferencesTests {
         let again = Preferences(store: store)
         #expect(again.look == .square)
         #expect(again.dismissedSetup)
+    }
+
+    @Test func aNewPersonKeepsTheSquareAfterSetup() {
+        Preferences(store: store).dismissedSetup = true
+        #expect(Preferences(store: store).look == .square)
+    }
+
+    @Test(arguments: ["dismissedSetup", "voiceModel", "SUHasLaunchedBefore"])
+    func someoneWhoUsedVocodrBeforeKeepsThePill(_ key: String) {
+        store.set(true, forKey: key)
+        #expect(Preferences(store: store).look == .pill)
+        #expect(Preferences(store: store).look == .pill)
     }
 
     @Test func clearsPillPositionWhenReset() {

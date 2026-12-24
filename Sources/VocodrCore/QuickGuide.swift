@@ -50,7 +50,8 @@ public struct QuickGuideItem: Identifiable, Equatable, Sendable {
                 id: "floating-square",
                 number: "05",
                 title: "Floating Square",
-                detail: "In Settings > General, swap the pill for a floating square. \(Look.square.sentence)"
+                detail:
+                    "Vocodr shows as a floating square or a pill: pick in Settings > General. \(Look.square.sentence)"
             ),
         ]
     }
