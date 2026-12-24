@@ -11,7 +11,15 @@ public struct SquareSign: Equatable, Sendable {
     public let tint: Tint
 
     public static func speakerColor(for pill: Pill) -> HexColor? {
-        guard case .speaking(let state) = pill, state.speaker.from != nil else { return nil }
+        switch pill {
+        case .speaking(let state): Self.speakerColor(for: state)
+        case .call(.speaking, _, _, let speaking): speaking.flatMap(Self.speakerColor(for:))
+        default: nil
+        }
+    }
+
+    private static func speakerColor(for state: SpeakingState) -> HexColor? {
+        guard state.speaker.from != nil else { return nil }
         return state.speaker.resolvedColor?.liftedForDarkSurface
     }
 
@@ -30,10 +38,15 @@ public struct SquareSign: Equatable, Sendable {
             title = state.speaker.from ?? "Speaking"
             detail = state.queued > 0 ? "+\(state.queued) waiting · esc skips" : "speaking · esc stops"
             tint = Self.speakerColor(for: pill).map(Tint.speaker) ?? .amber
-        case .call(let phase, let notice, let lock):
-            title = "Call · \(Self.words(for: phase))"
+        case .call(let phase, let notice, let lock, let speaking):
             detail = notice ?? lock.map { "in \($0.app) · esc ends" } ?? "esc ends the call"
-            tint = phase == .muted ? .coral : .green
+            if phase == .speaking, let name = speaking?.speaker.from {
+                title = name
+                tint = Self.speakerColor(for: pill).map(Tint.speaker) ?? .green
+            } else {
+                title = "Call · \(Self.words(for: phase))"
+                tint = phase == .muted ? .coral : .green
+            }
         case .sending(let left): (title, detail, tint) = ("Sending in \(left)", "esc stops", .amber)
         case .message(let message): (title, detail, tint) = (message, nil, .coral)
         }

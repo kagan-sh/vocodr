@@ -76,7 +76,8 @@
 # +218: Call Mode sends straight to the locked kagan thread, finds the locked tab again in other apps, the menu keeps three takes, and About says what Vocodr is.
 # +8: the square is the first look of a new install, and an install from before it keeps the pill.
 # +244: the square's six enamel colours, three sizes and live resize, and agent colour on its sign and face.
-total 15371
+# +81: Call Mode names the speaking agent in its sign and pill, speaker colours reach 4.5:1, and one size scale.
+total 15452
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 # +3: the microphone opens after the cue, which it would hear as a word.

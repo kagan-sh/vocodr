@@ -94,9 +94,9 @@ struct PillView: View {
             .accessibilityLabel(mode == .dub ? "Dubbing" : "Transcribing")
         case .speaking(let state):
             SpeakingContent(state: state, meter: voice.meter, announcement: pill.announcement)
-        case .call(let phase, let notice, let lock):
+        case .call(let phase, let notice, let lock, let speaking):
             CallContent(
-                phase: phase, notice: notice, lock: lock,
+                phase: phase, notice: notice, lock: lock, speaking: speaking,
                 meter: phase == .speaking ? voice.meter : dictation.meter,
                 announcement: pill.announcement)
         case .sending(let left):

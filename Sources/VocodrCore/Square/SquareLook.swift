@@ -81,4 +81,8 @@ public enum SquareSize: String, CaseIterable, Sendable {
     public var bodySize: CGSize {
         CGSize(width: Self.regularBody.width * scale, height: Self.regularBody.height * scale)
     }
+
+    public static func scale(for size: CGSize) -> Double {
+        Double(size.height) / Double(regularBody.height)
+    }
 }

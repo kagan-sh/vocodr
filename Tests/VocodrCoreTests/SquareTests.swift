@@ -133,6 +133,35 @@ struct SquareTests {
         #expect(HexColor(rgb: 0x000000).liftedForHighContrast.rgb > HexColor(rgb: 0x000000).liftedForDarkSurface.rgb)
     }
 
+    @Test func aCallSignShowsTheSpeakingAgentAndReturnsToListening() throws {
+        let scout = SpeakerIdentity(from: "Scout", color: HexColor(rgb: 0x112233))
+        let builder = SpeakerIdentity(from: "Builder", color: HexColor(rgb: 0x34B37E))
+        let firstPill = Pill.call(.speaking, speaking: SpeakingState(speaker: scout))
+        let first = try #require(SquareSign(firstPill))
+        #expect(first.title == "Scout")
+        #expect(first.detail == "esc ends the call")
+        #expect(first.tint == .speaker(scout.resolvedColor!.liftedForDarkSurface))
+        #expect(SquareSign.speakerColor(for: firstPill) == scout.resolvedColor!.liftedForDarkSurface)
+        let lock = LockName(app: "Kagan", place: "Message", processID: 1)
+        let locked = try #require(
+            SquareSign(.call(.speaking, lock: lock, speaking: SpeakingState(speaker: scout))))
+        #expect(locked.title == "Scout")
+        #expect(locked.detail == "in Kagan · esc ends")
+        let secondPill = Pill.call(.speaking, speaking: SpeakingState(speaker: builder))
+        let second = try #require(SquareSign(secondPill))
+        #expect(second.title == "Builder")
+        #expect(second.tint != first.tint)
+        #expect(first.title != second.title)
+        let listening = try #require(SquareSign(.call(.listening)))
+        #expect(listening.title == "Call · listening")
+        #expect(listening.tint == .green)
+        #expect(SquareSign.speakerColor(for: .call(.listening)) == nil)
+        let unnamed = try #require(SquareSign(.call(.speaking)))
+        #expect(unnamed.title == "Call · speaking")
+        #expect(unnamed.tint == .green)
+        #expect(SquareSign.speakerColor(for: .call(.speaking)) == nil)
+    }
+
     @Test func theSignChangesWithTheNextSpeaker() throws {
         let first = SpeakerIdentity(from: "Scout", color: HexColor(rgb: 0x112233))
         let second = SpeakerIdentity(from: "Builder", color: HexColor(rgb: 0x34B37E))
@@ -163,6 +192,8 @@ struct SquareTests {
         #expect(SquareSize.regular.scale == 1)
         #expect(SquareSize.small.bodySize.width < SquareSize.regular.bodySize.width)
         #expect(SquareSize.large.bodySize.width > SquareSize.regular.bodySize.width)
+        #expect(SquareSize.scale(for: SquareSize.regular.bodySize) == 1)
+        #expect(SquareSize.scale(for: SquareSize.large.bodySize) == SquareSize.large.scale)
     }
 
     @Test func theSignIsEmptyAtRestAndKeepsTheLastWords() {

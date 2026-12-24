@@ -45,6 +45,44 @@ struct PillTests {
         #expect(pill.announcement == "Call mode, sending. Not pasted.")
     }
 
+    @Test func aCallCarriesItsSpeakerOnlyWhileTheAgentSpeaks() {
+        let scout = SpeakingState(speaker: SpeakerIdentity(from: "Scout"))
+        #expect(
+            Pill(status: .ready, isSpeaking: true, speaking: scout, callPhase: .speaking, voiceNotice: nil)
+                == .call(.speaking, speaking: scout))
+        #expect(
+            Pill(status: .ready, isSpeaking: true, speaking: scout, callPhase: .listening, voiceNotice: nil)
+                == .call(.listening))
+        #expect(
+            Pill(status: .ready, isSpeaking: true, speaking: scout, callPhase: .capturing, voiceNotice: nil)
+                == .call(.capturing))
+        #expect(
+            Pill(status: .ready, isSpeaking: true, speaking: scout, callPhase: .thinking, voiceNotice: nil)
+                == .call(.thinking))
+        #expect(
+            Pill(status: .ready, isSpeaking: true, speaking: scout, callPhase: .muted, voiceNotice: nil)
+                == .call(.muted))
+    }
+
+    @Test func aCallAnnouncesTheSpeakingAgentOnceAndChangesForTheNext() {
+        let scout = SpeakingState(speaker: SpeakerIdentity(from: "Scout", color: HexColor(rgb: 0x112233)))
+        let builder = SpeakingState(speaker: SpeakerIdentity(from: "Builder", color: HexColor(rgb: 0x34B37E)))
+        let thinking = Pill.call(.thinking)
+        let first = Pill.call(.speaking, speaking: scout)
+        let sameAgentNextSentence = Pill.call(
+            .speaking, speaking: SpeakingState(speaker: scout.speaker, queued: 1))
+        let second = Pill.call(.speaking, speaking: builder)
+        let listening = Pill.call(.listening)
+        #expect(first.announcement == "Call mode, Scout speaking. Speak to interrupt, or press Escape to end.")
+        #expect(second.announcement == "Call mode, Builder speaking. Speak to interrupt, or press Escape to end.")
+        #expect(Pill.call(.speaking).announcement == "Call mode, speaking. Speak to interrupt, or press Escape to end.")
+        #expect(Pill.callSpeechAnnouncement(from: thinking, to: first) == first.announcement)
+        #expect(Pill.callSpeechAnnouncement(from: first, to: sameAgentNextSentence) == nil)
+        #expect(Pill.callSpeechAnnouncement(from: first, to: second) == second.announcement)
+        #expect(Pill.callSpeechAnnouncement(from: second, to: listening) == nil)
+        #expect(listening.announcement == "Call mode active. Listening. Press Escape to end.")
+    }
+
     @Test func muteKeyIsOfferedOnlyDuringACall() {
         #expect(PillShortcuts(pill: .call(.listening), talk: .talk).offersMute)
         #expect(PillShortcuts(pill: .call(.muted), talk: .talk).offersMute)

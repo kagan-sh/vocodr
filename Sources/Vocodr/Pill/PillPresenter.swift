@@ -192,8 +192,8 @@ final class PillPresenter {
             if curr.queued > prev.queued {
                 AccessibilityNotification.Announcement("\(curr.queued) waiting").post()
             }
-        } else if case .call(let previousPhase, let previousNotice, let previousLock) = previous,
-            case .call(let currentPhase, let currentNotice, let currentLock) = next
+        } else if case .call(let previousPhase, let previousNotice, let previousLock, _) = previous,
+            case .call(let currentPhase, let currentNotice, let currentLock, _) = next
         {
             if let change = Pill.muteAnnouncement(from: previousPhase, to: currentPhase) {
                 AccessibilityNotification.Announcement(change).post()
@@ -201,6 +201,8 @@ final class PillPresenter {
                 AccessibilityNotification.Announcement(currentNotice).post()
             } else if currentLock != previousLock {
                 AccessibilityNotification.Announcement(Pill.lockAnnouncement(currentLock)).post()
+            } else if let speech = Pill.callSpeechAnnouncement(from: previous, to: next) {
+                AccessibilityNotification.Announcement(speech).post()
             }
         } else if let announcement = next.announcement {
             AccessibilityNotification.Announcement(announcement).post()

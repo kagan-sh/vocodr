@@ -14,7 +14,7 @@ public enum Pill: Equatable, Sendable {
     case listening(OutputMode)
     case working(OutputMode)
     case speaking(SpeakingState)
-    case call(CallPhase, notice: String? = nil, lock: LockName? = nil)
+    case call(CallPhase, notice: String? = nil, lock: LockName? = nil, speaking: SpeakingState? = nil)
     case sending(Int)
     case message(String)
 
@@ -29,7 +29,9 @@ public enum Pill: Equatable, Sendable {
     ) {
         if let callPhase {
             let notice: String? = if case .notice(let message) = status { message } else { nil }
-            self = .call(callPhase, notice: notice, lock: callLock)
+            self = .call(
+                callPhase, notice: notice, lock: callLock,
+                speaking: callPhase == .speaking ? speaking : nil)
             return
         }
         switch status {
@@ -68,9 +70,9 @@ public enum Pill: Equatable, Sendable {
         case .working(.dub): "Dubbing"
         case .speaking(let state):
             Self.speakingAnnouncement(state)
-        case .call(let phase, let notice, let lock):
-            [Self.callAnnouncement(phase), lock.map(Self.lockAnnouncement), notice].compactMap(\.self)
-                .joined(separator: " ")
+        case .call(let phase, let notice, let lock, let speaking):
+            [Self.callAnnouncement(phase, speaking: speaking), lock.map(Self.lockAnnouncement), notice]
+                .compactMap(\.self).joined(separator: " ")
         case .sending(let left): left == SendCountdown.seconds ? label : "\(left)"
         case .message(let message): message
         }
@@ -80,13 +82,27 @@ public enum Pill: Equatable, Sendable {
         if case .sending(let left) = self { "Sending in \(left). Press Escape to stop." } else { announcement }
     }
 
-    private static func callAnnouncement(_ phase: CallPhase) -> String {
+    public static func callSpeechAnnouncement(from previous: Pill, to next: Pill) -> String? {
+        guard case .call(let oldPhase, _, _, let oldSpeaking) = previous,
+            case .call(let nextPhase, _, _, let nextSpeaking) = next, nextPhase == .speaking
+        else { return nil }
+        if oldPhase == .speaking,
+            (oldSpeaking?.speaker ?? SpeakerIdentity()) == (nextSpeaking?.speaker ?? SpeakerIdentity())
+        {
+            return nil
+        }
+        return callAnnouncement(.speaking, speaking: nextSpeaking)
+    }
+
+    private static func callAnnouncement(_ phase: CallPhase, speaking: SpeakingState? = nil) -> String {
         switch phase {
-        case .listening: "Call mode active. Listening. Press Escape to end."
-        case .capturing: "Call mode, hearing you."
-        case .thinking: "Call mode, sending."
-        case .speaking: "Call mode, speaking. Speak to interrupt, or press Escape to end."
-        case .muted: "Call mode, microphone muted. Press Escape to end."
+        case .listening: return "Call mode active. Listening. Press Escape to end."
+        case .capturing: return "Call mode, hearing you."
+        case .thinking: return "Call mode, sending."
+        case .speaking:
+            let subject = speaking?.speaker.from.map { "\($0) speaking" } ?? "speaking"
+            return "Call mode, \(subject). Speak to interrupt, or press Escape to end."
+        case .muted: return "Call mode, microphone muted. Press Escape to end."
         }
     }
 

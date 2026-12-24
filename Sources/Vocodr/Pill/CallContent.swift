@@ -28,6 +28,7 @@ struct CallContent: View {
     let phase: CallPhase
     let notice: String?
     let lock: LockName?
+    let speaking: SpeakingState?
     let meter: LevelMeter
     let announcement: String?
 
@@ -47,9 +48,16 @@ struct CallContent: View {
                 } else {
                     Wave(meter: meter, tint: Self.emerald, bars: 8)
                 }
-                Text(label)
-                    .foregroundStyle(Pedal.cream)
-                    .fixedSize()
+                if let name = speakerName {
+                    Text(name)
+                        .foregroundStyle(speakerAccent)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                } else {
+                    Text(label)
+                        .foregroundStyle(Pedal.cream)
+                        .fixedSize()
+                }
                 EscKey()
             }
             if let notice {
@@ -61,6 +69,16 @@ struct CallContent: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(announcement ?? "Call mode")
         .accessibilityHint(lock == nil ? "Click to lock to the focused field." : "Click to unlock and follow focus.")
+    }
+
+    private var speakerName: String? {
+        guard phase == .speaking else { return nil }
+        return speaking?.speaker.from
+    }
+
+    private var speakerAccent: Color {
+        guard phase == .speaking, let hex = speaking?.speaker.resolvedColor else { return Pedal.cream }
+        return Color(hex: hex.liftedForDarkSurface.rgb)
     }
 
     private var label: String {

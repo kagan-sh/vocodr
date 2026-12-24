@@ -9,11 +9,11 @@ public enum SquareFace: Equatable, Sendable, CaseIterable {
         self =
             switch pill {
             case .idle: .resting
-            case .listening, .call(.capturing, _, _): .hearing
-            case .working, .call(.thinking, _, _): .thinking
-            case .speaking, .call(.speaking, _, _): .speaking
-            case .call(.listening, _, _): .waiting
-            case .call(.muted, _, _): .muted
+            case .listening, .call(.capturing, _, _, _): .hearing
+            case .working, .call(.thinking, _, _, _): .thinking
+            case .speaking, .call(.speaking, _, _, _): .speaking
+            case .call(.listening, _, _, _): .waiting
+            case .call(.muted, _, _, _): .muted
             case .sending, .message: .alert
             }
     }

@@ -36,12 +36,12 @@ public struct SquareLooks: Sendable {
 
 public enum SquareGaze {
     public static func target(from square: CGRect, toward point: CGPoint) -> SquareLookTarget {
-        let width = Double(square.width) / Double(SquareSize.regularBody.width)
-        let dx = (point.x - square.midX) / (220 * width)
-        let dy = -(point.y - square.midY) / (160 * width)
+        let factor = SquareSize.scale(for: square.size)
+        let dx = (point.x - square.midX) / (220 * factor)
+        let dy = -(point.y - square.midY) / (160 * factor)
         let length = hypot(dx, dy)
-        let scale = length > 1 ? 1 / length : 1
-        return SquareLookTarget(turn: dx * scale * 0.85, nod: dy * scale * 0.55)
+        let fit = length > 1 ? 1 / length : 1
+        return SquareLookTarget(turn: dx * fit * 0.85, nod: dy * fit * 0.55)
     }
 
     public static func pick(
@@ -49,13 +49,13 @@ public enum SquareGaze {
         using generator: inout some RandomNumberGenerator
     ) -> SquareLookTarget? {
         guard mode != .dozing, mode != .thinking else { return nil }
-        let width = Double(square.width) / Double(SquareSize.regularBody.width)
-        if let pointer, hypot(pointer.x - square.midX, pointer.y - square.midY) <= 170 * width {
+        let scale = SquareSize.scale(for: square.size)
+        if let pointer, hypot(pointer.x - square.midX, pointer.y - square.midY) <= 170 * scale {
             if mode == .resting || Double.random(in: 0..<1, using: &generator) < 0.6 {
                 return target(from: square, toward: pointer)
             }
         }
-        guard let field, square.insetBy(dx: -48 * width, dy: -48 * width).intersects(field),
+        guard let field, square.insetBy(dx: -48 * scale, dy: -48 * scale).intersects(field),
             mode == .resting || (mode == .dictating && Double.random(in: 0..<1, using: &generator) < 0.4)
         else { return nil }
         return target(from: square, toward: CGPoint(x: field.midX, y: field.midY))

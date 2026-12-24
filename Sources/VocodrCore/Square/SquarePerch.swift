@@ -14,8 +14,7 @@ public enum SquarePerch {
     public static func origin(
         beside field: CGRect, caret: CGRect?, in visibleFrame: CGRect, size: CGSize
     ) -> CGPoint? {
-        let scale = max(Double(size.height) / Double(SquareSize.regularBody.height), 0.1)
-        let gap = gap * scale
+        let gap = gap * SquareSize.scale(for: size)
         let isTall = field.height > tallest
         let line = isTall ? caret ?? likelyField(in: field) : field
         let level = line.midY - size.height / 2
@@ -31,7 +30,7 @@ public enum SquarePerch {
     }
 
     public static func corner(awayFrom field: CGRect, in visibleFrame: CGRect, size: CGSize) -> PillPosition {
-        let scale = max(Double(size.height) / Double(SquareSize.regularBody.height), 0.1)
+        let scale = SquareSize.scale(for: size)
         let corners = [PillPosition.corner, .init(x: 1, y: 1), .init(x: 0, y: 0), .init(x: 0, y: 1)]
         return corners.first { corner in
             let origin = corner.origin(in: visibleFrame, pillSize: size)
@@ -41,7 +40,7 @@ public enum SquarePerch {
     }
 
     public static func exit(from square: CGRect, screen: CGRect, others: [CGRect]) -> CGPoint {
-        let past = 24 * max(Double(square.height) / Double(SquareSize.regularBody.height), 0.1)
+        let past = 24 * SquareSize.scale(for: square.size)
         let exits = [
             CGPoint(x: screen.maxX + past, y: square.minY),
             CGPoint(x: square.minX, y: screen.minY - square.height - past),
