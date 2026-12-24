@@ -142,6 +142,14 @@ final class Microphone {
         tap.sink.suffix(milliseconds: milliseconds)
     }
 
+    func samples(from index: Int) -> [Float] {
+        tap.sink.samples(from: index)
+    }
+
+    func takeSamples(upTo index: Int) -> [Float] {
+        tap.sink.takeSamples(upTo: index)
+    }
+
     func drainTake() -> [Float] {
         tap.sink.drain()
     }

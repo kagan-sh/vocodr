@@ -26,6 +26,7 @@ final class CallModeController {
     @ObservationIgnored private let devices: AudioDevices
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private let paster: Paster
+    @ObservationIgnored private let probe: CallTurnProbe
     @ObservationIgnored private var slot: ShortcutSlot?
     @ObservationIgnored private var detector = CallTurnDetector()
     @ObservationIgnored private var loopTask: Task<Void, Never>?
@@ -46,6 +47,7 @@ final class CallModeController {
         self.preferences = preferences
         self.devices = devices
         self.microphone = microphone
+        probe = CallTurnProbe(microphone: microphone)
         self.paster = paster
     }
 
@@ -112,6 +114,7 @@ final class CallModeController {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
         detector.reset()
+        probe.reset()
         securePause = CallSecurePause()
         sessionID += 1
         let session = sessionID
@@ -127,6 +130,7 @@ final class CallModeController {
         loopTask = nil
         securePause = CallSecurePause()
         detector.reset()
+        probe.reset()
         voice.hold(false)
         microphone.dropTake()
         voice.stop()
@@ -143,6 +147,7 @@ final class CallModeController {
         line.toggleMute()
         if isMuted {
             detector.reset()
+            probe.reset()
             voice.hold(false)
             microphone.dropTake()
         }
@@ -192,6 +197,7 @@ final class CallModeController {
             }
             if secureInput {
                 detector.reset()
+                probe.reset()
                 voice.hold(false)
                 _ = microphone.drainTake()
                 if phase != restingPhase { phase = restingPhase }
@@ -218,7 +224,7 @@ final class CallModeController {
                 hasSpeech: hasSpeech,
                 isAgentSpeaking: agentSpeaking,
                 at: elapsed,
-                pause: preferences.callPause.duration
+                pace: preferences.callPace
             )
 
             switch event {
@@ -230,6 +236,10 @@ final class CallModeController {
             case .speechStarted:
                 voice.hold(true)
                 phase = .capturing
+            case .probe:
+                probe.start(with: transcriber, dictionary: preferences.dictionary) { [weak self] in
+                    self?.detector.judge($0)
+                }
             case .commitTurn:
                 voice.hold(false)
                 await commitTurn(session: session, with: transcriber)
@@ -247,7 +257,7 @@ final class CallModeController {
     }
 
     private func commitTurn(session: Int, with transcriber: Transcriber) async {
-        let samples = microphone.drainTake()
+        let (heard, samples) = probe.takeTurn()
         guard !samples.isEmpty else {
             if session == sessionID, isActive { phase = restingPhase }
             return
@@ -256,7 +266,8 @@ final class CallModeController {
         let dictionary = preferences.dictionary
         var composed: String?
         do {
-            let corrected = try await transcriber.transcribe(samples, dictionary: dictionary)
+            var corrected = heard ?? ""
+            if heard == nil { corrected = try await transcriber.transcribe(samples, dictionary: dictionary) }
             guard session == sessionID, !Task.isCancelled, isActive else { return }
             if let text = PasteText.compose(corrected, addingVoiceLine: true) {
                 composed = text

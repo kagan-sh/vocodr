@@ -54,8 +54,8 @@ public final class Preferences {
     public var callShortcut: Shortcut {
         didSet { store.set(try? JSONEncoder().encode(callShortcut), forKey: Key.callShortcut) }
     }
-    public var callPause: CallPause {
-        didSet { store.set(callPause.rawValue, forKey: Key.callPause) }
+    public var callPace: CallPace {
+        didSet { store.set(callPace.rawValue, forKey: Key.callPause) }
     }
     public var addsVoiceLine: Bool {
         didSet { store.set(addsVoiceLine, forKey: Key.addsVoiceLine) }
@@ -120,7 +120,7 @@ public final class Preferences {
         callShortcut =
             store.data(forKey: Key.callShortcut)
             .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } ?? .call
-        callPause = (store.object(forKey: Key.callPause) as? Double).map(CallPause.init(nearest:)) ?? .normal
+        callPace = CallPace(saved: store.object(forKey: Key.callPause))
         addsVoiceLine = store.object(forKey: Key.addsVoiceLine) as? Bool ?? true
         sendsAfterPasting = store.bool(forKey: Key.sendsAfterPasting)
         playsListenClick = store.object(forKey: Key.playsListenClick) as? Bool ?? true

@@ -1,24 +1,42 @@
 import Foundation
 
-public enum CallPause: Double, Codable, CaseIterable, Identifiable, Sendable {
-    case short = 1.2
-    case normal = 1.8
-    case relaxed = 2.4
-    case long = 3.0
-    case patient = 3.5
+public enum CallPace: String, Codable, CaseIterable, Identifiable, Sendable {
+    case quick
+    case balanced
+    case patient
 
     public var id: Self { self }
 
     public var label: String {
-        String(format: "%.1f s", rawValue)
+        switch self {
+        case .quick: "Quick"
+        case .balanced: "Balanced"
+        case .patient: "Patient"
+        }
     }
 
-    public var duration: Duration {
-        .milliseconds(Int((rawValue * 1000).rounded()))
+    public var scale: Double {
+        switch self {
+        case .quick: 0.75
+        case .balanced: 1
+        case .patient: 1.6
+        }
     }
 
-    public init(nearest raw: Double) {
-        self = Self.allCases.min { abs($0.rawValue - raw) < abs($1.rawValue - raw) } ?? .normal
+    public init(saved: Any?) {
+        if let raw = saved as? String, let pace = Self(rawValue: raw) {
+            self = pace
+        } else if let seconds = saved as? Double {
+            if seconds < 1.65 {
+                self = .quick
+            } else if seconds < 2.55 {
+                self = .balanced
+            } else {
+                self = .patient
+            }
+        } else {
+            self = .balanced
+        }
     }
 }
 
@@ -73,15 +91,22 @@ public struct CallSecurePause: Sendable {
 public struct CallTurnDetector: Sendable {
     public static let bargeInFramesRequired = 3
     public static let postSpeechCooldown: Duration = .milliseconds(600)
+    static let probeDelay: Duration = .milliseconds(700)
+    static let ceiling: Duration = .seconds(8)
+    static let mostLearnedPauses = 5
 
     public enum Event: Equatable, Sendable {
         case bargeIn
         case speechStarted
+        case probe
         case commitTurn
     }
 
     public private(set) var isCapturing = false
+    private var learnedPauses = 0
     private var silenceSince: Duration?
+    private var isProbed = false
+    private var ending: CallEnding?
     private var bargeInFrames = 0
     private var wasAgentSpeaking = false
     private var cooldownUntil: Duration?
@@ -97,7 +122,7 @@ public struct CallTurnDetector: Sendable {
         hasSpeech: Bool,
         isAgentSpeaking: Bool,
         at now: Duration,
-        pause: Duration
+        pace: CallPace
     ) -> Event? {
         if isAgentSpeaking {
             wasAgentSpeaking = true
@@ -110,51 +135,57 @@ public struct CallTurnDetector: Sendable {
         }
 
         if isAgentSpeaking && !isCapturing {
-            if hasSpeech {
-                bargeInFrames += 1
-                if bargeInFrames >= Self.bargeInFramesRequired {
-                    bargeInFrames = 0
-                    isCapturing = true
-                    silenceSince = nil
-                    return .bargeIn
-                }
-            } else {
-                bargeInFrames = 0
-            }
-            return nil
+            bargeInFrames = hasSpeech ? bargeInFrames + 1 : 0
+            guard bargeInFrames >= Self.bargeInFramesRequired else { return nil }
+            bargeInFrames = 0
+            isCapturing = true
+            return .bargeIn
         }
 
         bargeInFrames = 0
         if !isCapturing {
-            if isInEchoCooldown(at: now) { return nil }
-            guard hasSpeech else { return nil }
+            guard hasSpeech, !isInEchoCooldown(at: now) else { return nil }
             isCapturing = true
-            silenceSince = nil
             return .speechStarted
         }
 
         if hasSpeech {
-            silenceSince = nil
+            if isProbed { learnedPauses = min(learnedPauses + 1, Self.mostLearnedPauses) }
+            endSilence()
             return nil
         }
+        return stepSilence(at: now, pace: pace)
+    }
 
-        if let started = silenceSince {
-            if now >= started && now - started >= pause {
-                isCapturing = false
-                silenceSince = nil
-                return .commitTurn
-            }
-            return nil
-        }
-        silenceSince = now
-        return nil
+    public mutating func judge(_ ending: CallEnding) {
+        if isProbed { self.ending = ending }
     }
 
     public mutating func reset() {
+        self = Self()
+    }
+
+    private mutating func stepSilence(at now: Duration, pace: CallPace) -> Event? {
+        guard let started = silenceSince else {
+            silenceSince = now
+            return nil
+        }
+        let silence = now - started
+        if !isProbed {
+            guard silence >= Self.probeDelay else { return nil }
+            isProbed = true
+            return .probe
+        }
+        let wait = ending.map { $0.wait(afterPauses: learnedPauses) * pace.scale } ?? Self.ceiling
+        guard silence >= min(wait, Self.ceiling) else { return nil }
         isCapturing = false
+        endSilence()
+        return .commitTurn
+    }
+
+    private mutating func endSilence() {
         silenceSince = nil
-        bargeInFrames = 0
-        wasAgentSpeaking = false
-        cooldownUntil = nil
+        isProbed = false
+        ending = nil
     }
 }

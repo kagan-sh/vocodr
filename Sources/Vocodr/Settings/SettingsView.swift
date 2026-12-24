@@ -127,9 +127,9 @@ private struct GeneralSettings: View {
                     Text("Call Mode shortcut")
                     Text("Hands-free conversation with barge-in")
                 }
-                Picker("End-of-turn pause", selection: $preferences.callPause) {
-                    ForEach(CallPause.allCases) { pause in
-                        Text(pause.label).tag(pause)
+                Picker("End-of-turn pause", selection: $preferences.callPace) {
+                    ForEach(CallPace.allCases) { pace in
+                        Text(pace.label).tag(pace)
                     }
                 }
             }

@@ -74,6 +74,17 @@ final class SampleSink: Sendable {
         }
     }
 
+    func samples(from index: Int) -> [Float] {
+        state.withLock { Array($0.samples.dropFirst(index)) }
+    }
+
+    func takeSamples(upTo index: Int) -> [Float] {
+        state.withLock { state in
+            defer { state.samples.removeFirst(min(index, state.samples.count)) }
+            return Array(state.samples.prefix(index))
+        }
+    }
+
     func drain() -> [Float] {
         state.withLock { state in
             defer {

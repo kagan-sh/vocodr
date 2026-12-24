@@ -16,7 +16,7 @@ struct PreferencesTests {
         let preferences = Preferences(store: store)
         #expect(preferences.talkShortcut.label == "⌥Space")
         #expect(preferences.callShortcut.label == "⌥⇧Space")
-        #expect(preferences.callPause == .normal)
+        #expect(preferences.callPace == .balanced)
         #expect(preferences.addsVoiceLine)
         #expect(!preferences.sendsAfterPasting)
         #expect(preferences.playsListenClick)
@@ -39,7 +39,7 @@ struct PreferencesTests {
         let preferences = Preferences(store: store)
         preferences.talkShortcut = try Shortcut(keyCode: 40, key: "K", modifiers: .command)
         preferences.callShortcut = try Shortcut(keyCode: 8, key: "C", modifiers: [.option, .shift])
-        preferences.callPause = .relaxed
+        preferences.callPace = .patient
         preferences.addsVoiceLine = false
         preferences.sendsAfterPasting = true
         preferences.playsListenClick = false
@@ -66,7 +66,7 @@ struct PreferencesTests {
         #expect(again.squarePosition == PillPosition(x: 1, y: 0.5))
         #expect(again.talkShortcut.label == "⌘K")
         #expect(again.callShortcut.label == "⌥⇧C")
-        #expect(again.callPause == .relaxed)
+        #expect(again.callPace == .patient)
         #expect(!again.addsVoiceLine)
         #expect(again.sendsAfterPasting)
         #expect(!again.playsListenClick)
@@ -112,6 +112,25 @@ struct PreferencesTests {
     @Test func anEmptySavedVoiceFallsBackToTheDefault() {
         store.set("", forKey: "voiceModel")
         #expect(Preferences(store: store).voiceModel == "caramel-2-male")
+    }
+
+    @Test(arguments: [
+        (1.2, CallPace.quick),
+        (1.8, .balanced),
+        (2.4, .balanced),
+        (3.0, .patient),
+        (3.5, .patient),
+        (0.2, .quick),
+        (5.0, .patient),
+    ])
+    func mapsSavedCallPauseSecondsToThePlainPaceChoice(_ saved: Double, _ expected: CallPace) {
+        store.set(saved, forKey: "callPause")
+        #expect(Preferences(store: store).callPace == expected)
+    }
+
+    @Test func unknownSavedCallPaceFallsBackToBalanced() {
+        store.set("future-choice", forKey: "callPause")
+        #expect(Preferences(store: store).callPace == .balanced)
     }
 
     @Test(arguments: [(3.0, Pace.quicker), (0.1, .slower), (0.93, .slow), (1.04, .normal), (1.16, .quicker)])
