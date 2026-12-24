@@ -246,8 +246,8 @@ final class Headless {
     }
 
     @discardableResult
-    func mark() throws -> Int {
-        let reply = try send(["command": "mark"])
+    func mark(click: Bool = false) throws -> Int {
+        let reply = try send(["command": "mark", "click": click])
         guard reply["ok"] as? Bool == true, let sample = reply["sample"] as? Int else {
             throw HeadlessError.failed("mark failed: \(reply)")
         }

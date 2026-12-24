@@ -82,7 +82,10 @@
             case "hearing":
                 return configureHearing(object)
             case "mark":
-                guard let delegate, delegate.annotation.isDrawing, let sample = annotationSurface.addStroke() else {
+                let isClick = object["click"] as? Bool ?? false
+                guard let delegate, delegate.annotation.isDrawing,
+                    let sample = annotationSurface.addStroke(isClick: isClick)
+                else {
                     return ["ok": false, "error": "not drawing"]
                 }
                 return ["ok": true, "sample": sample]

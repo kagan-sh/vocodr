@@ -83,7 +83,8 @@
 # +1392: headless test mode: debug-only fakes, control socket and offscreen render, with desktop, key,
 # voice and panel seams.
 # +584: sound in, hearing, annotation surface, paste and desktop seams for headless dictation and Call Mode.
-total 19013
+# +26: the sign says what Escape does while drawing, and a click makes no photo.
+total 19039
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 # +3: the microphone opens after the cue, which it would hear as a word.

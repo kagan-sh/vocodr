@@ -214,8 +214,9 @@ final class AnnotationSession {
     }
 
     private func enqueue(_ stroke: FinishedStroke) {
-        queue.append(stroke)
         inkLocations[stroke.id] = stroke.displayID
+        guard !AnnotationGeometry.isClick(stroke.points) else { return dismissInk(stroke.id) }
+        queue.append(stroke)
         ledger.enqueue(stroke.id)
         guard worker == nil else { return }
         workerToken += 1

@@ -275,7 +275,10 @@ struct AnnotationOfferTests {
         let lock = LockName(app: "Kagan", place: "Message", processID: 1)
         let locked = try #require(
             SquareSign(.call(.muted, lock: lock), annotation: status))
-        #expect(locked.detail == "in Kagan · esc ends · Draw · 2 photos · ⌫ undo")
+        #expect(locked.detail == "in Kagan · esc ends drawing · Draw · 2 photos · ⌫ undo")
+        let held = try #require(SquareSign(.call(.capturing, lock: lock), annotation: status))
+        #expect(held.detail == "in Kagan · esc sends · Draw · 2 photos · ⌫ undo")
+        #expect(listening.detail?.hasPrefix("tab dubs · esc ends drawing") == true)
         #expect((locked.detail?.count ?? 0) <= 54)
         let scout = SpeakerIdentity(from: "Scout", color: HexColor(rgb: 0x112233))
         let speaking = Pill.call(.speaking, speaking: SpeakingState(speaker: scout))

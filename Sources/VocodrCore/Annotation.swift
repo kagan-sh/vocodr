@@ -8,6 +8,10 @@ public enum AnnotationText {
         "Allow Vocodr in Privacy & Security > Screen & System Audio Recording, then try again."
     public static let captureFailed = "Could not take the photo."
 
+    public static func escape(sends: Bool) -> String {
+        sends ? "esc sends" : "esc ends drawing"
+    }
+
     public static func photos(_ count: Int) -> String? {
         guard count > 0 else { return nil }
         return "\(count) \(count == 1 ? "photo" : "photos")"

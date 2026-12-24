@@ -11,9 +11,15 @@ public struct AnnotationCrop: Equatable, Sendable {
 }
 
 public enum AnnotationGeometry {
+    public static let inkWidth: CGFloat = 8
     public static let padding: CGFloat = 32
     public static let minimumSize = CGSize(width: 240, height: 160)
     public static let maxPixelEdge: CGFloat = 1024
+
+    public static func isClick(_ stroke: [CGPoint]) -> Bool {
+        let bounds = strokeBounds(stroke)
+        return max(bounds.width, bounds.height) < inkWidth
+    }
 
     public static func strokeBounds(_ points: [CGPoint]) -> CGRect {
         guard let first = points.first else { return .zero }

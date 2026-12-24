@@ -30,13 +30,14 @@ public struct SquareSign: Equatable, Sendable {
         var title: String
         var detail: String?
         var tint: Tint
+        let escape = annotation.isDrawing ? AnnotationText.escape(sends: Self.isHearingCall(pill)) : nil
         switch pill {
         case .idle: return nil
         case .listening(let mode):
             title = mode == .dub ? "Listening · dub" : "Listening"
             detail =
                 words.isEmpty
-                ? mode == .text ? "tab dubs · esc cancels" : "esc cancels"
+                ? (mode == .text ? "tab dubs · " : "") + (escape ?? "esc cancels")
                 : words.count > Self.longestWords ? "…" + words.suffix(Self.longestWords) : words
             if words.isEmpty, mode == .text, talkAndDraw, !annotation.isDrawing {
                 detail = "\(detail ?? "") · \(AnnotationText.drawHint)"
@@ -51,7 +52,7 @@ public struct SquareSign: Equatable, Sendable {
             detail = state.queued > 0 ? "+\(state.queued) waiting · esc skips" : "speaking · esc stops"
             tint = Self.speakerColor(for: pill).map(Tint.speaker) ?? .amber
         case .call(let phase, let notice, let lock, let speaking):
-            detail = notice ?? lock.map { "in \($0.app) · esc ends" } ?? "esc ends the call"
+            detail = notice ?? lock.map { "in \($0.app) · \(escape ?? "esc ends")" } ?? escape ?? "esc ends the call"
             if phase == .speaking, let name = speaking?.speaker.from {
                 title = name
                 tint = Self.speakerColor(for: pill).map(Tint.speaker) ?? .green
@@ -74,6 +75,10 @@ public struct SquareSign: Equatable, Sendable {
         self.title = title
         self.detail = detail
         self.tint = tint
+    }
+
+    private static func isHearingCall(_ pill: Pill) -> Bool {
+        if case .call(.capturing, _, _, _) = pill { true } else { false }
     }
 
     private static func words(for phase: CallPhase) -> String {

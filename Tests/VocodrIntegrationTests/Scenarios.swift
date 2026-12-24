@@ -294,6 +294,7 @@ struct HeadlessScenarios {
             try await started(app) {
                 (try app.state()["microphone"] as? [String: Any] ?? [:])["samples"] as? Int ?? 0 >= 1000
             }
+            _ = try app.mark(click: true)
             let first = try app.mark()
             try await started(app) {
                 (try app.state()["microphone"] as? [String: Any] ?? [:])["samples"] as? Int ?? 0 >= first + 1000

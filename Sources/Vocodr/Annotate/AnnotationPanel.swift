@@ -95,7 +95,10 @@ final class DrawingView: NSView {
         let id = UUID()
         let ink = Ink()
         for (layer, width, color) in [
-            (ink.casing, 8.0, NSColor(srgbRed: 239 / 255, green: 233 / 255, blue: 222 / 255, alpha: 1).cgColor),
+            (
+                ink.casing, AnnotationGeometry.inkWidth,
+                NSColor(srgbRed: 239 / 255, green: 233 / 255, blue: 222 / 255, alpha: 1).cgColor
+            ),
             (ink.ink, 4.0, NSColor(srgbRed: 158 / 255, green: 66 / 255, blue: 26 / 255, alpha: 1).cgColor),
         ] {
             layer.frame = bounds

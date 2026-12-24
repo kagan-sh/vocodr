@@ -68,7 +68,11 @@ struct CallContent: View {
                         AnnotationBadge(label: undo)
                     }
                 }
-                EscKey()
+                if annotation.isDrawing {
+                    AnnotationBadge(label: AnnotationText.escape(sends: phase == .capturing))
+                } else {
+                    EscKey()
+                }
             }
             if let notice {
                 Text(notice).font(.caption).foregroundStyle(Pedal.cream.opacity(0.85)).lineLimit(2)

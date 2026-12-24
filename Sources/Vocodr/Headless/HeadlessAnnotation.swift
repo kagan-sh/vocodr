@@ -39,12 +39,13 @@
                 "photo", ["number": number, "path": url.path(percentEncoded: false), "sample": stroke.sample])
         }
 
-        func addStroke() -> Int? {
+        func addStroke(isClick: Bool) -> Int? {
             guard let sample, let stroke else { return nil }
             let count = sample()
+            let end = isClick ? CGPoint(x: 103, y: 102) : CGPoint(x: 140, y: 140)
             stroke(
                 FinishedStroke(
-                    id: UUID(), points: [CGPoint(x: 100, y: 100), CGPoint(x: 140, y: 140)],
+                    id: UUID(), points: [CGPoint(x: 100, y: 100), end],
                     display: CGRect(x: 0, y: 0, width: 1440, height: 900), displayID: 1, scale: 2, sample: count))
             return count
         }
