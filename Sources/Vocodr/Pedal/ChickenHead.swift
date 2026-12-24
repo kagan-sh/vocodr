@@ -15,16 +15,11 @@ enum ChickenHead {
         var context = context
         context.translateBy(x: center.x, y: center.y)
         context.scaleBy(x: unit, y: unit)
+        let ink = GraphicsContext.Shading.color(Pedal.navy.opacity(tickOpacity))
         for tick in ticks {
             var tickContext = context
             tickContext.rotate(by: .degrees(tick))
-            tickContext.stroke(
-                Path {
-                    $0.move(to: CGPoint(x: 0, y: -83))
-                    $0.addLine(to: CGPoint(x: 0, y: -69))
-                },
-                with: .color(Pedal.navy.opacity(tickOpacity)), style: StrokeStyle(lineWidth: 5, lineCap: .round)
-            )
+            tickContext.stroke(tickLine, with: ink, style: tickStyle)
         }
     }
 
@@ -34,37 +29,39 @@ enum ChickenHead {
         context.translateBy(x: center.x, y: center.y)
         context.scaleBy(x: unit, y: unit)
         context.drawLayer { layer in
-            layer.addFilter(.shadow(color: Color(hex: 0x3A1206).opacity(0.75), radius: 7, x: 0, y: 9))
-            let base = Path(ellipseIn: CGRect(x: -46, y: -46, width: 92, height: 92))
-            layer.fill(
-                base,
-                with: .radialGradient(
-                    Gradient(colors: [Color(hex: 0x3C404C), Color(hex: 0x0F1116)]),
-                    center: CGPoint(x: -11, y: -18), startRadius: 0, endRadius: 69
-                ))
-            layer.stroke(
-                Path(ellipseIn: CGRect(x: -45, y: -45, width: 90, height: 90)), with: .color(.white.opacity(0.13)),
-                lineWidth: 1.5)
+            layer.addFilter(.shadow(color: shadow, radius: 7, x: 0, y: 9))
+            layer.fill(base, with: baseShading)
+            layer.stroke(rim, with: .color(rimColor), lineWidth: 1.5)
             layer.rotate(by: .degrees(angle))
-            layer.fill(
-                head,
-                with: .linearGradient(
-                    Gradient(stops: [
-                        .init(color: Color(hex: 0x0B0C10), location: 0),
-                        .init(color: Color(hex: 0x2C2F38), location: 0.3),
-                        .init(color: Color(hex: 0x555A67), location: 0.5),
-                        .init(color: Color(hex: 0x22252C), location: 0.7),
-                        .init(color: Color(hex: 0x0B0C10), location: 1),
-                    ]),
-                    startPoint: CGPoint(x: -18, y: 0), endPoint: CGPoint(x: 18, y: 0)
-                ))
-            layer.fill(shine, with: .color(.white.opacity(0.094)))
-            layer.fill(
-                Path(roundedRect: CGRect(x: -3, y: -56, width: 6, height: 30), cornerRadius: 3),
-                with: .color(Pedal.cream))
+            layer.fill(head, with: headShading)
+            layer.fill(shine, with: .color(shineColor))
+            layer.fill(pointer, with: .color(Pedal.cream))
         }
     }
 
+    private static let tickStyle = StrokeStyle(lineWidth: 5, lineCap: .round)
+    private static let tickLine = Path { path in
+        path.move(to: CGPoint(x: 0, y: -83))
+        path.addLine(to: CGPoint(x: 0, y: -69))
+    }
+    private static let base = Path(ellipseIn: CGRect(x: -46, y: -46, width: 92, height: 92))
+    private static let rim = Path(ellipseIn: CGRect(x: -45, y: -45, width: 90, height: 90))
+    private static let pointer = Path(roundedRect: CGRect(x: -3, y: -56, width: 6, height: 30), cornerRadius: 3)
+    private static let shadow = Color(hex: 0x3A1206).opacity(0.75)
+    private static let rimColor = Color.white.opacity(0.13)
+    private static let shineColor = Color.white.opacity(0.094)
+    private static let baseShading = GraphicsContext.Shading.radialGradient(
+        Gradient(colors: [Color(hex: 0x3C404C), Color(hex: 0x0F1116)]),
+        center: CGPoint(x: -11, y: -18), startRadius: 0, endRadius: 69)
+    private static let headShading = GraphicsContext.Shading.linearGradient(
+        Gradient(stops: [
+            .init(color: Color(hex: 0x0B0C10), location: 0),
+            .init(color: Color(hex: 0x2C2F38), location: 0.3),
+            .init(color: Color(hex: 0x555A67), location: 0.5),
+            .init(color: Color(hex: 0x22252C), location: 0.7),
+            .init(color: Color(hex: 0x0B0C10), location: 1),
+        ]),
+        startPoint: CGPoint(x: -18, y: 0), endPoint: CGPoint(x: 18, y: 0))
     private static let head = Path { path in
         path.move(to: CGPoint(x: -14, y: -54))
         path.addQuadCurve(to: CGPoint(x: 14, y: -54), control: CGPoint(x: 0, y: -66))
