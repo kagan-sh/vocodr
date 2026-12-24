@@ -178,7 +178,7 @@ final class Microphone {
     }
 
     func trimTake(keepingSeconds: Int) {
-        tap.sink.trim(keepingSeconds: keepingSeconds)
+        tap.sink.trim(keepingMilliseconds: keepingSeconds * 1000)
     }
 
     @discardableResult
