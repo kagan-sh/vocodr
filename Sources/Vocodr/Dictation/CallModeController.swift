@@ -143,6 +143,7 @@ final class CallModeController {
         microphone.dropTake()
         annotation.endCall()
         voice.stop()
+        lockedThread?.cancel()
         lock(to: nil)
         line = CallMicrophone()
         phase = nil
@@ -392,8 +393,9 @@ final class CallModeController {
             }
         }
         guard let field else { return try await deliver() }
-        if let thread = await lockedThread?.value {
-            guard session == self.sessionID, !Task.isCancelled, isActive else { throw CancellationError() }
+        let thread = await lockedThread?.value
+        guard session == sessionID, !Task.isCancelled, isActive else { throw CancellationError() }
+        if let thread {
             guard let text = message.threadText(addingVoiceLine: true) else { return }
             return try await thread.send(text)
         }

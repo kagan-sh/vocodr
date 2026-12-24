@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Testing
 import VocodrCore
@@ -99,24 +100,36 @@ struct HeadlessScenarios {
         }
     }
 
-    private func fakeKagan(_ app: Headless) throws -> (bundle: String, log: String) {
+    private func fakeKagan(_ app: Headless, sidebarDelay: Int = 0) throws -> (log: String, pid: URL) {
         let bundle = app.folder.url.appending(path: "Kagan.app", directoryHint: .isDirectory)
         let macos = bundle.appending(path: "Contents/MacOS", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: macos, withIntermediateDirectories: true)
         let log = app.folder.url.appending(path: "kg.log")
+        let pid = app.folder.url.appending(path: "kg.pid")
         let script = macos.appending(path: "kg")
         let reply =
             #"{"sidebar":{"sections":[],"projects":[{"id":"p1","name":"garden","kind":"standard"}],"threads":[{"id":"t1","projectId":"p1","title":"plan"}]}}"#
         let text = """
             #!/bin/sh
             { printf 'argv:'; for arg in "$@"; do printf ' [%s]' "$arg"; done; printf '\n'; printf 'stdin: '; cat; printf '\n'; } >> "\(log.path(percentEncoded: false))"
-            if [ "$1" = "sidebar" ]; then printf '%s' '\(reply)'; fi
+            if [ "$1" = "sidebar" ]; then
+                if [ \(sidebarDelay) -gt 0 ]; then
+                    echo $$ > "\(pid.path(percentEncoded: false))"
+                    exec sleep \(sidebarDelay)
+                fi
+                printf '%s' '\(reply)'
+            fi
             exit 0
             """
         try Data(text.utf8).write(to: script)
         try FileManager.default.setAttributes(
             [.posixPermissions: 0o755], ofItemAtPath: script.path(percentEncoded: false))
-        return (bundle.path(percentEncoded: false), log.path(percentEncoded: false))
+        let appPID = try addApp(app, "Kagan", id: "kagan.kg", bundle: bundle.path(percentEncoded: false))
+        let window = try addWindow(app, pid: appPID, title: "plan — garden")
+        let field = try addField(app, pid: appPID, window: window, title: "Body")
+        try app.desktop("front", ["app": appPID])
+        try app.desktop("focus", ["id": field])
+        return (log.path(percentEncoded: false), pid)
     }
 
     private func tab(_ app: Headless, id: Int) throws -> Int {
@@ -513,11 +526,6 @@ struct HeadlessScenarios {
     @Test func lockOnAKaganThreadSendsToTheFakeKgWithNoPasteOrReturn() async throws {
         try await withHeadless { app in
             let kagan = try fakeKagan(app)
-            let pid = try addApp(app, "Kagan", id: "kagan.kg", bundle: kagan.bundle)
-            let window = try addWindow(app, pid: pid, title: "plan — garden")
-            let field = try addField(app, pid: pid, window: window, title: "Body")
-            try app.desktop("front", ["app": pid])
-            try app.desktop("focus", ["id": field])
             try app.audio(try app.toneWAV(seconds: 0.5))
             try app.hearing(text: "Hello there.")
             try await startLockedCall(app, lock: "Kagan · Body")
@@ -531,6 +539,26 @@ struct HeadlessScenarios {
             #expect(try self.pasteEvents(app).isEmpty)
             #expect(try self.returnEvents(app).isEmpty)
             try await endCall(app)
+        }
+    }
+
+    @Test func stoppingACallCancelsTheSlowKaganLookup() async throws {
+        try await withHeadless { app in
+            let kagan = try fakeKagan(app, sidebarDelay: 30)
+            try await startLockedCall(app, lock: "Kagan · Body")
+            try await started(app, timeout: .seconds(5)) {
+                FileManager.default.fileExists(atPath: kagan.pid.path(percentEncoded: false))
+            }
+            let child =
+                Int32(
+                    try String(contentsOfFile: kagan.pid.path(percentEncoded: false), encoding: .utf8)
+                        .trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+            #expect(child > 0)
+            defer { if child > 0 { _ = kill(child, SIGKILL) } }
+            try await endCall(app)
+            try await started(app, timeout: .seconds(3)) {
+                kill(child, 0) != 0
+            }
         }
     }
 }
