@@ -99,4 +99,17 @@ struct ModelFetchTests {
         #expect(server.requestedRanges.count == 1)
         #expect(!exists(destination))
     }
+
+    @Test func aCancelledDownloadDoesNotFinish() async throws {
+        let server = try FixtureServer(body: Self.body)
+        let pin = try pinned()
+        let target = destination
+        let download = Task {
+            try await ModelFetch.fetch(pin, from: server.url, to: target) { bytes in
+                if bytes == Int64(Self.body.count) { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        await #expect(throws: CancellationError.self) { try await download.value }
+        #expect(!exists(target))
+    }
 }

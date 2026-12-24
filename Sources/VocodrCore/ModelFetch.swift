@@ -78,11 +78,13 @@ public enum ModelFetch {
                 try await Task.sleep(for: .seconds(1 << failures))
             }
         }
+        try Task.checkCancellation()
         try handle.close()
         guard FileHash.matches(partial, file) else {
             try? files.removeItem(at: partial)
             throw ModelFetchError.badHash(file.path)
         }
+        try Task.checkCancellation()
         try? files.removeItem(at: destination)
         try files.moveItem(at: partial, to: destination)
     }
