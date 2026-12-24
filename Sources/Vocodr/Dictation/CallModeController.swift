@@ -184,8 +184,8 @@ final class CallModeController {
 
     private func lock(to field: FocusedField?) {
         lockedField = field
-        lockedThread = field.map { field in
-            let title = field.windowTitle
+        lockedThread = field.flatMap { field in
+            guard field.app.bundleIdentifier == "kagan.kg", let title = field.windowTitle else { return nil }
             return Task { await KaganThread.find(in: field.app, windowTitle: title) }
         }
         lock = field?.name

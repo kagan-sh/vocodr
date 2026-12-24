@@ -6,7 +6,7 @@ struct KaganThread: Sendable {
     private let id: String
 
     static func find(in app: DesktopApp, windowTitle: String?) async -> KaganThread? {
-        guard app.bundleIdentifier == "kagan.kg", let windowTitle, let bundle = app.bundleURL else { return nil }
+        guard let windowTitle, let bundle = app.bundleURL else { return nil }
         let cli = bundle.appending(path: "Contents/MacOS/kg")
         let reply = FileManager.default.temporaryDirectory.appending(path: "vocodr-kagan-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: reply) }
