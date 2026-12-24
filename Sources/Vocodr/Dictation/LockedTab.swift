@@ -3,6 +3,10 @@ import Foundation
 
 struct LockedTab: Sendable {
     private static let roles: Set = [kAXRowRole, kAXRadioButtonRole, kAXCellRole]
+    private static let attributes = [
+        kAXRoleAttribute as String, kAXTitleAttribute as String, kAXDescriptionAttribute as String,
+        kAXChildrenAttribute as String,
+    ]
     private static let mostElements = 600
     private static let searchLimit: Duration = .seconds(4)
 
@@ -47,11 +51,7 @@ struct LockedTab: Sendable {
         while next < min(queue.count, mostElements), ContinuousClock.now < deadline {
             let element = queue[next]
             next += 1
-            let attributes = [
-                kAXRoleAttribute as String, kAXTitleAttribute as String, kAXDescriptionAttribute as String,
-                kAXChildrenAttribute as String,
-            ]
-            guard let values = desktop.multiple(element, attributes), values.count == attributes.count else {
+            guard let values = desktop.multiple(element, Self.attributes), values.count == Self.attributes.count else {
                 continue
             }
             if case .string(let role)? = values[0], roles.contains(role),
