@@ -43,4 +43,15 @@ struct SquareBlinkTests {
         }
         #expect(withGlance > 0 && without > 0)
     }
+
+    @Test func aBlinkThatDidNotFitOpensTheNextPlan() {
+        var generator = SeededGenerator(state: 11)
+        var blinks = SquareBlinks()
+        for index in 0..<1000 {
+            let plan = blinks.plan(
+                from: Double(index) * 15, through: Double(index + 1) * 15, sleepy: false, using: &generator)
+            #expect(plan.blinks.allSatisfy { $0.at >= 0 })
+            #expect(zip(plan.keyTimes, plan.keyTimes.dropFirst()).allSatisfy(<))
+        }
+    }
 }

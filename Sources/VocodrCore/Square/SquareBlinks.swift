@@ -63,7 +63,7 @@ public struct SquareBlinks: Sendable {
         using generator: inout some RandomNumberGenerator
     ) -> SquareBlinkPlan {
         let length = max(0, end - now)
-        var start = due ?? now + Self.gap(sleepy: sleepy, dozing: dozing, using: &generator)
+        var start = due.map { max($0, now) } ?? now + Self.gap(sleepy: sleepy, dozing: dozing, using: &generator)
         var blinks: [SquareBlink] = []
         while start < end, blinks.count < 64 {
             let double = !dozing && Double.random(in: 0..<1, using: &generator) < (sleepy ? 0.06 : 0.2)
