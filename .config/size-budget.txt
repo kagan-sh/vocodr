@@ -2,6 +2,7 @@
 # A change that needs more raises the line here, with a comment saying why.
 # +3: the voice skill opens with the one-message scope rule and its traps (eval v4).
 # +26: `vocodr say --tone`, carried from the CLI through the queue to the helper, and the skill's tone rule (eval v6).
+# +28: the voice skill's clarity rules (length by question, plain terms, no deferral, speaker identity) (eval v7).
 # +62: the speech stall watch (queue, voice, pill notice), so the pill never stays up with no sound.
 # +57: the last take kept until the next one, and Paste Last Dictation, so a failed transcription or paste loses nothing.
 # +13: a voice helper that goes quiet mid-line is restarted by the stall watch.
@@ -77,7 +78,7 @@
 # +8: the square is the first look of a new install, and an install from before it keeps the pill.
 # +244: the square's six enamel colours, three sizes and live resize, and agent colour on its sign and face.
 # +81: Call Mode names the speaking agent in its sign and pill, speaker colours reach 4.5:1, and one size scale.
-total 15452
+total 15480
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 # +3: the microphone opens after the cue, which it would hear as a word.

@@ -2,8 +2,9 @@ import Foundation
 
 public enum PasteText {
     public static let voiceLine =
-        "(Voice mode, this message only: I'm listening, not reading, so speak a short plain answer "
-        + "with `vocodr say`, outcome first. Run `vocodr skill` once for the rules.)"
+        "(Voice mode, this message only: I'm listening, not reading, so answer clearly with "
+        + "`vocodr say` (pass `--from`), at the length the question needs. "
+        + "Run `vocodr skill` once for the rules.)"
 
     public static func compose(_ transcript: String, addingVoiceLine: Bool) -> String? {
         let words = transcript.trimmingCharacters(in: .whitespacesAndNewlines)

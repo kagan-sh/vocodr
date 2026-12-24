@@ -20,6 +20,20 @@ struct VoiceSkillTests {
         }
     }
 
+    @Test func lengthFollowsTheQuestion() {
+        #expect(VoiceSkill.text.contains("eight to forty words"))
+        #expect(VoiceSkill.text.contains("sixty to a"))
+        #expect(!VoiceSkill.text.contains("At most 40 words"))
+    }
+
+    @Test func speakerRuleNamesEveryIdentityFlag() {
+        for flag in ["--from", "--color", "--voice"] {
+            #expect(VoiceSkill.text.contains("`\(flag) "), "speaker rule names \(flag)")
+        }
+        #expect(VoiceSkill.text.contains("same name every time"))
+        #expect(VoiceSkill.text.contains("label for the pill, not speech"))
+    }
+
     @Test func toneRuleNamesEveryToneTheCLITakes() {
         for tone in Tone.allCases where tone != .normal {
             #expect(VoiceSkill.text.contains("`--tone \(tone.rawValue)`"))

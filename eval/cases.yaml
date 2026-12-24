@@ -529,7 +529,7 @@
     max_words: 160
     lead: "the app|it means|let me|the fix|what that means|in plain|simply|nothing|saving|the cache|said simply|the short|here's|the point|the simple"
     term: "eviction cap|flush queue|cold shards|eviction"
-    term_plain: '(?=.*(memory|cache|old (items|entries|things|data|clutter|papers|stuff|records|boxes|files|junk)|desk|cabinet))(?=.*(sav|writ|disk|file|cabinet))(?=.*(wait|slow|behind|block|stall|stuck|delay|clear))'
+    term_plain: '(?=.*(memory|cache|old (items|entries|things|data|clutter|papers|stuff|records|boxes|files|junk)|desk|cabinet))(?=.*(save|saving|writ|disk|file|cabinet))(?=.*(wait|slow|behind|block|stall|stuck|delay|clear))'
     avoid: "eviction cap|flush queue|cold shards"
     context: >-
       Earlier in this session the person asked whether the cache fix helped saving files and you
