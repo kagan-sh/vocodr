@@ -183,6 +183,7 @@ final class AnnotationSession {
         guard !isDrawing else { return }
         isDrawing = true
         showPanels()
+        expire()
         onDrawingBegan?()
         if announce { onAnnounce?(AnnotationText.drawing(true)) }
     }
@@ -265,7 +266,6 @@ final class AnnotationSession {
         }
         do {
             try AnnotationPhotos.prepare(AppPaths.photos)
-            expire()
             try await surface.capture(
                 display: stroke.displayID, crop: crop, stroke: stroke, number: number, url: url)
             guard generation == self.generation, token == workerToken else {
