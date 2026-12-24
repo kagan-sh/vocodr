@@ -1,4 +1,4 @@
-import Foundation
+import Accelerate
 
 public enum CallPace: String, Codable, CaseIterable, Identifiable, Sendable {
     case quick
@@ -72,7 +72,7 @@ public enum CallAudio {
     public static func hasSignal(_ samples: [Float], floor: Float = silenceFloor) -> Bool {
         guard !samples.isEmpty else { return false }
         var energy: Float = 0
-        for sample in samples { energy += sample * sample }
+        vDSP_svesq(samples, 1, &energy, vDSP_Length(samples.count))
         return energy >= floor * floor * Float(samples.count)
     }
 }
