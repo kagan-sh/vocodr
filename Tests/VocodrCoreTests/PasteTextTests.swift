@@ -93,6 +93,15 @@ struct ClipboardSequenceTests {
         #expect(board.writes == [["a"], ["person"]])
         #expect(board.items == ["person"])
     }
+
+    @Test @MainActor func aPersonCopyingBeforeThePasteStopsItAndKeepsTheirCopy() async {
+        let board = FakeBoard()
+        board.inPrePost = { board.copy("their copy") }
+        await #expect(throws: ClipboardPasteError.clipboardChanged.self) { try await board.pasteOne() }
+        #expect(board.posts == 0)
+        #expect(board.writes == [["a"]])
+        #expect(board.items == ["their copy"])
+    }
 }
 
 @MainActor
@@ -101,6 +110,7 @@ private final class FakeBoard {
     var writes: [[String]] = []
     var posts = 0
     var inGap: () throws -> Void = {}
+    var inPrePost: () throws -> Void = {}
     private var changes = 0
 
     func copy(_ text: String) {
@@ -108,7 +118,15 @@ private final class FakeBoard {
         changes += 1
     }
 
+    func pasteOne() async throws {
+        try await paste(["a"])
+    }
+
     func pasteTwo() async throws {
+        try await paste(["a", "b"])
+    }
+
+    private func paste(_ items: [String]) async throws {
         let paste = ClipboardPaste<String>(
             read: { self.items },
             write: {
@@ -118,9 +136,12 @@ private final class FakeBoard {
                 return self.changes
             },
             changeCount: { self.changes },
-            sleep: { if $0 == .milliseconds(300) { try self.inGap() } },
+            sleep: {
+                if $0 == .milliseconds(300) { try self.inGap() }
+                if $0 == .milliseconds(60) { try self.inPrePost() }
+            },
             postPaste: { self.posts += 1 })
-        try await paste.paste(["a", "b"], gap: .milliseconds(300), restoreAfter: .seconds(1))
+        try await paste.paste(items, gap: .milliseconds(300), restoreAfter: .seconds(1))
     }
 }
 

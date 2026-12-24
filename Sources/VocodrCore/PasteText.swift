@@ -80,6 +80,7 @@ public final class ClipboardPaste<Item> {
                 try await sleep(.milliseconds(60))
                 try Task.checkCancellation()
                 guard current == generation else { throw CancellationError() }
+                guard changeCount() == ours else { throw ClipboardPasteError.clipboardChanged }
                 postPaste()
                 if index < objects.count - 1, gap > .zero {
                     try await sleep(gap)
