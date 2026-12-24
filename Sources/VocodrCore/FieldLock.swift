@@ -34,20 +34,20 @@ public enum LockedDelivery {
 
     @MainActor
     public static func run(
-        isGone: () -> Bool,
-        isFocused: () -> Bool,
+        isGone: () async -> Bool,
+        isFocused: () async -> Bool,
         focus: () async -> Bool,
         deliver: () async throws -> Void,
         handBack: () async -> Void
     ) async throws -> Outcome {
-        if isFocused() {
+        if await isFocused() {
             try await deliver()
             return .delivered
         }
-        if isGone() { return .gone }
+        if await isGone() { return .gone }
         guard await focus() else {
             await handBack()
-            return isGone() ? .gone : .unreachable
+            return await isGone() ? .gone : .unreachable
         }
         do {
             try await deliver()

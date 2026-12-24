@@ -5,7 +5,7 @@ import VocodrCore
 @MainActor
 struct FocusedField {
     nonisolated private static let messagingTimeout: Float = 0.25
-    private static let focusWait: Duration = .milliseconds(400)
+    private static let focusWait: Duration = .seconds(1)
     private static let focusPoll: Duration = .milliseconds(20)
     private static let postedKeysLandWithin: Duration = .milliseconds(200)
 
@@ -13,19 +13,20 @@ struct FocusedField {
     private let root: AXUIElement
     private let window: AXUIElement?
     private let element: AXUIElement?
+    private let role: String?
+    private let tab: Task<LockedTab?, Never>
 
     static func current() -> FocusedField? {
         guard let app = NSWorkspace.shared.frontmostApplication, app != .current else { return nil }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, messagingTimeout)
+        let window = element(root, kAXFocusedWindowAttribute, timeout: true)
+        let field = element(root, kAXFocusedUIElementAttribute, timeout: true).flatMap {
+            string($0, kAXSubroleAttribute) == kAXSecureTextFieldSubrole ? nil : $0
+        }
         return FocusedField(
-            app: app,
-            root: root,
-            window: element(root, kAXFocusedWindowAttribute, timeout: true),
-            element: element(root, kAXFocusedUIElementAttribute, timeout: true).flatMap {
-                string($0, kAXSubroleAttribute) == kAXSecureTextFieldSubrole ? nil : $0
-            }
-        )
+            app: app, root: root, window: window, element: field, role: field.flatMap { string($0, kAXRoleAttribute) },
+            tab: Task { [processID = app.processIdentifier] in await LockedTab.find(in: processID) })
     }
 
     var name: LockName {
@@ -33,18 +34,31 @@ struct FocusedField {
             element.flatMap { field in
                 [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute].lazy
                     .compactMap { Self.string(field, $0) }.first { !$0.isEmpty }
-            } ?? window.flatMap { Self.string($0, kAXTitleAttribute) }
+            } ?? windowTitle
         return LockName(app: app.localizedName ?? "App", place: place, processID: app.processIdentifier)
     }
 
-    var isGone: Bool {
-        app.isTerminated || window.map(Self.isInvalid) == true || element.map(Self.isInvalid) == true
+    var windowTitle: String? { window.flatMap { Self.string($0, kAXTitleAttribute) } }
+
+    func isGone() async -> Bool {
+        if app.isTerminated || window.map(Self.isInvalid) == true { return true }
+        guard let element, Self.isInvalid(element) else { return false }
+        return await tab.value == nil
     }
 
-    var isFocused: Bool {
-        guard NSWorkspace.shared.frontmostApplication == app else { return false }
-        return matches(window, attribute: kAXFocusedWindowAttribute)
-            && matches(element, attribute: kAXFocusedUIElementAttribute)
+    func isFocused() async -> Bool {
+        guard NSWorkspace.shared.frontmostApplication == app,
+            matches(window, attribute: kAXFocusedWindowAttribute)
+        else { return false }
+        guard let tab = await tab.value else { return matches(element, attribute: kAXFocusedUIElementAttribute) }
+        guard await tab.isOpen() else { return false }
+        return matches(element, attribute: kAXFocusedUIElementAttribute) || tabMadeANewField
+    }
+
+    private var tabMadeANewField: Bool {
+        guard let element, Self.isInvalid(element) else { return false }
+        return Self.element(root, kAXFocusedUIElementAttribute, timeout: false)
+            .flatMap { Self.string($0, kAXRoleAttribute) } == role
     }
 
     func focus() async -> Bool {
@@ -54,11 +68,12 @@ struct FocusedField {
             AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
             AXUIElementPerformAction(window, kAXRaiseAction as CFString)
         }
+        if let tab = await tab.value, await !tab.isOpen() { await tab.open() }
         if let element, NSWorkspace.shared.frontmostApplication == app {
             AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         }
         let deadline = ContinuousClock.now + Self.focusWait
-        while !isFocused {
+        while await !isFocused() {
             guard ContinuousClock.now < deadline, (try? await Task.sleep(for: Self.focusPoll)) != nil else {
                 return false
             }
@@ -67,6 +82,10 @@ struct FocusedField {
             }
         }
         return true
+    }
+
+    func findTab() async {
+        _ = await tab.value
     }
 
     func handBack(to previous: FocusedField?, waitForKeys: Bool) async {
@@ -97,7 +116,7 @@ struct FocusedField {
         return value as? String
     }
 
-    private static func isInvalid(_ element: AXUIElement) -> Bool {
+    nonisolated static func isInvalid(_ element: AXUIElement) -> Bool {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value) == .invalidUIElement
     }

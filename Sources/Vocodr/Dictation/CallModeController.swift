@@ -33,6 +33,7 @@ final class CallModeController {
     @ObservationIgnored private var sessionID = 0
     @ObservationIgnored private var securePause = CallSecurePause()
     @ObservationIgnored private var lockedField: FocusedField?
+    @ObservationIgnored private var lockedThread: Task<KaganThread?, Never>?
 
     init(
         dictation: Dictation,
@@ -166,6 +167,10 @@ final class CallModeController {
 
     private func lock(to field: FocusedField?) {
         lockedField = field
+        lockedThread = field.map { field in
+            let title = field.windowTitle
+            return Task { await KaganThread.find(in: field.app, windowTitle: title) }
+        }
         lock = field?.name
     }
 
@@ -317,11 +322,13 @@ final class CallModeController {
             }
         }
         guard let field = lockedField else { return try await deliver() }
+        if let thread = await lockedThread?.value { return try await thread.send(text) }
         var previous: FocusedField?
         let outcome = try await LockedDelivery.run(
-            isGone: { field.isGone }, isFocused: { field.isFocused },
+            isGone: { await field.isGone() }, isFocused: { await field.isFocused() },
             focus: {
                 previous = FocusedField.current()
+                if previous?.app == field.app { await previous?.findTab() }
                 return await field.focus()
             },
             deliver: deliver, handBack: { await field.handBack(to: previous, waitForKeys: posted) })
