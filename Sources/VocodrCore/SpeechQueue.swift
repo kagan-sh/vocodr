@@ -94,8 +94,8 @@ public struct SpeechQueue: Sendable {
 
     /// Returns true when the chunk should be played. `duration` is how long it takes to play.
     public mutating func received(chunkFor id: Int, lasting duration: Duration) -> Bool {
-        helperAnswered = true
         guard let index = lines.firstIndex(where: { $0.id == id }) else { return false }
+        helperAnswered = true
         lines[index].unplayedChunks += 1
         longestChunk = max(longestChunk, duration)
         return true
@@ -136,8 +136,8 @@ public struct SpeechQueue: Sendable {
     }
 
     public mutating func finished(_ id: Int) -> [Effect] {
-        helperAnswered = true
         guard let index = lines.firstIndex(where: { $0.id == id }) else { return [] }
+        helperAnswered = true
         lines[index].made = true
         dropSpoken()
         return sendWaiting()
