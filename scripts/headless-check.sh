@@ -4,13 +4,12 @@
 set -eu
 cd "$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)"
 if [ "${1:-}" = "--self-test" ]; then
-  debug="$(swift build --show-bin-path)/Vocodr"
-  if scripts/headless-check.sh "$debug" >/dev/null 2>&1; then
+  bin="$(swift build --show-bin-path)"
+  if scripts/headless-check.sh "$bin/Vocodr" >/dev/null 2>&1; then
     echo "headless-check: the debug binary was accepted; the guard is broken" >&2
     exit 1
   fi
-  cli="$(swift build --show-bin-path)/VocodrCLI"
-  scripts/headless-check.sh "$cli" >/dev/null
+  scripts/headless-check.sh "$bin/VocodrCLI" >/dev/null
   echo "headless-check: the debug binary is refused and a clean binary is accepted"
   exit 0
 fi
