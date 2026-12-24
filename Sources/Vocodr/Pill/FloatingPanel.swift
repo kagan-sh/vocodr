@@ -211,11 +211,11 @@ class FloatingPanel: NSPanel {
     }
 
     func stopMoving() {
+        guard isMoving else { return }
         NSAnimationContext.runAnimationGroup {
             $0.duration = 0
             animator().setFrame(frame, display: true)
         }
-        guard isMoving else { return }
         moving = nil
         onFrameChange?()
     }
