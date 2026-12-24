@@ -1,6 +1,7 @@
 public struct SquareSign: Equatable, Sendable {
-    public enum Tint: Sendable {
+    public enum Tint: Equatable, Sendable {
         case ember, amber, green, coral
+        case speaker(HexColor)
     }
 
     private static let longestWords = 27
@@ -8,6 +9,11 @@ public struct SquareSign: Equatable, Sendable {
     public let title: String
     public let detail: String?
     public let tint: Tint
+
+    public static func speakerColor(for pill: Pill) -> HexColor? {
+        guard case .speaking(let state) = pill, state.speaker.from != nil else { return nil }
+        return state.speaker.resolvedColor?.liftedForDarkSurface
+    }
 
     public init?(_ pill: Pill, words: String = "") {
         switch pill {
@@ -23,7 +29,7 @@ public struct SquareSign: Equatable, Sendable {
         case .speaking(let state):
             title = state.speaker.from ?? "Speaking"
             detail = state.queued > 0 ? "+\(state.queued) waiting · esc skips" : "speaking · esc stops"
-            tint = .amber
+            tint = Self.speakerColor(for: pill).map(Tint.speaker) ?? .amber
         case .call(let phase, let notice, let lock):
             title = "Call · \(Self.words(for: phase))"
             detail = notice ?? lock.map { "in \($0.app) · esc ends" } ?? "esc ends the call"

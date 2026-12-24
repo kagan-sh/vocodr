@@ -28,7 +28,7 @@ final class FloatingPanel: NSPanel {
     private var didDrag = false
     private var moving: UUID?
     private var pillSize: CGSize
-    private let bottomInset: Double
+    private var bottomInset: Double
     private let home: PillPosition?
     private var pendingPosition: (position: PillPosition, visibleFrame: NSRect)?
     private var pendingClick: Task<Void, Never>?
@@ -101,6 +101,18 @@ final class FloatingPanel: NSPanel {
             return
         }
         reclampToScreen()
+    }
+
+    func reconfigure(size: CGSize, pillSize: CGSize, bottomInset: Double, position: PillPosition?) {
+        guard size != frame.size || pillSize != self.pillSize || bottomInset != self.bottomInset else { return }
+        self.pillSize = pillSize
+        self.bottomInset = bottomInset
+        setFrame(NSRect(origin: frame.origin, size: size), display: true)
+        contentView?.frame = NSRect(origin: .zero, size: size)
+        if let visibleFrame = currentVisibleFrame() {
+            setOriginIfNeeded(origin(for: position, in: visibleFrame))
+        }
+        onFrameChange?()
     }
 
     func reclampToScreen() {

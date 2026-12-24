@@ -29,12 +29,14 @@ public struct HexColor: Codable, Equatable, Hashable, Sendable {
         String(format: "#%06X", rgb)
     }
 
-    public var liftedForDarkSurface: HexColor {
+    public var liftedForDarkSurface: HexColor { lifted(toMinimum: 0.42) }
+    public var liftedForHighContrast: HexColor { lifted(toMinimum: 0.68) }
+
+    private func lifted(toMinimum floor: Double) -> HexColor {
         let r = Double((rgb >> 16) & 0xFF) / 255.0
         let g = Double((rgb >> 8) & 0xFF) / 255.0
         let b = Double(rgb & 0xFF) / 255.0
         let luma = 0.299 * r + 0.587 * g + 0.114 * b
-        let floor = 0.42
         guard luma < floor else { return self }
         let lift = (floor - luma) / max(1.0 - luma, 0.001)
         let nr = UInt32(((r + (1.0 - r) * lift) * 255.0).rounded())

@@ -11,8 +11,7 @@ final class SquareFaceLayer: CALayer {
         let glow = CALayer()
         let core = CALayer()
         init(_ color: CGColor, x: Double, y: Double = 0, width: Double, height: Double, in parent: CALayer) {
-            glow.backgroundColor = color.copy(alpha: 0.22)
-            core.backgroundColor = color
+            setColor(color)
             for layer in [glow, core] {
                 layer.position = CGPoint(x: x, y: y)
                 parent.addSublayer(layer)
@@ -20,6 +19,10 @@ final class SquareFaceLayer: CALayer {
             glow.cornerRadius = width / 2 + 1.8
             core.cornerRadius = width / 2
             resize(width: width, height: height)
+        }
+        func setColor(_ color: CGColor) {
+            glow.backgroundColor = color.copy(alpha: 0.22)
+            core.backgroundColor = color
         }
         func resize(width: Double, height: Double) {
             core.bounds.size = CGSize(width: width, height: max(height, width))
@@ -38,13 +41,17 @@ final class SquareFaceLayer: CALayer {
     private let alert = CALayer()
     private let muted = CALayer()
     private let slash = CAShapeLayer()
+    private var eyeLights: [Light] = []
+    private var yawnLight: Light?
     private var barLights: [Light] = []
     private var mouthLights: [Light] = []
+    private var dotLights: [Light] = []
 
     override init() {
         super.init()
-        for x in [-9.9, 9.9] { _ = Light(Self.amber, x: x, width: 6.4, height: 13, in: eyes) }
-        _ = Light(Self.amber, x: 0, y: 10, width: 9, height: 10, in: yawn)
+        eyeLights = [-9.9, 9.9].map { Light(Self.amber, x: $0, width: 6.4, height: 13, in: eyes) }
+        let yawnLamp = Light(Self.amber, x: 0, y: 10, width: 9, height: 10, in: yawn)
+        yawnLight = yawnLamp
         yawn.opacity = 0
         barLights = (0..<5).map { Light(Self.ember, x: Double($0 - 2) * 9, width: 5.2, height: 5.2, in: bars) }
         mouthLights = (0..<7).map { Light(Self.ember, x: Double($0 - 3) * 4, y: 9, width: 2.4, height: 3, in: mouth) }
@@ -58,6 +65,7 @@ final class SquareFaceLayer: CALayer {
         for layer in [blinker, smile, yawn] { looks.addSublayer(layer) }
         muted.addSublayer(slash)
         for layer in [looks, bars, dots, mouth, alert, muted] { addSublayer(layer) }
+        setLook(color: .ember, speaker: nil, contrast: false)
         show(.resting)
     }
 
@@ -70,6 +78,19 @@ final class SquareFaceLayer: CALayer {
     func setScale(_ scale: Double) {
         smile.contentsScale = scale
         slash.contentsScale = scale
+    }
+
+    func setLook(color: SquareColor, speaker: HexColor?, contrast: Bool) {
+        let tones = color.tones
+        let tint = speaker.map { contrast ? $0.liftedForHighContrast : $0.liftedForDarkSurface }
+        let lightColor = SquareInk.color((tint ?? tones.highlight).rgb)
+        let baseColor = SquareInk.color((tint ?? tones.base).rgb)
+        for light in eyeLights { light.setColor(lightColor) }
+        yawnLight?.setColor(lightColor)
+        for light in barLights { light.setColor(baseColor) }
+        for light in mouthLights { light.setColor(baseColor) }
+        for light in dotLights { light.setColor(baseColor) }
+        smile.strokeColor = lightColor
     }
 
     func show(_ face: SquareFace) {
@@ -129,7 +150,7 @@ final class SquareFaceLayer: CALayer {
     private func addDot(_ index: Int) {
         let dot = CALayer()
         dot.position.x = Double(index - 1) * 10.8
-        _ = Light(Self.ember, x: 0, width: 6, height: 6, in: dot)
+        dotLights.append(Light(Self.ember, x: 0, width: 6, height: 6, in: dot))
         dots.addSublayer(dot)
     }
 

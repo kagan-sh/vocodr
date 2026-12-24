@@ -102,14 +102,14 @@ final class SquareFlight {
     private func flyOut() {
         let screens = NSScreen.screens
         let whole = CGSize(
-            width: SquareView.bodySize.width / 2 + SquareSignLayer.reach, height: SquareView.bodySize.height)
+            width: view.bodySize.width / 2 + view.signReach, height: view.bodySize.height)
         guard !Self.isStill, let place,
             let index = PillPosition.screenIndex(holding: place.field, among: screens.map(\.frame)),
             var origin = SquarePerch.origin(
                 beside: place.field, caret: place.caret, in: screens[index].visibleFrame, size: whole)
         else { return }
         opensRight = origin.x >= place.field.maxX
-        if opensRight == false { origin.x += whole.width - SquareView.bodySize.width }
+        if opensRight == false { origin.x += whole.width - view.bodySize.width }
         isAway = true
         fly(to: origin)
     }
@@ -118,8 +118,8 @@ final class SquareFlight {
         guard isAway, let visibleFrame = (panel().screen ?? FrontScreen.find())?.visibleFrame else { return }
         isAway = false
         opensRight = nil
-        if let place { corner = SquarePerch.corner(awayFrom: place.field, in: visibleFrame, size: SquareView.bodySize) }
-        fly(to: (savedHome() ?? corner).origin(in: visibleFrame, pillSize: SquareView.bodySize))
+        if let place { corner = SquarePerch.corner(awayFrom: place.field, in: visibleFrame, size: view.bodySize) }
+        fly(to: (savedHome() ?? corner).origin(in: visibleFrame, pillSize: view.bodySize))
     }
 
     private func fly(to origin: CGPoint) {

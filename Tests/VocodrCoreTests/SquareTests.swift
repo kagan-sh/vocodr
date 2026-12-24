@@ -121,6 +121,50 @@ struct SquareTests {
         #expect(sign.detail == detail)
     }
 
+    @Test func theSignTakesTheSpeakersColour() throws {
+        let explicit = HexColor(rgb: 0x112233)
+        let named = SquareSign(.speaking(SpeakingState(speaker: SpeakerIdentity(from: "Scout", color: explicit))))
+        #expect(named?.tint == .speaker(explicit.liftedForDarkSurface))
+        let derived = SquareSign(.speaking(SpeakingState(speaker: SpeakerIdentity(from: "Scout"))))
+        #expect(derived?.tint == .speaker(HexColor.forSpeaker("Scout").liftedForDarkSurface))
+        #expect(SquareSign(.speaking(SpeakingState()))?.tint == .amber)
+        #expect(
+            SquareSign(.speaking(SpeakingState(speaker: SpeakerIdentity(from: nil, color: explicit))))?.tint == .amber)
+        #expect(HexColor(rgb: 0x000000).liftedForHighContrast.rgb > HexColor(rgb: 0x000000).liftedForDarkSurface.rgb)
+    }
+
+    @Test func theSignChangesWithTheNextSpeaker() throws {
+        let first = SpeakerIdentity(from: "Scout", color: HexColor(rgb: 0x112233))
+        let second = SpeakerIdentity(from: "Builder", color: HexColor(rgb: 0x34B37E))
+        var queue = SpeechQueue()
+        _ = queue.helperBecameReady()
+        _ = queue.enqueue("First speaker here.", tone: .normal, identity: first)
+        _ = queue.enqueue("Second speaker here.", tone: .normal, identity: second, speaker: "female")
+        let firstState = try #require(queue.speakingState)
+        let firstSign = try #require(SquareSign(.speaking(firstState)))
+        #expect(firstSign.title == "Scout")
+        #expect(firstSign.tint == .speaker(HexColor(rgb: 0x112233).liftedForDarkSurface))
+        _ = queue.skipCurrent()
+        let secondState = try #require(queue.speakingState)
+        let secondSign = try #require(SquareSign(.speaking(secondState)))
+        #expect(secondSign.title == "Builder")
+        #expect(secondSign.tint == .speaker(HexColor(rgb: 0x34B37E).liftedForDarkSurface))
+        #expect(firstSign.tint != secondSign.tint)
+    }
+
+    @Test func theSquareOffersMatchedTonesAndSizes() {
+        #expect(SquareColor.allCases.first == .ember)
+        #expect((4...6).contains(SquareColor.allCases.count))
+        for color in SquareColor.allCases {
+            let tones = color.tones
+            #expect(tones.base != tones.highlight && tones.base != tones.engrave && tones.highlight != tones.engrave)
+        }
+        #expect(SquareSize.allCases == [.small, .regular, .large])
+        #expect(SquareSize.regular.scale == 1)
+        #expect(SquareSize.small.bodySize.width < SquareSize.regular.bodySize.width)
+        #expect(SquareSize.large.bodySize.width > SquareSize.regular.bodySize.width)
+    }
+
     @Test func theSignIsEmptyAtRestAndKeepsTheLastWords() {
         #expect(SquareSign(.idle) == nil)
         let words = "these are the first words and these are the last"

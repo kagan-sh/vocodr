@@ -34,6 +34,7 @@ final class SquareWindow {
         self.voice = voice
         self.callMode = callMode
         self.preferences = preferences
+        view.setLook(color: preferences.squareColor, size: preferences.squareSize)
         observers = [
             NotificationCenter.default.addObserver(
                 forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main
@@ -71,6 +72,16 @@ final class SquareWindow {
         ]
     }
 
+    func applyLook() {
+        let sizeChanged = view.size != preferences.squareSize
+        view.setLook(color: preferences.squareColor, size: preferences.squareSize)
+        guard sizeChanged else { return }
+        window.panel.reconfigure(
+            size: view.panelSize, pillSize: view.bodySize, bottomInset: view.bottomInset,
+            position: preferences.squarePosition)
+        refreshSign()
+    }
+
     func show(_ pill: Pill, stays: Bool) {
         let previous = (pill: self.pill, face: face, stays: self.stays)
         let next = SquareFace(pill)
@@ -78,7 +89,7 @@ final class SquareWindow {
         self.stays = stays
         guard next != .resting || stays || previous.face != nil else { return }
         view.setAccessibilityLabel(pill.label ?? "Vocodr")
-        view.show(next, inCall: isInCall)
+        view.show(next, inCall: isInCall, speaker: SquareSign.speakerColor(for: pill))
         defer { refreshSign() }
         guard next != previous.face || stays != previous.stays else { return }
         if next == .resting, previous.face == .resting, !stays { return flight.leaveNow() }
@@ -146,8 +157,8 @@ final class SquareWindow {
 
     private func makePanel() -> FloatingPanel {
         let panel = FloatingPanel(
-            content: view, size: SquareView.panelSize, bottomInset: SquareView.bottomInset,
-            pillSize: SquareView.bodySize, home: .corner)
+            content: view, size: view.panelSize, bottomInset: view.bottomInset,
+            pillSize: view.bodySize, home: .corner)
         panel.onMove = { [weak self] in
             guard let self else { return }
             preferences.squarePosition = $0
@@ -195,7 +206,7 @@ final class SquareWindow {
     private func drift() -> (side: Double, duration: Double)? {
         let panel = window.panel
         guard !panel.isDragging, !flight.isAway, let visibleFrame = panel.screen?.visibleFrame else { return nil }
-        let size = SquareView.bodySize
+        let size = view.bodySize
         let home = PillPosition.resolvedOrigin(
             for: preferences.squarePosition ?? flight.corner, in: visibleFrame, pillSize: size)
         let target = SquareDrift.target(from: home, in: visibleFrame, size: size, using: &generator)

@@ -3,16 +3,23 @@ import QuartzCore
 import VocodrCore
 
 final class SquareSignLayer: CALayer {
-    static let reach = 226.0
-    private static let hidden = 38.0
-    private static let margin = 13.0
-    private static let widestText = reach - hidden - margin
+    static let baseReach = 226.0
+    private static let baseHidden = 38.0
+    private static let baseMargin = 13.0
+    private static let baseWidestText = baseReach - baseHidden - baseMargin
 
     private let plate = CALayer()
     private let title = CATextLayer()
     private let detail = CATextLayer()
     private var shown: SquareSign?
     private var opensRight = true
+    private var layoutScale = 1.0
+    private var isHighContrast = false
+    private var renderedScale = 0.0
+    private var renderedContrast = false
+    private var lastCenter: CGPoint?
+
+    private var widestText: Double { Self.baseWidestText * layoutScale }
 
     override init() {
         super.init()
@@ -39,10 +46,34 @@ final class SquareSignLayer: CALayer {
         for text in [title, detail] { text.contentsScale = scale }
     }
 
+    func setLayoutScale(_ scale: Double) {
+        guard scale != layoutScale else { return }
+        layoutScale = scale
+        plate.cornerRadius = 13 * scale
+        updateBorder()
+        if let shown, let lastCenter { write(shown, from: lastCenter) }
+    }
+
+    func setContrast(_ contrast: Bool) {
+        guard contrast != isHighContrast else { return }
+        isHighContrast = contrast
+        updateBorder()
+        if let shown, let lastCenter { write(shown, from: lastCenter) }
+    }
+
+    private func updateBorder() {
+        plate.borderWidth = (isHighContrast ? 2.4 : 1.5) * layoutScale
+    }
+
     func show(_ sign: SquareSign?, opensRight: Bool, from center: CGPoint, isStill: Bool) {
-        guard sign != shown || (sign != nil && opensRight != self.opensRight) else { return }
+        let relayouts = layoutScale != renderedScale || isHighContrast != renderedContrast
+        let recenters = lastCenter.map { $0 != center } ?? false
+        guard sign != shown || (sign != nil && (opensRight != self.opensRight || relayouts || recenters)) else {
+            return
+        }
         let unfolds = shown == nil || opensRight != self.opensRight
         shown = sign
+        lastCenter = sign == nil ? nil : center
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if let sign {
@@ -67,27 +98,35 @@ final class SquareSignLayer: CALayer {
     }
 
     private func write(_ sign: SquareSign, from center: CGPoint) {
-        let color =
+        let scale = layoutScale
+        let hidden = Self.baseHidden * scale
+        let margin = Self.baseMargin * scale
+        let color: CGColor =
             switch sign.tint {
             case .ember: SquareInk.color(0xF08A4B)
             case .amber: SquareInk.color(0xF6BD6A)
             case .green: SquareInk.color(0x5FE3A6)
             case .coral: SquareInk.color(0xFF7A5C)
+            case .speaker(let hex):
+                SquareInk.color((isHighContrast ? hex.liftedForHighContrast : hex.liftedForDarkSurface).rgb)
             }
-        let titleSize = set(title, to: sign.title, size: 12, weight: .semibold, color: color)
+        let titleSize = set(title, to: sign.title, size: 12 * scale, weight: .semibold, color: color)
         let detailSize = set(
-            detail, to: sign.detail ?? "", size: 10, weight: .regular, color: SquareInk.color(0xEFE9DE, alpha: 0.8))
-        let width = Self.hidden + max(titleSize.width, detailSize.width) + Self.margin
-        let height = max(titleSize.height + detailSize.height + 14, 36)
+            detail, to: sign.detail ?? "", size: 10 * scale, weight: .regular,
+            color: SquareInk.color(0xEFE9DE, alpha: isHighContrast ? 1 : 0.8))
+        let width = hidden + max(titleSize.width, detailSize.width) + margin
+        let height = max(titleSize.height + detailSize.height + 14 * scale, 36 * scale)
         frame = CGRect(
             x: opensRight ? center.x : center.x - width, y: center.y - height / 2, width: width, height: height)
         plate.borderColor = color
         plate.bounds.size = frame.size
         plate.position = CGPoint(x: width / 2, y: height / 2)
-        let left = opensRight ? Self.hidden : Self.margin
+        let left = opensRight ? hidden : margin
         let top = (height - titleSize.height - detailSize.height) / 2
         title.frame = CGRect(origin: CGPoint(x: left, y: top), size: titleSize)
         detail.frame = CGRect(origin: CGPoint(x: left, y: top + titleSize.height), size: detailSize)
+        renderedScale = layoutScale
+        renderedContrast = isHighContrast
     }
 
     private func set(
@@ -100,7 +139,7 @@ final class SquareSignLayer: CALayer {
         layer.foregroundColor = color
         guard !words.isEmpty else { return .zero }
         let bounds = NSAttributedString(string: words, attributes: [.font: font]).boundingRect(
-            with: CGSize(width: Self.widestText, height: 48), options: .usesLineFragmentOrigin)
+            with: CGSize(width: widestText, height: 48 * layoutScale), options: .usesLineFragmentOrigin)
         return CGSize(width: bounds.width.rounded(.up) + 1, height: bounds.height.rounded(.up))
     }
 }

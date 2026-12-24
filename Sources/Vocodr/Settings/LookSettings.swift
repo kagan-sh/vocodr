@@ -27,6 +27,16 @@ struct LookSettings: View {
                     Text("Lively").tag(SquareMood.lively)
                     Text("Calm").tag(SquareMood.calm)
                 }
+                Picker("Colour", selection: $preferences.squareColor) {
+                    ForEach(SquareColor.allCases, id: \.self) { color in
+                        Text(color.title).tag(color)
+                    }
+                }
+                Picker("Size", selection: $preferences.squareSize) {
+                    ForEach(SquareSize.allCases, id: \.self) { size in
+                        Text(size.title).tag(size)
+                    }
+                }
                 Toggle(isOn: $preferences.squareShowsWords) {
                     Text("Show your words")
                     Text("On its little screen, while you talk")

@@ -1,4 +1,5 @@
 import AppKit
+import VocodrCore
 
 enum SquareInk {
     static let size = CGSize(width: 124, height: 120)
@@ -14,21 +15,22 @@ enum SquareInk {
             blue: Double(hex & 0xFF) / 255, alpha: alpha)
     }
 
-    static func enamel(scale: Double) -> CGImage? {
-        image(cells: cells, scale: scale) { context, cell in
+    static func enamel(scale: Double, color squareColor: SquareColor) -> CGImage? {
+        let tones = squareColor.tones
+        return image(cells: cells, scale: scale) { context, cell in
             let shape = Outline(radius: CGSize(width: 46, height: 44), exponent: 4.6, seed: 24, cell: cell)
             context.addPath(shape.outer)
             context.setStrokeColor(paper)
             context.setLineWidth(4.5)
             context.strokePath()
-            shape.fill(color(0xE57D3E), ink: ink, in: context) {
+            shape.fill(color(tones.base.rgb), ink: ink, in: context) {
                 context.saveGState()
                 context.translateBy(x: -20, y: -34)
                 context.rotate(by: -0.4)
-                context.setFillColor(color(0xF6AD6B))
+                context.setFillColor(color(tones.highlight.rgb))
                 context.fillEllipse(in: CGRect(x: -44, y: -24, width: 88, height: 48))
                 context.restoreGState()
-                engrave(context, cell: cell)
+                engrave(context, cell: cell, tone: tones.engrave)
             }
         }
     }
@@ -73,7 +75,7 @@ enum SquareInk {
         context.strokePath()
     }
 
-    private static func engrave(_ context: CGContext, cell: Int) {
+    private static func engrave(_ context: CGContext, cell: Int, tone: HexColor) {
         for index in 0..<4 {
             let step = Double(index)
             let scale = 0.93 - step * 0.085
@@ -85,7 +87,7 @@ enum SquareInk {
             context.setLineDash(
                 phase: noise(55 + index * 3 + cell * 17) * 2,
                 lengths: [9 + noise(55 + index) * 4, 2.2, 15 + noise(64 + index) * 6, 3, 5, 2.5])
-            stroke(context, color: color(0x7D2F10), width: 1.5 - step * 0.16)
+            stroke(context, color: color(tone.rgb), width: 1.5 - step * 0.16)
         }
         context.setLineDash(phase: 0, lengths: [])
     }

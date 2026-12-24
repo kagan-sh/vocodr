@@ -30,6 +30,8 @@ struct PreferencesTests {
         #expect(preferences.pillPosition == nil)
         #expect(preferences.look == .square)
         #expect(preferences.squareMood == .lively)
+        #expect(preferences.squareColor == .ember)
+        #expect(preferences.squareSize == .regular)
         #expect(!preferences.squareStaysOnScreen)
         #expect(!preferences.squareShowsWords)
         #expect(preferences.squarePosition == nil)
@@ -55,12 +57,16 @@ struct PreferencesTests {
         preferences.pillPosition = PillPosition(x: 0.25, y: 0.75)
         preferences.look = .square
         preferences.squareMood = .calm
+        preferences.squareColor = .jade
+        preferences.squareSize = .large
         preferences.squareStaysOnScreen = true
         preferences.squareShowsWords = true
         preferences.squarePosition = PillPosition(x: 1, y: 0.5)
         let again = Preferences(store: store)
         #expect(again.look == .square)
         #expect(again.squareMood == .calm)
+        #expect(again.squareColor == .jade)
+        #expect(again.squareSize == .large)
         #expect(again.squareStaysOnScreen)
         #expect(again.squareShowsWords)
         #expect(again.squarePosition == PillPosition(x: 1, y: 0.5))
@@ -78,6 +84,14 @@ struct PreferencesTests {
         #expect(again.dismissedSetup)
         #expect(again.dictionary == dictionary)
         #expect(again.pillPosition == PillPosition(x: 0.25, y: 0.75))
+    }
+
+    @Test func unknownSavedSquareLookFallsBackToDefaults() {
+        store.set("charcoal", forKey: "squareColor")
+        store.set("huge", forKey: "squareSize")
+        let preferences = Preferences(store: store)
+        #expect(preferences.squareColor == .ember)
+        #expect(preferences.squareSize == .regular)
     }
 
     @Test func choosingSquareKeepsFinishedSetupDismissed() {

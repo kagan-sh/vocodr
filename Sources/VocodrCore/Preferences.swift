@@ -43,6 +43,8 @@ public final class Preferences {
         static let pillPosition = "pillPosition"
         static let look = "look"
         static let squareMood = "squareMood"
+        static let squareColor = "squareColor"
+        static let squareSize = "squareSize"
         static let squareStaysOnScreen = "squareStaysOnScreen"
         static let squareShowsWords = "squareShowsWords"
         static let squarePosition = "squarePosition"
@@ -101,6 +103,12 @@ public final class Preferences {
     public var squareMood: SquareMood {
         didSet { store.set(squareMood.rawValue, forKey: Key.squareMood) }
     }
+    public var squareColor: SquareColor {
+        didSet { store.set(squareColor.rawValue, forKey: Key.squareColor) }
+    }
+    public var squareSize: SquareSize {
+        didSet { store.set(squareSize.rawValue, forKey: Key.squareSize) }
+    }
     public var squareStaysOnScreen: Bool {
         didSet { store.set(squareStaysOnScreen, forKey: Key.squareStaysOnScreen) }
     }
@@ -137,6 +145,8 @@ public final class Preferences {
         pillPosition = Self.position(in: store, forKey: Key.pillPosition)
         look = store.string(forKey: Key.look).flatMap(Look.init) ?? (Self.isFirstLaunch(store) ? .square : .pill)
         squareMood = store.string(forKey: Key.squareMood).flatMap(SquareMood.init) ?? .lively
+        squareColor = store.string(forKey: Key.squareColor).flatMap(SquareColor.init) ?? .ember
+        squareSize = store.string(forKey: Key.squareSize).flatMap(SquareSize.init) ?? .regular
         squareStaysOnScreen = store.object(forKey: Key.squareStaysOnScreen) as? Bool ?? false
         squareShowsWords = store.bool(forKey: Key.squareShowsWords)
         squarePosition = Self.position(in: store, forKey: Key.squarePosition)

@@ -3,12 +3,19 @@ import QuartzCore
 import VocodrCore
 
 final class SquareView: NSView {
-    static let panelSize = NSSize(width: 2 * SquareSignLayer.reach + 8, height: 160)
-    static let bodySize = NSSize(width: 61, height: 59)
-    static let bottomInset = (panelSize.height - bodySize.height) / 2
+    private static let regularPanelWidth = 2 * SquareSignLayer.baseReach + 8
+    private static let regularPanelHeight = 160.0
     private static let unit = 0.666
-    static let feet = 64.0
+    private static let regularFeet = 64.0
     nonisolated static let frameRate = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+    private(set) var size = SquareSize.regular
+    private(set) var color = SquareColor.ember
+    var signReach: Double { SquareSignLayer.baseReach * size.scale }
+    var bodySize: NSSize { size.bodySize }
+    var panelSize: NSSize {
+        NSSize(width: Self.regularPanelWidth * size.scale, height: Self.regularPanelHeight * size.scale)
+    }
+    var bottomInset: Double { Double(panelSize.height - bodySize.height) / 2 }
     private let sign = SquareSignLayer()
     private let stage = CALayer()
     let hover = CALayer()
@@ -25,17 +32,24 @@ final class SquareView: NSView {
     private let scanLines = CALayer()
     private let callLight = CALayer()
     private var shown: SquareFace?
+    private var speakerTint: HexColor?
     private var pointerFollowsVoice = false
-    private var drawn: (scale: Double, contrast: Bool)?
+    private var drawn: (scale: Double, contrast: Bool, color: SquareColor)?
+    private var signShown: (sign: SquareSign?, opensRight: Bool)?
     override var isFlipped: Bool { true }
 
     init() {
-        super.init(frame: NSRect(origin: .zero, size: Self.panelSize))
+        super.init(
+            frame: NSRect(
+                origin: .zero,
+                size: NSSize(
+                    width: Self.regularPanelWidth * SquareSize.regular.scale,
+                    height: Self.regularPanelHeight * SquareSize.regular.scale)))
         wantsLayer = true
-        stage.position = CGPoint(x: Self.panelSize.width / 2, y: Self.panelSize.height / 2)
+        stage.position = CGPoint(x: panelSize.width / 2, y: panelSize.height / 2)
         stage.sublayerTransform = CATransform3DMakeScale(Self.unit, Self.unit, 1)
-        body.position.y = Self.feet
-        headOffset.position.y = -Self.feet
+        body.position.y = Self.regularFeet
+        headOffset.position.y = -Self.regularFeet
         for layer in [enamel, scanLines] { layer.bounds.size = SquareInk.size }
         dial.bounds.size = SquareInk.size
         let middle = CGPoint(x: SquareInk.size.width / 2, y: SquareInk.size.height / 2)
@@ -66,13 +80,30 @@ final class SquareView: NSView {
         draw(contrast: drawn?.contrast ?? false)
     }
 
+    func setLook(color: SquareColor, size: SquareSize) {
+        guard color != self.color || size != self.size else { return }
+        let resized = size != self.size
+        self.color = color
+        self.size = size
+        if resized {
+            frame = NSRect(origin: frame.origin, size: panelSize)
+            stage.position = CGPoint(x: panelSize.width / 2, y: panelSize.height / 2)
+            stage.sublayerTransform = CATransform3DMakeScale(Self.unit * size.scale, Self.unit * size.scale, 1)
+            sign.setLayoutScale(size.scale)
+        }
+        draw(contrast: drawn?.contrast ?? false)
+        if let signShown {
+            sign.show(signShown.sign, opensRight: signShown.opensRight, from: stage.position, isStill: true)
+        }
+    }
+
     func draw(contrast: Bool) {
         let scale = window?.backingScaleFactor ?? 2
-        guard drawn?.scale != scale || drawn?.contrast != contrast else { return }
-        drawn = (scale, contrast)
+        guard drawn?.scale != scale || drawn?.contrast != contrast || drawn?.color != color else { return }
+        drawn = (scale, contrast, color)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        enamel.contents = SquareInk.enamel(scale: scale)
+        enamel.contents = SquareInk.enamel(scale: scale, color: color)
         enamel.contentsRect = Self.cell(0)
         dial.contents = SquareInk.dial(scale: scale, tick: contrast ? 8 : 3.4)
         scanLines.contents = SquareInk.scanLines(scale: scale)
@@ -81,12 +112,19 @@ final class SquareView: NSView {
         litTicks.lineWidth = contrast ? 5.4 : 3.4
         litTicks.strokeColor = SquareInk.color(contrast ? 0xFFFFFF : 0xFFFBE9)
         face.setScale(scale)
+        face.setLook(color: color, speaker: speakerTint, contrast: contrast)
         sign.setScale(scale)
+        sign.setLayoutScale(size.scale)
+        sign.setContrast(contrast)
         CATransaction.commit()
     }
 
-    func show(_ shown: SquareFace, inCall: Bool) {
+    func show(_ shown: SquareFace, inCall: Bool, speaker: HexColor?) {
         callLight.opacity = inCall ? 1 : 0
+        if speaker != speakerTint {
+            speakerTint = speaker
+            face.setLook(color: color, speaker: speaker, contrast: drawn?.contrast ?? false)
+        }
         guard shown != self.shown else { return }
         self.shown = shown
         face.show(shown)
@@ -149,6 +187,7 @@ final class SquareView: NSView {
     }
 
     func show(_ words: SquareSign?, opensRight: Bool) {
+        signShown = (words, opensRight)
         sign.show(
             words, opensRight: opensRight, from: stage.position,
             isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)

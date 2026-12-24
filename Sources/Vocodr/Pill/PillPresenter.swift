@@ -122,13 +122,14 @@ final class PillPresenter {
     }
 
     private func follow() {
-        let (next, talk, look, stays) = withObservationTracking {
+        let (next, talk, look, stays, _, _) = withObservationTracking {
             (
                 Pill(
                     status: dictation.status, isSpeaking: voice.isSpeaking, speaking: voice.speakingState,
                     callPhase: callMode.phase, callLock: callMode.lock, voiceNotice: voice.stallNotice,
                     outputMode: dictation.outputMode),
-                preferences.talkShortcut, preferences.look, preferences.squareStaysOnScreen
+                preferences.talkShortcut, preferences.look, preferences.squareStaysOnScreen,
+                preferences.squareColor, preferences.squareSize
             )
         } onChange: { [weak self] in
             Task { @MainActor in self?.follow() }
@@ -163,6 +164,7 @@ final class PillPresenter {
         let square =
             square ?? SquareWindow(dictation: dictation, voice: voice, callMode: callMode, preferences: preferences)
         self.square = square
+        square.applyLook()
         if shownLook == .pill, next == .idle, !stays { square.greet() } else { square.show(next, stays: stays) }
         shownLook = look
     }
