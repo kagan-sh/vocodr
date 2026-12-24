@@ -49,6 +49,7 @@ actor SpeechPlayer: SpeechOutput {
     private let cueFormat = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
     private lazy var format = cueFormat
     private var held = false
+    private var cueSamples: [Cue: [Float]] = [:]
     private var device: AudioDeviceID?
     private var unplayed = 0
     private var idle: Task<Void, Never>?
@@ -79,10 +80,10 @@ actor SpeechPlayer: SpeechOutput {
     }
 
     private func schedule(_ cue: Cue) -> Bool {
-        guard cue != .reply || !held,
-            let buffer = Self.buffer(cue.samples(rate: cueFormat.sampleRate), cueFormat),
-            start()
-        else { return false }
+        guard cue != .reply || !held else { return false }
+        let samples = cueSamples[cue] ?? cue.samples(rate: cueFormat.sampleRate)
+        cueSamples[cue] = samples
+        guard let buffer = Self.buffer(samples, cueFormat), start() else { return false }
         cues.scheduleBuffer(buffer, at: nil, options: .interrupts)
         cues.play()
         if unplayed == 0 { idleSoon() }
