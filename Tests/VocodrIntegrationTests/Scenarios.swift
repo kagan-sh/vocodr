@@ -8,15 +8,40 @@ struct HeadlessScenarios {
         state["voice"] as? [String: Any] ?? [:]
     }
 
+    private func addApp(_ app: Headless, _ name: String, id: String, bundle: String? = nil) throws -> Int {
+        var fields: [String: Any] = ["name": name, "id": id]
+        if let bundle { fields["bundle"] = bundle }
+        return try app.desktop("addApp", fields)["pid"] as? Int ?? 0
+    }
+
+    private func addWindow(_ app: Headless, pid: Int, title: String) throws -> Int {
+        try app.desktop("addWindow", ["app": pid, "title": title])["id"] as? Int ?? 0
+    }
+
+    private func addTab(
+        _ app: Headless, pid: Int, window: Int, title: String, selected: Bool? = nil,
+        role: String? = nil, value: Int? = nil
+    ) throws -> Int {
+        var fields: [String: Any] = ["app": pid, "window": window, "title": title]
+        if let selected { fields["selected"] = selected }
+        if let role { fields["role"] = role }
+        if let value { fields["value"] = value }
+        return try app.desktop("addTab", fields)["id"] as? Int ?? 0
+    }
+
+    private func addField(
+        _ app: Headless, pid: Int, window: Int, title: String, tab: Int? = nil
+    ) throws -> Int {
+        var fields: [String: Any] = ["app": pid, "window": window, "title": title]
+        if let tab { fields["tab"] = tab }
+        return try app.desktop("addField", fields)["id"] as? Int ?? 0
+    }
+
     private func notes(_ app: Headless) throws -> (pid: Int, window: Int, tab: Int, field: Int) {
-        let pid = try app.desktop("addApp", ["name": "Notes", "id": "com.apple.Notes"])["pid"] as? Int ?? 0
-        let window =
-            try app.desktop("addWindow", ["app": pid, "title": "Note"])["id"] as? Int ?? 0
-        let tab =
-            try app.desktop("addTab", ["app": pid, "window": window, "title": "Inbox", "selected": true])["id"]
-            as? Int ?? 0
-        let field =
-            try app.desktop("addField", ["app": pid, "window": window, "title": "Body"])["id"] as? Int ?? 0
+        let pid = try addApp(app, "Notes", id: "com.apple.Notes")
+        let window = try addWindow(app, pid: pid, title: "Note")
+        let tab = try addTab(app, pid: pid, window: window, title: "Inbox", selected: true)
+        let field = try addField(app, pid: pid, window: window, title: "Body")
         try app.desktop("front", ["app": pid])
         try app.desktop("focus", ["id": field])
         return (pid, window, tab, field)
@@ -263,7 +288,7 @@ struct HeadlessScenarios {
     @Test func callModeKeepsTheMessageWhenTheFrontAppChangesBeforeReturn() async throws {
         try await withHeadless(seeded: ["addsVoiceLine": false]) { app in
             _ = try notes(app)
-            let other = try app.desktop("addApp", ["name": "Mail", "id": "com.apple.mail"])["pid"] as? Int ?? 0
+            let other = try addApp(app, "Mail", id: "com.apple.mail")
             let wav = try app.toneWAV(seconds: 0.5)
             try app.audio(wav)
             try app.hearing(text: "Hello there.")
@@ -422,18 +447,12 @@ struct HeadlessScenarios {
 
     @Test func callModeLocksAcrossTabsAndHandsThePersonsTabBack() async throws {
         try await withHeadless(seeded: ["addsVoiceLine": false]) { app in
-            let pid = try app.desktop("addApp", ["name": "Notes", "id": "com.apple.Notes"])["pid"] as? Int ?? 0
-            let window = try app.desktop("addWindow", ["app": pid, "title": "Inbox"])["id"] as? Int ?? 0
-            let inbox =
-                try app.desktop(
-                    "addTab", ["app": pid, "window": window, "title": "Inbox", "selected": true])["id"] as? Int ?? 0
-            let draft = try app.desktop("addTab", ["app": pid, "window": window, "title": "Draft"])["id"] as? Int ?? 0
-            let inboxField =
-                try app.desktop(
-                    "addField", ["app": pid, "window": window, "title": "Inbox body", "tab": inbox])["id"] as? Int ?? 0
-            let draftField =
-                try app.desktop(
-                    "addField", ["app": pid, "window": window, "title": "Draft body", "tab": draft])["id"] as? Int ?? 0
+            let pid = try addApp(app, "Notes", id: "com.apple.Notes")
+            let window = try addWindow(app, pid: pid, title: "Inbox")
+            let inbox = try addTab(app, pid: pid, window: window, title: "Inbox", selected: true)
+            let draft = try addTab(app, pid: pid, window: window, title: "Draft")
+            let inboxField = try addField(app, pid: pid, window: window, title: "Inbox body", tab: inbox)
+            let draftField = try addField(app, pid: pid, window: window, title: "Draft body", tab: draft)
             try app.desktop("front", ["app": pid])
             try app.desktop("focus", ["id": inboxField])
             try app.audio(try app.toneWAV(seconds: 0.5))
@@ -454,17 +473,11 @@ struct HeadlessScenarios {
 
     @Test func lockDeliversToLockedFieldWhenAnotherSameRoleFieldHasFocus() async throws {
         try await withHeadless(seeded: ["addsVoiceLine": false]) { app in
-            let pid = try app.desktop("addApp", ["name": "Notes", "id": "com.apple.Notes"])["pid"] as? Int ?? 0
-            let window = try app.desktop("addWindow", ["app": pid, "title": "Inbox"])["id"] as? Int ?? 0
-            let tab =
-                try app.desktop(
-                    "addTab", ["app": pid, "window": window, "title": "Inbox", "selected": true])["id"] as? Int ?? 0
-            let locked =
-                try app.desktop(
-                    "addField", ["app": pid, "window": window, "title": "Locked body", "tab": tab])["id"] as? Int ?? 0
-            let other =
-                try app.desktop(
-                    "addField", ["app": pid, "window": window, "title": "Other body", "tab": tab])["id"] as? Int ?? 0
+            let pid = try addApp(app, "Notes", id: "com.apple.Notes")
+            let window = try addWindow(app, pid: pid, title: "Inbox")
+            let tab = try addTab(app, pid: pid, window: window, title: "Inbox", selected: true)
+            let locked = try addField(app, pid: pid, window: window, title: "Locked body", tab: tab)
+            let other = try addField(app, pid: pid, window: window, title: "Other body", tab: tab)
             try app.desktop("front", ["app": pid])
             try app.desktop("focus", ["id": locked])
             try app.audio(try app.toneWAV(seconds: 0.5))
@@ -479,23 +492,13 @@ struct HeadlessScenarios {
 
     @Test func lockFindsRadioTabSelectedByValueOne() async throws {
         try await withHeadless(seeded: ["addsVoiceLine": false]) { app in
-            let pid = try app.desktop("addApp", ["name": "Notes", "id": "com.apple.Notes"])["pid"] as? Int ?? 0
-            let window = try app.desktop("addWindow", ["app": pid, "title": "Inbox"])["id"] as? Int ?? 0
-            let radio =
-                try app.desktop(
-                    "addTab",
-                    [
-                        "app": pid, "window": window, "title": "Inbox", "role": "AXRadioButton", "value": 1,
-                    ])["id"] as? Int ?? 0
-            let draft =
-                try app.desktop(
-                    "addTab", ["app": pid, "window": window, "title": "Draft", "selected": false])["id"] as? Int ?? 0
-            let locked =
-                try app.desktop(
-                    "addField", ["app": pid, "window": window, "title": "Radio body", "tab": radio])["id"] as? Int ?? 0
-            let draftField =
-                try app.desktop(
-                    "addField", ["app": pid, "window": window, "title": "Draft body", "tab": draft])["id"] as? Int ?? 0
+            let pid = try addApp(app, "Notes", id: "com.apple.Notes")
+            let window = try addWindow(app, pid: pid, title: "Inbox")
+            let radio = try addTab(
+                app, pid: pid, window: window, title: "Inbox", role: "AXRadioButton", value: 1)
+            let draft = try addTab(app, pid: pid, window: window, title: "Draft", selected: false)
+            let locked = try addField(app, pid: pid, window: window, title: "Radio body", tab: radio)
+            let draftField = try addField(app, pid: pid, window: window, title: "Draft body", tab: draft)
             try app.desktop("front", ["app": pid])
             try app.desktop("focus", ["id": locked])
             try app.audio(try app.toneWAV(seconds: 0.5))
@@ -511,13 +514,9 @@ struct HeadlessScenarios {
     @Test func lockOnAKaganThreadSendsToTheFakeKgWithNoPasteOrReturn() async throws {
         try await withHeadless { app in
             let kagan = try fakeKagan(app)
-            let pid =
-                try app.desktop(
-                    "addApp", ["name": "Kagan", "id": "kagan.kg", "bundle": kagan.bundle])["pid"] as? Int ?? 0
-            let window = try app.desktop("addWindow", ["app": pid, "title": "plan — garden"])["id"] as? Int ?? 0
-            let field =
-                try app.desktop(
-                    "addField", ["app": pid, "window": window, "title": "Body"])["id"] as? Int ?? 0
+            let pid = try addApp(app, "Kagan", id: "kagan.kg", bundle: kagan.bundle)
+            let window = try addWindow(app, pid: pid, title: "plan — garden")
+            let field = try addField(app, pid: pid, window: window, title: "Body")
             try app.desktop("front", ["app": pid])
             try app.desktop("focus", ["id": field])
             try app.audio(try app.toneWAV(seconds: 0.5))
