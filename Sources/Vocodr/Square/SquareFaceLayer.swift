@@ -106,6 +106,7 @@ final class SquareFaceLayer: CALayer {
         blink.values = plan.values.map { NSNumber(value: $0) }
         blink.keyTimes = plan.keyTimes.map { NSNumber(value: $0) }
         blink.duration = plan.duration
+        blink.preferredFrameRateRange = SquareView.frameRate
         blinker.add(blink, forKey: "blink")
     }
 
@@ -120,6 +121,7 @@ final class SquareFaceLayer: CALayer {
             bounce.duration = 0.9
             bounce.timeOffset = 0.9 - Double(index) * 0.13
             bounce.repeatCount = .infinity
+            bounce.preferredFrameRateRange = SquareView.frameRate
             dot.add(bounce, forKey: "bounce")
         }
     }

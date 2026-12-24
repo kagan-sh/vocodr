@@ -186,8 +186,8 @@ final class SquareLife {
         }
         if isDozing, isOnBattery { return nil }
         if isLowPower { return 60 }
-        let delay =
-            isOnBattery ? max(nextTrick - now, Self.typingCheck) : min(Self.typingCheck, max(nextTrick - now, 5))
+        let wait = max(nextTrick - now, isDozing ? Self.typingCheck : 5)
+        let delay = isOnBattery ? max(wait, Self.typingCheck) : min(Self.typingCheck, wait)
         if isOnBattery, limits.doesTricks {
             let plan = SquareBlinks.brief(using: &generator)
             view.face.setBlinking(plan)

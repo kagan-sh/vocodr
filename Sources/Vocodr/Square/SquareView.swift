@@ -8,6 +8,7 @@ final class SquareView: NSView {
     static let bottomInset = (panelSize.height - bodySize.height) / 2
     private static let unit = 0.666
     static let feet = 64.0
+    static let frameRate = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
     private let sign = SquareSignLayer()
     private let stage = CALayer()
     let hover = CALayer()
@@ -121,6 +122,7 @@ final class SquareView: NSView {
             let animation = CAKeyframeAnimation(keyPath: key)
             animation.values = values
             animation.duration = motion.duration
+            animation.preferredFrameRateRange = Self.frameRate
             layer.add(animation, forKey: key)
         }
         CATransaction.begin()

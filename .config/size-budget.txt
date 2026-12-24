@@ -71,7 +71,8 @@
 # +166: Call Mode ends a turn by its last words (CallTurnJudge, CallTurnProbe), learns the person's pauses, and has three paces for the seconds.
 # +13: hash reads drained per chunk, knob writes only on a change, and spoken text rules that skip a copy.
 # +809: the square lives: gaze before head and body, uneven blinks, breath, energy and habit, nods and beats to the voice, weight in flight.
-total 14863
+# +5: the square's long animations run at 30 frames a second.
+total 14868
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 file Sources/Vocodr/Dictation/CallModeController.swift 333

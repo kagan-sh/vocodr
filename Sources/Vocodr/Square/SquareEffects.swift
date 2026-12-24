@@ -21,7 +21,7 @@ extension SquareView {
         bob.repeatCount = .infinity
         let ease = CAMediaTimingFunction(name: .easeInEaseOut)
         bob.timingFunctions = [ease, ease]
-        bob.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+        bob.preferredFrameRateRange = Self.frameRate
         bob.beginTime = hover.convertTime(CACurrentMediaTime(), from: nil) + delay
         hover.add(bob, forKey: "breath")
         if enamel.animation(forKey: "ink") == nil {
@@ -30,6 +30,7 @@ extension SquareView {
             ink.calculationMode = .discrete
             ink.duration = 2
             ink.repeatCount = .infinity
+            ink.preferredFrameRateRange = Self.frameRate
             enamel.add(ink, forKey: "ink")
         }
     }
