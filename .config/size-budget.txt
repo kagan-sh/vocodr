@@ -86,7 +86,8 @@
 # +26: the sign says what Escape does while drawing, and a click makes no photo.
 # +158: optional talk and draw setup row, Screen Recording sidecar step, quick guide item, and headless renders.
 # +5: one compiled dictionary pattern is kept, a full take moves out of the sink, and cues are made once.
-total 19202
+# +7: the fake desktop can change the front app at the paste, so a test need not beat the Return.
+total 19209
 # +22: Call Mode opens its microphone from the loop, so mute can close it and unmute can open it again.
 # +11: the loop reads the words so far in a pause and sends them when the turn ends.
 # +3: the microphone opens after the cue, which it would hear as a word.

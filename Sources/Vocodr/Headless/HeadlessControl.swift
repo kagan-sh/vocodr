@@ -203,6 +203,10 @@
                 guard let app = appID(object["app"]) else { return ["ok": false, "error": "bad app"] }
                 desktop.setFrontApp(app)
                 return ["ok": true]
+            case "frontAfterPaste":
+                guard let app = appID(object["app"]) else { return ["ok": false, "error": "bad app"] }
+                desktop.setFrontAppAfterPaste(app)
+                return ["ok": true]
             case "selectTab":
                 guard let id = object["id"] as? Int else { return ["ok": false, "error": "bad tab"] }
                 desktop.selectTab(id)

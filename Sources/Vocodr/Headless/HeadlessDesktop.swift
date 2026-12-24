@@ -49,6 +49,7 @@
         private var lastKeyAge = Double.infinity
         private var accessibilityTrust = true
         var pasteboard: NSPasteboard?
+        private var frontAfterPaste: pid_t?
         var events: HeadlessEvents?
 
         @discardableResult
@@ -118,6 +119,7 @@
         }
 
         func setFrontApp(_ app: pid_t?) { locked { front = app } }
+        func setFrontAppAfterPaste(_ app: pid_t) { locked { frontAfterPaste = app } }
 
         func selectTab(_ id: Int) {
             locked { selectTabLocked(id) }
@@ -279,6 +281,7 @@
             }
             let place = locked { placeLocked() }
             events?.add("paste", ["where": place, "text": text ?? "", "files": files])
+            locked { front = frontAfterPaste ?? front }
         }
 
         func pressReturn() {

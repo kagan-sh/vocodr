@@ -329,12 +329,9 @@ struct HeadlessScenarios {
             let wav = try app.toneWAV(seconds: 0.5)
             try app.audio(wav)
             try app.hearing(text: "Hello there.")
+            try app.desktop("frontAfterPaste", ["app": other])
             try await startLockedCall(app, lock: "Notes · Body")
-            try await started(app, timeout: .seconds(12)) {
-                try self.pasteEvents(app).count == 1
-            }
-            try app.desktop("front", ["app": other])
-            try await started(app, timeout: .seconds(8)) {
+            try await started(app, timeout: .seconds(20)) {
                 let kept = try app.state()["kept"] as? [[String: Any]] ?? []
                 return kept.count == 1
             }
