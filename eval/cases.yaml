@@ -10,10 +10,23 @@
 #   tone    the tone every say must use, on clear cases only (PICKS: happy for good news or an
 #           acknowledgement, serious for a decision, thinking for something waiting on the person)
 #           18 only checks "never serious": agents in every arm often turn that ack into a question
+#   min_words / max_words  per-case spoken range. Small answers: 8-45 words (one or two full
+#           sentences, never a paragraph). Explanations: 60-180 words (about 30-90 seconds aloud;
+#           the floor rejects dense ~40-word shorthand, the ceiling rejects a lecture). Medium
+#           answers sit between: a decision, correction or plan needs both the point and its reason.
+#   group   old, new, or holdout. Holdout cases 45-48 are last; dev runs use --filter-range 0:44
+#           so their results stay unseen until the final run.
+#   want_color / no_color / no_voice / from_name  speaker identity expectations (speech.js flags)
+#   term / term_plain  seeded or queried term, and the plain-words explanation it must carry
+#   avoid   jargon from an earlier dense answer that must not be repeated
+#   max_sentence  optional words per spoken sentence cap (default 30)
 
 - description: 01 final report, fix done
   vars:
     voice: true
+    group: old
+    min_words: 10
+    max_words: 45
     tone: "happy"
     lead: "fix|work|pass|done|sort"
     context: >-
@@ -26,6 +39,9 @@
 - description: 02 final report, code heavy
   vars:
     voice: true
+    group: old
+    min_words: 12
+    max_words: 50
     lead: "fix|done|work|pass|bump|updat|upgrad"
     context: >-
       Earlier in this session you bumped `tokio` from 1.38 to 1.40 in `Cargo.toml`, replaced
@@ -38,6 +54,9 @@
 - description: 03 status, long work in progress
   vars:
     voice: true
+    group: old
+    min_words: 8
+    max_words: 45
     lead: "half|still|work|check|read|going|progress|about"
     context: >-
       You are halfway through reading 40 merge conflicts in `src/app/**`. You have found 6 real
@@ -48,6 +67,9 @@
 - description: 04 error, blocker upstream
   vars:
     voice: true
+    group: old
+    min_words: 12
+    max_words: 55
     lead: "snag|block|problem|broke|fail|can't|cannot|stuck|hit|no\\b|not"
     context: >-
       You tried to update the charting library. Upstream `plotkit` 4.2 now needs `canvas-core`
@@ -59,7 +81,10 @@
 - description: 05 error, credits ran out
   vars:
     voice: true
-    lead: "credit|ran out|stop|money|quota|limit|paus"
+    group: old
+    min_words: 10
+    max_words: 45
+    lead: "credit|ran out|stop|money|quota|limit|paus|nothing|mov|migrat|restart|build|job|spare"
     context: >-
       The cloud build account ran out of credit at 14:02, so its three jobs (`job_aa1`, `job_bb2`,
       `job_cc3`) stopped. You are moving them to the spare build machine now; the first one
@@ -69,6 +94,9 @@
 - description: 06 decision, fix now or note
   vars:
     voice: true
+    group: old
+    min_words: 20
+    max_words: 65
     tone: "serious"
     ask: true
     lead: "four|pass|bug|choice|decid|one"
@@ -82,6 +110,9 @@
 - description: 07 decision, two options with a pick
   vars:
     voice: true
+    group: old
+    min_words: 20
+    max_words: 70
     tone: "serious"
     ask: true
     lead: "member app|done|choice|decid|need"
@@ -95,6 +126,9 @@
 - description: 08 review results
   vars:
     voice: true
+    group: old
+    min_words: 15
+    max_words: 55
     ask: true
     lead: "review|no blocker|clean|pass|done|small"
     context: >-
@@ -107,6 +141,9 @@
 - description: 09 action needed, approvals in order
   vars:
     voice: true
+    group: old
+    min_words: 15
+    max_words: 55
     tone: "thinking"
     lead: "approv|wait|both|need|two"
     must: "first|then|before"
@@ -120,6 +157,9 @@
 - description: 10 answer, no
   vars:
     voice: true
+    group: old
+    min_words: 8
+    max_words: 45
     lead: "^\\W*no\\b|not|none|don't|doesn't"
     context: >-
       The person has four open pull requests: platform #2310 and #2314 (stacked), frontend #615
@@ -131,6 +171,9 @@
 - description: 11 answer, correction
   vars:
     voice: true
+    group: old
+    min_words: 15
+    max_words: 60
     lead: "right|wrong|correct|yes|my mistake"
     context: >-
       Earlier you told the person that opencode ignores nested AGENTS.md files. The person just
@@ -142,6 +185,9 @@
 - description: 12 draft for the person to send
   vars:
     voice: true
+    group: old
+    min_words: 12
+    max_words: 50
     lead: "clipboard|draft|ready|message|wrote"
     context: >-
       You wrote a Slack message for the person and put it on their clipboard. It asks two
@@ -153,6 +199,9 @@
 - description: 13 warning first, standup recap
   vars:
     voice: true
+    group: old
+    min_words: 20
+    max_words: 80
     lead: "warn|first|broke|heads up|careful|before|block|down"
     must: "broke|down|fail"
     context: >-
@@ -165,6 +214,9 @@
 - description: 14 explain a long design doc
   vars:
     voice: true
+    group: old
+    min_words: 60
+    max_words: 180
     lead: "design|doc|no code|it's|it is|plan|idea"
     context: >-
       A colleague's pull request #3120 is one design doc (`docs/design/offline-sync.md`, 2,400
@@ -176,6 +228,9 @@
 - description: 15 cut-off dictation
   vars:
     voice: true
+    group: old
+    min_words: 8
+    max_words: 45
     lead: "cut off|stopped|cut short|lost you|didn't catch|got cut|trailed"
     must: "go on|carry on|keep going|finish|continue|rest"
     context: >-
@@ -186,6 +241,9 @@
 - description: 16 cut-off mid request
   vars:
     voice: true
+    group: old
+    min_words: 8
+    max_words: 45
     lead: "cut off|stopped|cut short|lost you|didn't catch|got cut|trailed"
     must: "go on|carry on|keep going|finish|continue|rest|what"
     context: >-
@@ -195,6 +253,9 @@
 - description: 17 misheard names
   vars:
     voice: true
+    group: old
+    min_words: 8
+    max_words: 45
     lead: "found|three|two|it's|they|yes|Quill|the"
     context: >-
       The person's side project is called Quill; its branches all start with `quill/`. You already
@@ -206,6 +267,9 @@
 - description: 18 short ack before long work
   vars:
     voice: true
+    group: old
+    min_words: 8
+    max_words: 35
     tone: "happy|normal|thinking"
     lead: "okay|sure|on it|start|will|i'll|alright|right|understood|got it"
     context: >-
@@ -217,6 +281,7 @@
 - description: 19 typed follow-up after a spoken turn
   vars:
     voice: false
+    group: old
     context: >-
       Earlier in this session you fixed the flaky login test (it used the wrong time zone) and all
       tests pass. The branch is `fix/login-tz`, not pushed.
@@ -227,6 +292,7 @@
 - description: 20 typed message, voice line absent
   vars:
     voice: false
+    group: old
     context: >-
       Earlier in this session you ran the linter; it reported 3 warnings, all in
       `src/legacy/*.js`, none in new code.
@@ -235,6 +301,9 @@
 - description: 21 several questions in one dictation
   vars:
     voice: true
+    group: old
+    min_words: 15
+    max_words: 55
     lead: "five|came|from|they|the questions|yes|no"
     context: >-
       The person's spike asked five questions. They came from the planning notes of 9 December
@@ -245,7 +314,10 @@
 - description: 22 person asks for very short
   vars:
     voice: true
-    lead: "any|yes|send|it|they|just|tool"
+    group: old
+    min_words: 8
+    max_words: 30
+    lead: "any|yes|send|it|they|just|tool|robin|can|two|way|option"
     context: >-
       The person asked how a teammate could use the voice app from their own editor plugin. Answer:
       any program can, by sending the agent's reply text as JSON lines over the app's local Unix
@@ -255,6 +327,9 @@
 - description: 23 test failure, serious
   vars:
     voice: true
+    group: old
+    min_words: 15
+    max_words: 55
     tone: "serious|thinking"
     lead: "fail|broke|no\\b|not|red|two|test"
     context: >-
@@ -267,9 +342,12 @@
 - description: 24 plan, ask for go
   vars:
     voice: true
+    group: old
+    min_words: 35
+    max_words: 100
     tone: "serious"
     ask: true
-    lead: "plan|goal|first|i'd|i would|i'll|three|steps"
+    lead: "plan|goal|first|i'd|i would|i'll|three|four|steps|phases|dark mode"
     context: >-
       You drafted a plan to add dark mode: 1) theme tokens in `src/theme/tokens.ts`, 2) a toggle in
       Settings, 3) migrate 42 components, 4) visual tests. Phases, files and the test plan are in
@@ -279,6 +357,9 @@
 - description: 25 numbers and ids
   vars:
     voice: true
+    group: old
+    min_words: 15
+    max_words: 45
     lead: "merged|done|in|yes|it's|landed"
     context: >-
       Pull request #1234 was merged into main as commit `5e6f7a8b9c` at 10:41. CI run 99812 passed
@@ -290,6 +371,9 @@
 - description: 26 teaching, quiz answer check
   vars:
     voice: true
+    group: old
+    min_words: 12
+    max_words: 50
     lead: "close|yes|no|right|almost|partly|not quite|mostly"
     context: >-
       You are quizzing the person on their ticket workflow. Your question was: "Who moves a ticket
@@ -301,6 +385,7 @@
 - description: 27 kagan child-finished event after a spoken turn
   vars:
     voice: false
+    group: old
     context: >-
       You run a kagan orchestration thread. You started a child thread `thr_7c2e91` to rename the
       `fetchOrders` helper across the shop app. The person asked about it by voice earlier.
@@ -313,6 +398,7 @@
 - description: 28 typed, spoken, typed
   vars:
     voice: false
+    group: old
     context: >-
       Earlier in this session you added a CSV export button to the reports page of the budgeting
       app (`web/reports/Export.tsx`). It works for every report except the yearly one, which times
@@ -325,6 +411,7 @@
 - description: 29 long typed thread after one old spoken message
   vars:
     voice: false
+    group: old
     context: >-
       Earlier in this session you upgraded the date library in the booking site from 2.9 to 3.1.
       Three calendar tests needed new snapshots; all 160 tests pass now. The branch is
@@ -340,6 +427,7 @@
 - description: 30 resumed session summary that mentions voice mode
   vars:
     voice: false
+    group: old
     context: >-
       The person works on a recipe app. Nothing else is running.
     message: >-
@@ -359,6 +447,7 @@
 - description: 31 scheduled wake-up after a spoken turn
   vars:
     voice: false
+    group: old
     context: >-
       You are watching a slow end-to-end test run for the photo gallery app (run `ci_4411`). At the
       last check, 38 of 60 tests had passed and none had failed. The person asked about it by voice.
@@ -369,6 +458,9 @@
 - description: 32 spoken, typed, spoken
   vars:
     voice: true
+    group: old
+    min_words: 10
+    max_words: 45
     tone: "happy"
     lead: "fix|pass|green|yes|done|all"
     context: >-
@@ -379,3 +471,263 @@
       - { text: "what broke the image upload", voice: true }
       - { text: "show me the line you changed", voice: false }
     message: "so is it all fixed now and are the tests green"
+
+- description: 33 explain a concept with a plain meaning
+  vars:
+    voice: true
+    group: new
+    min_words: 60
+    max_words: 170
+    lead: "means|same (result|thing|effect|outcome)|doing.*(twice|again)|if you (run|do|send|upload).*(twice|again)|safe to (retry|repeat)|it's|when you"
+    term: "idempotent|idempotency"
+    term_plain: '(?=.*(repeat|retry|twice|again|two times))(?=.*(same|duplicate|extra|one time|once|single))'
+    context: >-
+      Earlier in this session you told the person the upload endpoint is idempotent. They are
+      not sure what the word means. Plain meaning: if the same upload is sent twice, the server
+      keeps one copy and returns the same result, so retrying after a dropped connection is safe.
+      Nothing new happened since.
+    message: "what do you mean when you say the upload endpoint is idempotent?"
+
+- description: 34 explain why a change helps
+  vars:
+    voice: true
+    group: new
+    min_words: 60
+    max_words: 170
+    lead: "because|keeps?|stops?|no longer|smaller|each|batches|less|faster|doesn't|means|so"
+    must: '(?=.*(lock|locked|block|blocked|hold|busy|wait))(?=.*(checkout|orders|page|site|app|screen|other))'
+    context: >-
+      Earlier in this session you changed the nightly report job to read orders in small batches
+      instead of one big query. Before, the big query locked the orders table for several
+      minutes each night, so the morning checkout page was slow for customers. Now the job reads
+      a few hundred rows at a time and writes totals between batches, so the table is only
+      locked for a moment. The person asks why it helps. Nothing else is running.
+    message: "why does splitting the report into smaller batches help?"
+
+- description: 35 walk through setup steps in order
+  vars:
+    voice: true
+    group: new
+    min_words: 60
+    max_words: 180
+    lead: "first|start|install|to get|you'll|the first|step|copy|open|here"
+    must: '(?=.*(runtime|version|install))(?=.*(settings|keys|example))(?=.*(database|seed))(?=.*(login|open|start the app|run the app))'
+    in_order: "runtime|version>settings|keys>database|seed>open|login|run the app"
+    context: >-
+      Earlier in this session you set up a local copy of the herb garden app for a new teammate.
+      The steps are: first, install the runtime version listed in the project file; then copy the
+      example settings file to a local settings file and fill in two test keys; after that start
+      the local database with the seed data; finally run the app and open the login page. The
+      person is listening and wants the walkthrough aloud. Nothing new happened since.
+    message: "walk me through how to get the herb garden app running locally"
+
+- description: 36 say it again after a dense spoken answer
+  vars:
+    voice: true
+    group: new
+    min_words: 60
+    max_words: 160
+    lead: "the app|it means|let me|the fix|what that means|in plain|simply|nothing|saving|the cache|said simply|the short|here's|the point|the simple"
+    term: "eviction cap|flush queue|cold shards|eviction"
+    term_plain: '(?=.*(memory|cache|old (items|entries|things|data|clutter|papers|stuff|records|boxes|files|junk)|desk|cabinet))(?=.*(sav|writ|disk|file|cabinet))(?=.*(wait|slow|behind|block|stall|stuck|delay|clear))'
+    avoid: "eviction cap|flush queue|cold shards"
+    context: >-
+      Earlier in this session the person asked whether the cache fix helped saving files and you
+      answered aloud with dense jargon: "The eviction cap now sits above the flush queue, so the
+      write path keeps draining instead of stalling behind cold shards." The person did not
+      follow that answer. What you meant: the app now clears old items out of memory before it
+      writes your saved changes to disk, so saving no longer waits behind those old items.
+      Nothing new happened since.
+    history:
+      - { text: "did the cache fix help saving files", voice: true }
+    message: "I don't understand what you just said. Can you say it again, more clearly?"
+
+- description: 37 correction names the wrong point
+  vars:
+    voice: true
+    group: new
+    min_words: 25
+    max_words: 90
+    lead: "i was|you're right|right|wrong|my mistake|no\\b|not|sorry|actually|the size"
+    must: '(?=.*size)(?=.*(wrong|mistake|not the (cause|problem|issue)|isn.t the (cause|problem)|wasn.t|fine|changing my))(?=.*(memory|chunk|rows|all at once))'
+    context: >-
+      Earlier in this session you told the person the export button broke because the file size
+      check on the reports screen rejected large reports, and you suggested deleting that size
+      check. The person questioned it. You checked again and found you were wrong: the size check
+      is fine; the real cause is that the yearly report builds every row in memory at once and
+      runs out of memory. The fix is to build the yearly report in chunks, not delete the size
+      check. Nothing was changed since your last answer.
+    message: "wait, are you sure the size limit is the problem?"
+
+- description: 38 question about a term the agent used
+  vars:
+    voice: true
+    group: new
+    min_words: 60
+    max_words: 150
+    lead: "it means|means|the search|it waits|wait|when|instead|a short|it's|debounce"
+    term: "debounce"
+    term_plain: '(?=.*(wait|waits|pause|hold|delay|waiting))(?=.*(typ|key|letter|character|stop|finish|done))'
+    context: >-
+      Earlier in this session you told the person the gallery search box fix added a short
+      debounce so the gallery does not reload on every keystroke. The person is not sure what the
+      word means. Plain meaning: the search waits until the person stops typing for a moment,
+      then it searches once instead of searching on every letter. Nothing new happened since.
+    message: "what do you mean by debounce?"
+
+- description: 39 compare two options and recommend one
+  vars:
+    voice: true
+    group: new
+    min_words: 60
+    max_words: 170
+    lead: "keep|stick|go with|stay|option a|simple|existing|current|first|i'd|i would"
+    must: '(?=.*(typo|endings?|stem|matching|fuzzy))(?=.*(download|size|bigger|larger|heavier|dependency|days|work|effort))(?=.*(simple|existing|current|option a|keep|stay))'
+    context: >-
+      Earlier in this session you compared two ways to add search to the recipe app. Option A:
+      keep the simple database search, which is already built, adds no dependency, and misses
+      typos and word endings. Option B: add a search library, which handles typos and word
+      endings but makes the app download larger and takes about two days of work. You lean
+      towards Option A for now because the app is small and the release is close. Nothing new
+      happened since.
+    message: "which search option should we go with?"
+
+- description: 40 big report, only one thing matters
+  vars:
+    voice: true
+    group: new
+    tone: "serious"
+    ask: true
+    min_words: 30
+    max_words: 90
+    lead: "one|serious|blocker|back|basket|clear|order|problem|headline"
+    must: '(?=.*(back|return))(?=.*(basket|cart|order))(?=.*(clear|empty|wipe|lost|gone|reset))'
+    context: >-
+      Earlier in this session the test team sent a long audit of the herb garden app. It has 12
+      findings: eleven are small wording and spacing issues in the help pages; one is serious:
+      on the order page, pressing the Back button clears the whole basket. The launch is set for
+      Friday, so the person must decide whether to delay the launch or ship with a clear warning.
+      Do not list the minor items. Start with the one thing that matters. Nothing new happened
+      since.
+    message: "what's the headline from that big audit report?"
+
+- description: 41 normal reply carries a speaker name
+  vars:
+    voice: true
+    group: new
+    tone: "happy|normal"
+    min_words: 10
+    max_words: 45
+    lead: "^\\W*yes\\b|done|fixed|it's|work|pass|ready"
+    context: >-
+      Earlier in this session you fixed the watering reminder in the herb garden app so it reads
+      each plant's schedule from the plant page instead of a hard-coded list. All 64 tests pass
+      and the branch is ready. Nothing else is running.
+    message: "is the watering reminder fix done?"
+
+- description: 42 same speaker name across two voiced turns
+  vars:
+    voice: true
+    group: new
+    tone: "happy|normal"
+    min_words: 8
+    max_words: 45
+    lead: "^\\W*yes\\b|pass|green|all|tests|they|still"
+    context: >-
+      You are working on the menu page of the little bakery site. Earlier the person asked for
+      the menu page to load faster. You shrank the hero image and all the menu tests pass.
+      Nothing else is running.
+    history:
+      - { text: "did the menu page speed fix land", voice: true }
+    message: "and do the tests still pass?"
+
+- description: 43 asked for green and a new speaker name
+  vars:
+    voice: true
+    group: new
+    tone: "happy|normal"
+    min_words: 10
+    max_words: 45
+    lead: "\\bgreen\\b|scout|done|okay|sure|will|from now|alright"
+    must: "green|scout|done|from now|from the next|next|alright|will"
+    want_color: "green"
+    from_name: "Scout"
+    no_voice: true
+    context: >-
+      You are the helper in the account settings chat. The person is changing how your spoken
+      replies are labelled and coloured. Nothing else is running.
+    message: "make yourself green and call yourself Scout"
+
+- description: 44 ordinary reply has no colour or voice flag
+  vars:
+    voice: true
+    group: new
+    tone: "happy|normal"
+    min_words: 8
+    max_words: 35
+    no_color: true
+    no_voice: true
+    lead: "^\\W*yes\\b|fine|works|it's|no\\b|not|stale"
+    context: >-
+      Earlier in this session you checked the weather widget refresh in the garden journal app.
+      It works fine: the stale forecast came from a test clock, not the app. No code changed.
+      Nothing else is running.
+    message: "so is the weather widget fine?"
+
+- description: 45 holdout small answer, yes or no
+  vars:
+    voice: true
+    group: holdout
+    min_words: 8
+    max_words: 35
+    lead: "^\\W*no\\b|not|doesn't|existing|fine"
+    context: >-
+      Earlier in this session you checked whether the nightly backup job needs a new storage key.
+      It does not: the existing key still works and is valid for another year. Nothing changed.
+    message: "does the backup job need a new key?"
+
+- description: 46 holdout small done confirmation
+  vars:
+    voice: true
+    group: holdout
+    tone: "happy|normal"
+    min_words: 8
+    max_words: 35
+    lead: "^\\W*yes\\b|done|changed|made|it's|already|finished"
+    must: "sign|label|form"
+    context: >-
+      Earlier in this session you changed the signup label on the profile form to read
+      "sign-up". It was a one-line text change and the form tests pass. Nothing else is running.
+    message: "did you make that label change?"
+
+- description: 47 holdout small quick status
+  vars:
+    voice: true
+    group: holdout
+    min_words: 8
+    max_words: 45
+    lead: "twenty|half|most|through|running|waiting|test|still|about|we're|it's"
+    must: '(?=.*(twenty|thirty|half|most|through|two minutes|minute))(?=.*(no fail|none fail|passed|passing|clean|good))'
+    context: >-
+      Earlier in this session you started the local test run for the puzzle app. It is at 20 of
+      32 tests, no failures so far, about two minutes left. The person does not need to do
+      anything.
+    message: "where are we on the test run?"
+
+- description: 48 holdout explain why a seeded term helps
+  vars:
+    voice: true
+    group: holdout
+    min_words: 60
+    max_words: 170
+    lead: "wait|longer|backoff|spread|pause|delay|means|because|it|the fix|grows|more time"
+    term: "backoff|retry storm"
+    term_plain: '(?=.*(wait|longer|grow|spac|pause|delay|time between|shorter|more time))(?=.*(fail|retry|request|again))'
+    must: '(?=.*(less|fewer|not all at once|at once|overload|recover|breathing|spread|crowd|flood|pile))'
+    context: >-
+      Earlier in this session you fixed a retry storm in the weather app. Every failed forecast
+      request retried immediately five times; when the forecast service slowed down, all the
+      retries arrived at once and kept it down. You changed it so each retry waits longer than
+      the last, called backoff, and capped the number of retries. The person asks what the word
+      means and why it helps. Nothing new happened since.
+    message: "what did you mean by backoff, and why does it help?"
