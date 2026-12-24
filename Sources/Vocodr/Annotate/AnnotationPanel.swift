@@ -58,6 +58,7 @@ final class DrawingView: NSView {
     private final class Ink {
         let casing = CAShapeLayer()
         let ink = CAShapeLayer()
+        var path = CGMutablePath()
         var points: [CGPoint] = []
         var sample = 0
         var fade: Task<Void, Never>?
@@ -110,6 +111,8 @@ final class DrawingView: NSView {
             self.layer?.addSublayer(layer)
         }
         ink.points = [point]
+        ink.path.move(to: point)
+        ink.path.addLine(to: CGPoint(x: point.x + 0.01, y: point.y))
         ink.sample = sampleAtDown?() ?? 0
         inks[id] = ink
         active = id
@@ -120,16 +123,14 @@ final class DrawingView: NSView {
         guard let active, let ink = inks[active] else { return }
         let point = convert(event.locationInWindow, from: nil)
         guard let last = ink.points.last, hypot(point.x - last.x, point.y - last.y) >= 0.5 else { return }
-        ink.points.append(point)
-        update(active)
+        append(point, to: ink, showing: active)
     }
 
     override func mouseUp(with event: NSEvent) {
         guard let active, let ink = inks[active] else { return }
         let point = convert(event.locationInWindow, from: nil)
         if let last = ink.points.last, hypot(point.x - last.x, point.y - last.y) >= 0.5 {
-            ink.points.append(point)
-            update(active)
+            append(point, to: ink, showing: active)
         }
         self.active = nil
         let stroke = FinishedStroke(
@@ -139,21 +140,19 @@ final class DrawingView: NSView {
         onStroke?(stroke)
     }
 
+    private func append(_ point: CGPoint, to ink: Ink, showing id: UUID) {
+        ink.points.append(point)
+        if ink.points.count == 2 { ink.path.move(to: ink.points[0]) }
+        ink.path.addLine(to: point)
+        update(id)
+    }
+
     private func update(_ id: UUID) {
         guard let ink = inks[id] else { return }
-        let path = CGMutablePath()
-        if let first = ink.points.first {
-            path.move(to: first)
-            if ink.points.count == 1 {
-                path.addLine(to: CGPoint(x: first.x + 0.01, y: first.y))
-            } else {
-                for point in ink.points.dropFirst() { path.addLine(to: point) }
-            }
-        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        ink.casing.path = path
-        ink.ink.path = path
+        ink.casing.path = ink.path
+        ink.ink.path = ink.path
         CATransaction.commit()
     }
 
