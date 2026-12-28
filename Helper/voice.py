@@ -130,8 +130,7 @@ def main() -> None:
     family, voice, folder = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     started = time.monotonic()
     stream = FAMILIES[family](folder, voice)
-    for _ in stream(WARM_UP, DEFAULT_STEPS, "normal"):
-        pass
+    next(stream(WARM_UP, DEFAULT_STEPS, "normal"))
     print(f"{voice} loaded and warm in {time.monotonic() - started:.1f}s", file=sys.stderr, flush=True)
 
     requests = Requests()
