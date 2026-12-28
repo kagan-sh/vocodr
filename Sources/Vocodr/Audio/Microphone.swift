@@ -2,18 +2,14 @@ import AVFoundation
 import Synchronization
 import VocodrCore
 
-protocol MicrophoneCaptureSource: Sendable {
-    func want(_ demand: MicrophoneDemand)
-    func sync() async throws(MicrophoneError)
-    func drop()
+protocol MicrophoneCaptureSource: AnyObject, Sendable {
+    func start() async throws(MicrophoneError)
+    func stop()
 }
 
-extension MicrophoneCapture: MicrophoneCaptureSource {}
-
-/// The microphone for dictation and for the Sound page's level. One engine serves both: it runs
-/// while a take or the level needs it, and stays built and prepared in between, so the next take
-/// starts at once. It is never left running between takes, so the mic light goes out and a
-/// headset is not held in call mode.
+/// The microphone for dictation and for the Sound page's level. One capture serves both: it is made when a take or
+/// the level needs it and stopped after, so nothing goes stale in between, the mic light goes out and a headset is
+/// not held in call mode.
 @MainActor
 final class Microphone {
     private enum User {
@@ -31,8 +27,8 @@ final class Microphone {
     static let deniedNotice = "Allow Vocodr in Privacy & Security > Microphone, then try again."
     static var accessOverride: (() -> SetupState.Access)?
     static var requestOverride: (() async -> Bool)?
-    static var captureFactory: @MainActor (MicrophoneTap, MicrophoneDemand) -> any MicrophoneCaptureSource = {
-        MicrophoneCapture(tap: $0.block, demand: $1)
+    static var captureFactory: @MainActor (MicrophoneTap, String?) -> any MicrophoneCaptureSource = {
+        MicrophoneCapture(tap: $0, device: $1)
     }
     static var access: SetupState.Access {
         if let accessOverride { return accessOverride() }
@@ -44,41 +40,21 @@ final class Microphone {
     }
     private let tap = MicrophoneTap()
     private let levels = LevelWatchers()
-    private var capture: any MicrophoneCaptureSource
-    private var device: AudioDeviceID?
-    private var lifecycle = MicrophoneLifecycle()
+    private var capture: (any MicrophoneCaptureSource)?
+    private var device: String?
     private var users: Set<User> = []
     private var pendingStart: StartSignal?
 
-    init() {
-        capture = Self.captureFactory(tap, MicrophoneDemand())
-    }
-
-    /// Builds the engine for this microphone now, off the main thread, when the microphone is allowed.
-    func use(_ device: AudioDeviceID?) {
+    /// Listens to the microphone with this UID from now on, also in the middle of a take.
+    func use(_ device: String?) {
         self.device = device
+        stopCapture()
         sync()
     }
 
-    func requestAccess(device: @autoclosure () -> AudioDeviceID?) async -> Bool {
-        if let requestOverride = Self.requestOverride {
-            let granted = await requestOverride()
-            if granted { use(device()) }
-            return granted
-        }
-        let granted = await AVCaptureDevice.requestAccess(for: .audio)
-        if granted { use(device()) }
-        return granted
-    }
-
-    func sleep() {
-        lifecycle.sleep()
-        sync()
-    }
-
-    func wake() {
-        lifecycle.wake()
-        sync()
+    func requestAccess() async -> Bool {
+        if let requestOverride = Self.requestOverride { return await requestOverride() }
+        return await AVCaptureDevice.requestAccess(for: .audio)
     }
 
     /// Opens a take; returns once its first sound has arrived. Throws `.notResponding` when the
@@ -94,7 +70,7 @@ final class Microphone {
                 capped: { [weak self] in Task { @MainActor in self?.onTakeLimit?() } }
             ), capped: capped)
         users.insert(.take)
-        sync { signal.finish(.failure($0)) }
+        sync()
         let limit = Task {
             try await Task.sleep(for: Self.startLimit)
             signal.finish(.failure(.notResponding))
@@ -107,11 +83,9 @@ final class Microphone {
         }
         pendingStart = nil
         guard case .failure(let error) = result else { return }
-        if MicrophoneLifecycle.shouldResetCapture(timedOut: error == .notResponding, closedBeforeAudioElapsed: nil) {
-            replaceCapture()
-        }
         _ = tap.close()
         users.remove(.take)
+        stopCapture()
         sync()
         throw error
     }
@@ -138,11 +112,6 @@ final class Microphone {
         pendingStart = nil
         _ = tap.close()
         users.remove(.take)
-        if MicrophoneLifecycle.shouldResetCapture(
-            timedOut: false, closedBeforeAudioElapsed: ContinuousClock.now - pending.started)
-        {
-            replaceCapture()
-        }
         sync()
         pending.finish(.failure(.closed))
         return true
@@ -202,27 +171,25 @@ final class Microphone {
         sync()
     }
 
-    private func sync(onFailure: (@Sendable (MicrophoneError) -> Void)? = nil) {
-        let allowed = Self.access == .allowed
-        let demand = MicrophoneDemand(
-            device: device, lifecycle: lifecycle.demand(allowed: allowed, active: !users.isEmpty))
-        capture.want(demand)
-        let capture = capture
+    private func sync() {
+        guard !users.isEmpty, Self.access == .allowed else { return stopCapture() }
+        guard capture == nil else { return }
+        let capture = Self.captureFactory(tap, device)
+        self.capture = capture
         Task {
             do throws(MicrophoneError) {
-                try await capture.sync()
+                try await capture.start()
             } catch {
-                onFailure?(error)
+                guard self.capture === capture else { return }
+                stopCapture()
+                pendingStart?.finish(.failure(error))
             }
         }
     }
 
-    // The old capture is stuck in CoreAudio; it lets go of its engine when it returns.
-    private func replaceCapture() {
-        let old = capture
-        old.drop()
-        capture = Self.captureFactory(tap, MicrophoneDemand())
-        Task { try? await old.sync() }
+    private func stopCapture() {
+        capture?.stop()
+        capture = nil
     }
 }
 
@@ -234,7 +201,6 @@ private final class StartSignal: Sendable {
         case finished(Result<Void, MicrophoneError>)
     }
 
-    let started = ContinuousClock.now
     private let state = Mutex(State.waiting(nil))
 
     func finish(_ result: Result<Void, MicrophoneError>) {

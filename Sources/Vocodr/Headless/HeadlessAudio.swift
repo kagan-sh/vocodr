@@ -26,7 +26,6 @@
         private let audio: HeadlessAudio
         private let events: HeadlessEvents
         private let lock = NSLock()
-        private var demand = MicrophoneDemand()
         private var feeder: Task<Void, Never>?
         private var token = 0
 
@@ -36,22 +35,7 @@
             self.events = events
         }
 
-        func want(_ demand: MicrophoneDemand) {
-            lock.lock()
-            self.demand = demand
-            lock.unlock()
-        }
-
-        func sync() async throws(MicrophoneError) {
-            let running = lock.withLock { demand.lifecycle.running }
-            if running { start() } else { stop() }
-        }
-
-        func drop() {
-            stop()
-        }
-
-        private func start() {
+        func start() {
             lock.lock()
             defer { lock.unlock() }
             guard feeder == nil, let path = audio.file else { return }
@@ -81,7 +65,7 @@
                             chunk = silent
                         }
                         guard chunk.frameLength > 0 else { break }
-                        tap.block(chunk, AVAudioTime(sampleTime: AVAudioFramePosition(fed), atRate: format.sampleRate))
+                        tap.deliver(chunk)
                         fed += Int(chunk.frameLength)
                         let due = started + .seconds(Double(fed) / format.sampleRate)
                         let wait = due - .now
@@ -95,7 +79,7 @@
             }
         }
 
-        private func stop() {
+        func stop() {
             lock.lock()
             token += 1
             let task = feeder

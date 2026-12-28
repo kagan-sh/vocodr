@@ -147,7 +147,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     func allowMicrophone() async {
-        _ = await microphone.requestAccess(device: devices.microphones.current?.id)
+        _ = await microphone.requestAccess()
         permissions.refresh()
         startLiveMeter()
     }

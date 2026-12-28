@@ -29,7 +29,6 @@ final class Dictation {
 
     @ObservationIgnored private let voice: Voice
     @ObservationIgnored private let preferences: Preferences
-    @ObservationIgnored private let devices: AudioDevices
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private let delivery: Delivery
@@ -56,14 +55,13 @@ final class Dictation {
     @ObservationIgnored private let logger = Logger(subsystem: "sh.kagan.vocodr", category: "dictation")
 
     init(
-        voice: Voice, preferences: Preferences, devices: AudioDevices, library: ModelLibrary, microphone: Microphone,
+        voice: Voice, preferences: Preferences, library: ModelLibrary, microphone: Microphone,
         paster: Paster, annotation: AnnotationSession, delivery: Delivery = .paste,
         hearingReady: ((CatalogEntry) -> Bool)? = nil,
         loadHearing: ((CatalogEntry, CatalogEntry) async throws -> any Transcribing)? = nil
     ) {
         self.voice = voice
         self.preferences = preferences
-        self.devices = devices
         self.library = library
         self.microphone = microphone
         self.paster = paster
@@ -206,7 +204,7 @@ final class Dictation {
         case .notAsked:
             gesture.reset()
             Task {
-                let granted = await microphone.requestAccess(device: devices.microphones.current?.id)
+                let granted = await microphone.requestAccess()
                 show(
                     granted
                         ? "Microphone allowed. Press \(preferences.talkShortcut.label) again."

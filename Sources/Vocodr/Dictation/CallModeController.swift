@@ -23,7 +23,6 @@ final class CallModeController {
     @ObservationIgnored private let dictation: Dictation
     @ObservationIgnored private let voice: Voice
     @ObservationIgnored private let preferences: Preferences
-    @ObservationIgnored private let devices: AudioDevices
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private let paster: Paster
     @ObservationIgnored private let annotation: AnnotationSession
@@ -40,7 +39,6 @@ final class CallModeController {
         dictation: Dictation,
         voice: Voice,
         preferences: Preferences,
-        devices: AudioDevices,
         microphone: Microphone,
         paster: Paster,
         annotation: AnnotationSession
@@ -48,7 +46,6 @@ final class CallModeController {
         self.dictation = dictation
         self.voice = voice
         self.preferences = preferences
-        self.devices = devices
         self.microphone = microphone
         self.annotation = annotation
         probe = CallTurnProbe(microphone: microphone)
@@ -99,7 +96,7 @@ final class CallModeController {
             break
         case .notAsked:
             Task {
-                let granted = await microphone.requestAccess(device: devices.microphones.current?.id)
+                let granted = await microphone.requestAccess()
                 dictation.showNotice(
                     granted
                         ? "Microphone allowed. Press \(preferences.callShortcut.label) to start Call Mode."
