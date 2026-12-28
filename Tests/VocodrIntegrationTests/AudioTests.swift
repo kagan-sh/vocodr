@@ -2,7 +2,7 @@ import AVFoundation
 import Testing
 @testable import Vocodr
 
-private func audioBuffer(_ samples: [Float], rate: Double) -> AVAudioPCMBuffer {
+func audioBuffer(_ samples: [Float], rate: Double) -> AVAudioPCMBuffer {
     let format = AVAudioFormat(
         commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 1, interleaved: false)!
     let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(max(samples.count, 1)))!

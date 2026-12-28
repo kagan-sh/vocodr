@@ -18,7 +18,7 @@ final class CallTurnProbe {
     ) {
         reading?.cancel()
         heard = nil
-        let samples = microphone.samples(from: probed)
+        let samples = microphone.sink.samples(from: probed)
         probed += samples.count
         probes += 1
         reading = Task {
@@ -31,12 +31,12 @@ final class CallTurnProbe {
 
     func takeTurn() -> (heard: Transcript?, samples: [Float], first: Int) {
         defer { reset() }
-        let taken = microphone.takeSamples(upTo: probed)
+        let taken = microphone.sink.takeSamples(upTo: probed)
         return (probes == 1 ? heard : nil, taken.samples, taken.first)
     }
 
     func extendToEnd() {
-        probed = microphone.bufferedSampleCount
+        probed = microphone.sink.bufferedCount
         heard = nil
         probes = max(probes, 2)
     }

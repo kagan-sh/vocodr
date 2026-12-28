@@ -125,12 +125,6 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     func finish() { close(dismissing: true) }
     func stopLiveMeter() { micLevel.stop() }
 
-    func openSettings() {
-        NSApp.setActivationPolicy(.regular)
-        onOpenSettings?()
-        Task { NSApp.activate() }
-    }
-
     func windowWillClose(_ notification: Notification) {
         permissionPoll?.cancel()
         permissionPoll = nil
@@ -147,7 +141,7 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     }
 
     func allowMicrophone() async {
-        _ = await microphone.requestAccess(device: devices.microphones.current?.id)
+        _ = await microphone.requestAccess()
         permissions.refresh()
         startLiveMeter()
     }

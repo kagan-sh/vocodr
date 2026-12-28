@@ -247,9 +247,7 @@ struct SetupVoiceCheckBar: View {
     private func levelHairline(speaking: Bool) -> some View {
         let animated = !reduceMotion && (speaking || setup.micLevel.state == .running)
         if animated {
-            TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { _ in
-                meterBar(level: currentLevel(speaking: speaking))
-            }
+            meterBar(level: currentLevel(speaking: speaking))
         } else {
             meterBar(level: speaking ? 0.65 : 0.14)
         }

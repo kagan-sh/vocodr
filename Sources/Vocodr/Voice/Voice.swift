@@ -233,7 +233,6 @@ final class Voice {
             logger.info("voice ready")
             restarts.ready(at: .now)
             phase = .ready
-            player.warm()
             apply(queue.helperBecameReady())
         case .audio(let line, let samples):
             guard let engine else { return }

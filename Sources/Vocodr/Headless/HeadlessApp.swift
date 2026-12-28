@@ -171,7 +171,7 @@
                     "drawing": delegate.annotation.isDrawing,
                     "photos": delegate.annotation.status.photoCount,
                 ],
-                "microphone": ["samples": delegate.microphone.sampleCount],
+                "microphone": ["samples": delegate.microphone.sink.count],
                 "kept": delegate.dictation.kept.entries.map {
                     ["label": $0.take.label, "photos": $0.take.photos.count]
                 },

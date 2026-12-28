@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }()
     lazy var devices = AudioDevices(
         onSpeakerChange: { [weak self] in self?.voice.useSpeaker($0) },
-        onMicrophoneChange: { [weak self] in self?.microphone.use($0?.id) }
+        onMicrophoneChange: { [weak self] in self?.microphone.use($0?.uid) }
     )
     lazy var dictation: Dictation = {
         var ready: ((CatalogEntry) -> Bool)?
@@ -47,18 +47,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         #endif
         return Dictation(
-            voice: voice, preferences: preferences, devices: devices, library: library, microphone: microphone,
-            paster: paster, annotation: annotation, delivery: Rehearsal.takes == nil ? .paste : .log,
+            voice: voice, preferences: preferences, library: library, microphone: microphone,
+            paster: paster, annotation: annotation,
             hearingReady: ready, loadHearing: load)
     }()
     lazy var callMode = CallModeController(
-        dictation: dictation, voice: voice, preferences: preferences, devices: devices, microphone: microphone,
+        dictation: dictation, voice: voice, preferences: preferences, microphone: microphone,
         paster: paster, annotation: annotation
     )
     lazy var commands = AgentCommands(voice: voice, dictation: dictation, callMode: callMode, preferences: preferences)
     let loginItem = LoginItem()
     let updater = Updater()
-    private var powerObservers: [any NSObjectProtocol] = []
+    private var sleepObserver: (any NSObjectProtocol)?
     lazy var pill = PillPresenter(
         dictation: dictation, voice: voice, callMode: callMode, preferences: preferences, annotation: annotation)
     lazy var knob = MenuBarKnob(dictation: dictation, voice: voice, callMode: callMode)
@@ -87,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         listenForAgents()
         if !headless {
             devices.start()
-            watchPower()
+            watchSleep()
             updater.start()
         }
         dictation.onWillBeginTake = { [weak self] in self?.callMode.stop() }
@@ -109,9 +109,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Task {
             await library.prepare()
-            if !headless, Rehearsal.takes == nil { setup.openIfNeeded() }
+            if !headless { setup.openIfNeeded() }
         }
-        if let takes = Rehearsal.takes { Task { await Rehearsal.run(takes, with: dictation) } }
     }
 
     // The catalog ships inside the app; without it the app can't know any model, so it stops.
@@ -128,24 +127,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }()
 
-    private func watchPower() {
-        let center = NSWorkspace.shared.notificationCenter
-        powerObservers = [
-            center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.callMode.stop()
-                    _ = self?.dictation.cancelTake()
-                    self?.microphone.sleep()
-                }
-            },
-            center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.devices.refresh(after: .milliseconds(350)) { [weak self] in
-                        self?.microphone.wake()
-                    }
-                }
-            },
-        ]
+    private func watchSleep() {
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.callMode.stop()
+                _ = self?.dictation.cancelTake()
+            }
+        }
     }
 
     private func listenForAgents() {

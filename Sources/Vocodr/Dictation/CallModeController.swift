@@ -23,7 +23,6 @@ final class CallModeController {
     @ObservationIgnored private let dictation: Dictation
     @ObservationIgnored private let voice: Voice
     @ObservationIgnored private let preferences: Preferences
-    @ObservationIgnored private let devices: AudioDevices
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private let paster: Paster
     @ObservationIgnored private let annotation: AnnotationSession
@@ -40,7 +39,6 @@ final class CallModeController {
         dictation: Dictation,
         voice: Voice,
         preferences: Preferences,
-        devices: AudioDevices,
         microphone: Microphone,
         paster: Paster,
         annotation: AnnotationSession
@@ -48,7 +46,6 @@ final class CallModeController {
         self.dictation = dictation
         self.voice = voice
         self.preferences = preferences
-        self.devices = devices
         self.microphone = microphone
         self.annotation = annotation
         probe = CallTurnProbe(microphone: microphone)
@@ -99,7 +96,7 @@ final class CallModeController {
             break
         case .notAsked:
             Task {
-                let granted = await microphone.requestAccess(device: devices.microphones.current?.id)
+                let granted = await microphone.requestAccess()
                 dictation.showNotice(
                     granted
                         ? "Microphone allowed. Press \(preferences.callShortcut.label) to start Call Mode."
@@ -225,14 +222,14 @@ final class CallModeController {
                 detector.reset()
                 probe.reset()
                 voice.hold(false)
-                _ = microphone.drainTake()
+                _ = microphone.sink.drain()
                 if phase != restingPhase { phase = restingPhase }
                 continue
             }
 
             if await commitAtLimit(session: session, with: transcriber) { continue }
 
-            let window = microphone.recent(milliseconds: Self.vadWindowMilliseconds)
+            let window = microphone.sink.suffix(milliseconds: Self.vadWindowMilliseconds)
             let rawSpeech =
                 CallAudio.hasSignal(window)
                 ? await transcriber.hasRecentSpeech(in: window) : false
@@ -260,7 +257,7 @@ final class CallModeController {
             case .bargeIn:
                 voice.stop()
                 voice.hold(true)
-                _ = microphone.drainTake()
+                _ = microphone.sink.drain()
                 phase = .capturing
             case .speechStarted:
                 voice.hold(true)
@@ -275,9 +272,9 @@ final class CallModeController {
             case nil:
                 if !detector.isCapturing {
                     if agentSpeaking || detector.isInEchoCooldown(at: elapsed) {
-                        _ = microphone.drainTake()
+                        _ = microphone.sink.drain()
                     } else {
-                        microphone.trimTake(keepingSeconds: 1)
+                        microphone.sink.trim(keepingMilliseconds: 1000)
                     }
                     if phase != restingPhase { phase = restingPhase }
                 }
@@ -287,7 +284,7 @@ final class CallModeController {
 
     private func commitAtLimit(session: Int, with transcriber: any Transcribing) async -> Bool {
         let limit = TakeLimit(sampleRate: ASRConstants.sampleRate)
-        guard detector.isCapturing, limit.isFull(count: microphone.bufferedSampleCount) else { return false }
+        guard detector.isCapturing, limit.isFull(count: microphone.sink.bufferedCount) else { return false }
         probe.extendToEnd()
         detector.reset()
         voice.hold(annotation.isDrawing)

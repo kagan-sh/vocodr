@@ -108,7 +108,7 @@ struct MenuBarLabel: View {
         Image(nsImage: knob.frame.map { Logo.menuBarSweep[$0] } ?? Logo.menuBar)
             .accessibilityLabel(isListening ? "Vocodr, listening" : isSpeaking ? "Vocodr, speaking" : "Vocodr")
             .onAppear {
-                setup.onOpenSettings = { openWindow(id: SettingsView.windowID) }
+                setup.onOpenSettings = { openWindow.openAndActivate(id: SettingsView.windowID) }
             }
     }
 }

@@ -40,11 +40,7 @@ final class MicrophoneTap: Sendable {
         routes.withLock { $0.level = level }
     }
 
-    nonisolated var block: AVAudioNodeTapBlock {
-        { [self] buffer, _ in deliver(buffer) }
-    }
-
-    private func deliver(_ buffer: AVAudioPCMBuffer) {
+    func deliver(_ buffer: AVAudioPCMBuffer) {
         let (take, first, due, level) = routes.withLock {
             routes -> (Take?, Bool, Bool, (@Sendable (Float) -> Void)?) in
             defer { if routes.take != nil { routes.heardFirst = true } }

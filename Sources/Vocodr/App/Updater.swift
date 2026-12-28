@@ -113,8 +113,7 @@ final class Updater: NSObject, SPUStandardUserDriverDelegate {
     }
 
     private static var shouldStart: Bool {
-        guard Rehearsal.takes == nil,
-            Bundle.main.bundleIdentifier == "sh.kagan.vocodr",
+        guard Bundle.main.bundleIdentifier == "sh.kagan.vocodr",
             let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String,
             !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return false }

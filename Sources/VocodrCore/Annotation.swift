@@ -139,13 +139,6 @@ public struct AnnotationLedger: Equatable, Sendable {
         return .mark(entry.mark, number: entry.mark.number)
     }
 
-    public mutating func takeMarks() -> [Mark] {
-        let moved = entries
-        entries.removeAll()
-        taken.append(contentsOf: moved)
-        return moved.map(\.mark)
-    }
-
     public mutating func takeMarks(through boundary: AnnotationCaptureBoundary) -> [Mark] {
         let existing = Set(boundary.marks.map(\.photo))
         let pendingIDs = Set(boundary.pending)

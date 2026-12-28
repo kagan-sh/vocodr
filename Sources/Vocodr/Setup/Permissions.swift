@@ -1,4 +1,3 @@
-import ApplicationServices
 import Observation
 import VocodrCore
 
@@ -19,7 +18,7 @@ final class Permissions {
     func refresh() {
         let microphone = Microphone.access
         if microphone != self.microphone { self.microphone = microphone }
-        let canPaste = AXIsProcessTrusted()
+        let canPaste = DesktopHost.shared.current.accessibilityTrusted
         if canPaste != self.canPaste { self.canPaste = canPaste }
         let screenRecording = annotation.hasScreenRecordingPermission
         if screenRecording != self.screenRecording { self.screenRecording = screenRecording }

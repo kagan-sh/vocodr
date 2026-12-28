@@ -52,11 +52,6 @@ final class SampleSink: Sendable {
     var count: Int { state.withLock { $0.clock.total } }
     var bufferedCount: Int { state.withLock { $0.samples.count } }
 
-    /// The last `seconds` heard so far, at the hearing model's rate.
-    func suffix(seconds: Int) -> [Float] {
-        state.withLock { Array($0.samples.suffix(seconds * ASRConstants.sampleRate)) }
-    }
-
     func suffix(milliseconds: Int) -> [Float] {
         let count = max((milliseconds * ASRConstants.sampleRate) / 1000, 1)
         return state.withLock { Array($0.samples.suffix(count)) }
