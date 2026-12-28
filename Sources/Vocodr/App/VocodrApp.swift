@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
         return Dictation(
             voice: voice, preferences: preferences, library: library, microphone: microphone,
-            paster: paster, annotation: annotation, delivery: Rehearsal.takes == nil ? .paste : .log,
+            paster: paster, annotation: annotation,
             hearingReady: ready, loadHearing: load)
     }()
     lazy var callMode = CallModeController(
@@ -109,9 +109,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Task {
             await library.prepare()
-            if !headless, Rehearsal.takes == nil { setup.openIfNeeded() }
+            if !headless { setup.openIfNeeded() }
         }
-        if let takes = Rehearsal.takes { Task { await Rehearsal.run(takes, with: dictation) } }
     }
 
     // The catalog ships inside the app; without it the app can't know any model, so it stops.

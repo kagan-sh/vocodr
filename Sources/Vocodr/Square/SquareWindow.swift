@@ -196,7 +196,7 @@ final class SquareWindow {
             guard let self else { return }
             if callMode.isActive { callMode.toggleLock() } else if face == .resting { life.smile() }
         }
-        return panel.unseen()
+        return panel
     }
 
     private func followDrag() {

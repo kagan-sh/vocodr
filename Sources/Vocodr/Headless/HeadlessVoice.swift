@@ -26,8 +26,6 @@
             meter = LevelMeter()
         }
 
-        func warm() {}
-
         func play(_ samples: [Float], onPlayed: @escaping @Sendable () -> Void) {
             guard !samples.isEmpty else { return onPlayed() }
             lock.lock()

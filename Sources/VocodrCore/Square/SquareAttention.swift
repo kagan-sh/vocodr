@@ -98,8 +98,8 @@ public enum SquareGaze {
     static func transition(from start: SquarePose, target: SquareLookTarget, elapsed: Double) -> SquarePose {
         var pose = start
         let eye = easeOut(min(max(elapsed, 0) / 0.06, 1))
-        let head = ease(min(max((elapsed - 0.1) / 0.22, 0), 1))
-        let body = ease(min(max((elapsed - 0.18) / 0.28, 0), 1))
+        let head = SquareTrick.ease(min(max((elapsed - 0.1) / 0.22, 0), 1))
+        let body = SquareTrick.ease(min(max((elapsed - 0.18) / 0.28, 0), 1))
         pose[.gazeX] = start[.gazeX] + (target.turn - start[.gazeX]) * eye
         pose[.gazeY] = start[.gazeY] + (target.nod - start[.gazeY]) * eye
         pose[.turn] = start[.turn] + (target.turn - start[.turn]) * head
@@ -124,10 +124,6 @@ public enum SquareGaze {
             current[.gazeY] += micro.y * drift
         }
         return current
-    }
-
-    private static func ease(_ part: Double) -> Double {
-        part * part * part * (part * (6 * part - 15) + 10)
     }
 
     private static func easeOut(_ part: Double) -> Double {

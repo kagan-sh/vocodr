@@ -5,7 +5,6 @@ import VocodrCore
 
 protocol SpeechOutput: Sendable {
     var meter: LevelMeter { get }
-    func warm()
     func play(_ samples: [Float], onPlayed: @escaping @Sendable () -> Void)
     func play(_ cue: Cue) async
     func flush()
@@ -16,14 +15,12 @@ protocol SpeechOutput: Sendable {
     func close()
 }
 
-/// Plays a voice's mono audio at that voice's sample rate, and the cues. The output is
-/// started ahead, when a voice is ready or the speaker changes, so a sound only has to be scheduled;
-/// it stops after half a minute of silence so the speaker can idle. Starting the output can take most
+/// Plays a voice's mono audio at that voice's sample rate, and the cues. The first sound starts the
+/// output, and it stops after half a minute of silence so the speaker can idle. Starting the output can take most
 /// of a second, so the engine lives on its own serial queue: callers only send it commands, which
 /// it runs in order. The voice goes through a time-pitch unit, so the pace changes and the pitch stays.
 actor SpeechPlayer: SpeechOutput {
     private enum Command {
-        case warm
         case play([Float], onPlayed: @Sendable () -> Void)
         case flush
         case hold(Bool)
@@ -62,11 +59,6 @@ actor SpeechPlayer: SpeechOutput {
         let (stream, commands) = AsyncStream.makeStream(of: Command.self)
         self.commands = commands
         Task { await self.run(stream) }
-    }
-
-    /// Starts the output now, so the next sound only has to be scheduled.
-    nonisolated func warm() {
-        commands.yield(.warm)
     }
 
     /// `onPlayed` runs once the samples have played, were dropped, or could not be played.
@@ -125,7 +117,6 @@ actor SpeechPlayer: SpeechOutput {
         setUp()
         for await command in stream {
             switch command {
-            case .warm: warmUp()
             case .play(let samples, let onPlayed): schedule(samples, onPlayed: onPlayed)
             case .flush: node.stop()
             case .hold(let held): hold(held)
@@ -154,11 +145,6 @@ actor SpeechPlayer: SpeechOutput {
         ) { [weak self] _ in
             Task { await self?.outputChanged() }
         }
-    }
-
-    private func warmUp() {
-        guard start() else { return }
-        if unplayed == 0 { idleSoon() }
     }
 
     private func schedule(_ samples: [Float], onPlayed: @escaping @Sendable () -> Void) {
@@ -196,7 +182,6 @@ actor SpeechPlayer: SpeechOutput {
         } catch {
             logger.error("speaker \(device) refused: \(error)")
         }
-        warmUp()
     }
 
     private func change(to sampleRate: Double) {
@@ -233,13 +218,12 @@ actor SpeechPlayer: SpeechOutput {
         }
     }
 
-    // The route or format changed and the engine stopped itself: start again in the new shape.
+    // The route or format changed and the engine stopped itself: the next sound starts it in the new shape.
     private func outputChanged() {
-        logger.info("output changed; starting again")
+        logger.info("output changed")
         node.stop()
         engine.connect(engine.mainMixerNode, to: engine.outputNode, format: nil)
         tapOutput()
-        warmUp()
     }
 
     private func playedOne() {

@@ -1,4 +1,3 @@
-import AVFoundation
 import Observation
 
 /// A live microphone level for the Sound page. Runs only while that page is shown, and only
@@ -23,7 +22,7 @@ final class MicLevel {
 
     func start() {
         guard state != .running else { return }
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+        guard Microphone.access == .allowed else {
             state = .notAllowed
             return
         }

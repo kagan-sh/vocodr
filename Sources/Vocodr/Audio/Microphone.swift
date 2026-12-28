@@ -92,7 +92,7 @@ final class Microphone {
 
     /// Ends the take a moment after the key is up, so the last word is not cut, and returns what it heard.
     func endTake() async -> (samples: [Float], first: Int) {
-        if closePendingStart() { return ([], sampleCount) }
+        if closePendingStart() { return ([], sink.count) }
         try? await Task.sleep(for: Self.tail)
         let heard = tap.close()
         users.remove(.take)
@@ -117,38 +117,8 @@ final class Microphone {
         return true
     }
 
-    /// The last `seconds` heard in this take, at the hearing model's rate.
-    func recent(seconds: Int) -> [Float] {
-        tap.sink.suffix(seconds: seconds)
-    }
-
-    var sampleCount: Int {
-        tap.sink.count
-    }
-
-    func recent(milliseconds: Int) -> [Float] {
-        tap.sink.suffix(milliseconds: milliseconds)
-    }
-
-    func samples(from index: Int) -> [Float] {
-        tap.sink.samples(from: index)
-    }
-
-    func takeSamples(upTo index: Int) -> (samples: [Float], first: Int) {
-        tap.sink.takeSamples(upTo: index)
-    }
-
-    func drainTake() -> (samples: [Float], first: Int) {
-        tap.sink.drain()
-    }
-
-    var bufferedSampleCount: Int {
-        tap.sink.bufferedCount
-    }
-
-    func trimTake(keepingSeconds: Int) {
-        tap.sink.trim(keepingMilliseconds: keepingSeconds * 1000)
-    }
+    /// What this take has heard so far, at the hearing model's rate.
+    var sink: SampleSink { tap.sink }
 
     @discardableResult
     func watchLevel(_ report: @escaping @MainActor (Float) -> Void) -> Int {

@@ -16,7 +16,7 @@ struct SetupView: View {
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .foregroundStyle(palette.inkSoft)
                     .accessibilityLabel("\(state.readyCount) of \(state.totalCount) setup items ready")
-                Button("Open Settings", systemImage: "gearshape") { setup.openSettings() }
+                Button("Open Settings", systemImage: "gearshape") { setup.onOpenSettings?() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.plain)
                     .font(.system(size: 12))

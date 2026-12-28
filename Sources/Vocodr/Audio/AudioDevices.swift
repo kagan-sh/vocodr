@@ -46,7 +46,7 @@ struct DeviceRoute: Equatable {
     }
 }
 
-/// Every microphone and speaker on the Mac, kept live from CoreAudio, and which ones to use.
+/// The Mac's microphones and speakers, live. A scan replaces a route whole: a half-new one reports a false change.
 @MainActor
 @Observable
 final class AudioDevices {
@@ -107,10 +107,11 @@ final class AudioDevices {
     }
 
     private func apply(_ found: DeviceScanner.Found) {
-        microphones.devices = found.microphones
-        microphones.systemDefault = found.defaultMicrophone
-        speakers.devices = found.speakers
-        speakers.systemDefault = found.defaultSpeaker
+        microphones = DeviceRoute(
+            direction: .input, devices: found.microphones, systemDefault: found.defaultMicrophone,
+            pick: microphones.pick)
+        speakers = DeviceRoute(
+            direction: .output, devices: found.speakers, systemDefault: found.defaultSpeaker, pick: speakers.pick)
     }
 }
 

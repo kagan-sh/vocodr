@@ -30,7 +30,7 @@ final class AnnotationSession {
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let microphone: Microphone
     @ObservationIgnored private let surface: any AnnotationSurface
-    @ObservationIgnored private var panels: [any AnnotationCanvas] = []
+    @ObservationIgnored private var panels: [DrawingPanel] = []
     @ObservationIgnored private var queue: [FinishedStroke] = []
     @ObservationIgnored private var inkLocations: [UUID: CGDirectDisplayID] = [:]
     @ObservationIgnored private var worker: Task<Void, Never>?
@@ -201,7 +201,7 @@ final class AnnotationSession {
 
     private func showPanels() {
         panels = surface.panels(
-            onSample: { [weak self] in self?.microphone.sampleCount ?? 0 },
+            onSample: { [weak self] in self?.microphone.sink.count ?? 0 },
             onStroke: { [weak self] stroke in self?.enqueue(stroke) })
     }
 
@@ -306,21 +306,12 @@ final class AnnotationSession {
 }
 
 @MainActor
-protocol AnnotationCanvas: AnyObject {
-    var displayID: CGDirectDisplayID { get }
-    func dismiss(_ id: UUID)
-    func close()
-}
-
-extension DrawingPanel: AnnotationCanvas {}
-
-@MainActor
 protocol AnnotationSurface {
     func hasPermission() -> Bool
     func requestPermission() -> Bool
     func panels(
         onSample: @escaping () -> Int, onStroke: @escaping (FinishedStroke) -> Void
-    ) -> [any AnnotationCanvas]
+    ) -> [DrawingPanel]
     func capture(
         display: CGDirectDisplayID, crop: AnnotationCrop, stroke: FinishedStroke, number: Int, url: URL
     ) async throws
@@ -339,7 +330,7 @@ struct LiveAnnotationSurface: AnnotationSurface {
 
     func panels(
         onSample: @escaping () -> Int, onStroke: @escaping (FinishedStroke) -> Void
-    ) -> [any AnnotationCanvas] {
+    ) -> [DrawingPanel] {
         NSScreen.screens.map { screen in
             let panel = DrawingPanel(screen: screen)
             panel.onSample = onSample

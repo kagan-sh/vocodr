@@ -6,12 +6,6 @@ import VocodrCore
 @MainActor
 @Observable
 final class Dictation {
-    /// Where the words of a take go: into the front app, or only into the log while takes are rehearsed.
-    enum Delivery {
-        case paste
-        case log
-    }
-
     private(set) var status = Status.loading {
         didSet {
             if status.isListening != oldValue.isListening {
@@ -31,7 +25,6 @@ final class Dictation {
     @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let library: ModelLibrary
     @ObservationIgnored private let microphone: Microphone
-    @ObservationIgnored private let delivery: Delivery
     @ObservationIgnored private let annotation: AnnotationSession
     @ObservationIgnored private let hearingReady: ((CatalogEntry) -> Bool)?
     @ObservationIgnored private let loadHearing: (CatalogEntry, CatalogEntry) async throws -> any Transcribing
@@ -56,7 +49,7 @@ final class Dictation {
 
     init(
         voice: Voice, preferences: Preferences, library: ModelLibrary, microphone: Microphone,
-        paster: Paster, annotation: AnnotationSession, delivery: Delivery = .paste,
+        paster: Paster, annotation: AnnotationSession,
         hearingReady: ((CatalogEntry) -> Bool)? = nil,
         loadHearing: ((CatalogEntry, CatalogEntry) async throws -> any Transcribing)? = nil
     ) {
@@ -66,7 +59,6 @@ final class Dictation {
         self.microphone = microphone
         self.paster = paster
         self.annotation = annotation
-        self.delivery = delivery
         self.hearingReady = hearingReady
         self.loadHearing = loadHearing ?? { try await Transcriber.load($0, vad: $1) }
     }
@@ -320,7 +312,7 @@ final class Dictation {
                 let message = transcript.message(marks: marks, dictionary: dictionary)
                 return message.text.isEmpty && message.photos.isEmpty ? nil : message
             },
-            paste: deliver
+            paste: { try await paster.paste($0, addingVoiceLine: preferences.addsVoiceLine) }
         )
         if let id { kept.update(id, to: left) } else if let left { kept.add(left) }
         switch outcome {
@@ -343,7 +335,7 @@ final class Dictation {
             }
             kept.update(id, to: .message(Message(photos: marks.map(\.photo), text: text)))
             let url = try await voice.exportTemporaryDub(text, tone: .normal)
-            try await deliverFile(url)
+            try await paster.pasteFile(at: url)
             if status == .transcribing { status = .ready }
         } catch let refusal as PasteRefusal {
             show("\(refusal.message) Text kept in Paste Last Dictation.")
@@ -352,24 +344,10 @@ final class Dictation {
         }
     }
 
-    private func deliver(_ message: Message) async throws {
-        switch delivery {
-        case .paste: try await paster.paste(message, addingVoiceLine: preferences.addsVoiceLine)
-        case .log: logger.info("take: heard \(message.text.count) characters, \(message.photos.count) photos")
-        }
-    }
-
-    private func deliverFile(_ url: URL) async throws {
-        switch delivery {
-        case .paste: try await paster.pasteFile(at: url)
-        case .log: logger.info("take: dubbed \(url.lastPathComponent, privacy: .public)")
-        }
-    }
-
     private func sendAfterPasting() {
         sending = Task {
             await SendCountdown.run(
-                enabled: preferences.sendsAfterPasting && delivery == .paste,
+                enabled: preferences.sendsAfterPasting,
                 show: { status = .sending($0) },
                 sleep: { try await Task.sleep(for: $0) },
                 send: {

@@ -22,7 +22,7 @@
 
         func panels(
             onSample: @escaping () -> Int, onStroke: @escaping (FinishedStroke) -> Void
-        ) -> [any AnnotationCanvas] {
+        ) -> [DrawingPanel] {
             sample = onSample
             stroke = onStroke
             events.add("panels", ["shown": true])

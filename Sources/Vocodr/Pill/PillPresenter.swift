@@ -74,7 +74,7 @@ final class PillPresenter {
         self.annotation = annotation
         follow()
         followPosition()
-        warm()
+        if preferences.look == .pill { warm() }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -86,8 +86,6 @@ final class PillPresenter {
 
     // Builds the panel and its glass now, so the first press does not wait for them.
     private func warm() {
-        _ = Grain.tile
-        _ = Logo.menuBarSweep
         displayedPill = .listening(.text)
         window.warm()
         displayedPill = .idle

@@ -125,12 +125,6 @@ final class SetupPresenter: NSObject, NSWindowDelegate {
     func finish() { close(dismissing: true) }
     func stopLiveMeter() { micLevel.stop() }
 
-    func openSettings() {
-        NSApp.setActivationPolicy(.regular)
-        onOpenSettings?()
-        Task { NSApp.activate() }
-    }
-
     func windowWillClose(_ notification: Notification) {
         permissionPoll?.cancel()
         permissionPoll = nil

@@ -277,13 +277,9 @@ enum FrontScreen {
     static func find() -> NSScreen? {
         let screens = NSScreen.screens
         if screens.count <= 1 { return screens.first ?? NSScreen.main }
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[CFString: Any]],
-            let front = windows.first(where: {
-                $0[kCGWindowOwnerPID] as? pid_t == pid && $0[kCGWindowLayer] as? Int == 0
-            }),
-            let bounds = (front[kCGWindowBounds] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
+        let desktop = DesktopHost.shared.current
+        guard let app = desktop.frontApp(),
+            let bounds = desktop.windows().first(where: { $0.owner == app.processID })?.frame,
             let primary = screens.first
         else { return NSScreen.main }
         // Window bounds are measured from the top left of the primary screen; NSScreen from its bottom left.

@@ -8,7 +8,7 @@ import VocodrCore
 @MainActor
 @Observable
 final class LiveTranscript {
-    private static let window = 8
+    private static let window = 8_000
     private static let pause: Duration = .milliseconds(700)
 
     private(set) var text = ""
@@ -19,17 +19,18 @@ final class LiveTranscript {
     ) {
         task?.cancel()
         text = ""
-        let initialCount = microphone.sampleCount
+        let initialCount = microphone.sink.count
         task = Task { [weak self] in
             var lastCount = initialCount
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.pause)
                 guard !Task.isCancelled else { break }
-                let count = microphone.sampleCount
+                let count = microphone.sink.count
                 guard count != lastCount else { continue }
                 lastCount = count
                 guard
-                    let transcript = try? await transcriber.transcribe(microphone.recent(seconds: Self.window)),
+                    let transcript = try? await transcriber.transcribe(
+                        microphone.sink.suffix(milliseconds: Self.window)),
                     !Task.isCancelled
                 else { continue }
                 self?.text = transcript.message(marks: [], dictionary: dictionary).text

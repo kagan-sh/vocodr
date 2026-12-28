@@ -46,7 +46,6 @@
         private var focusedFieldID: [pid_t: Int] = [:]
         private var windowFrames: [Int: CGRect] = [:]
         private var secure = false
-        private var lastKeyAge = Double.infinity
         private var accessibilityTrust = true
         var pasteboard: NSPasteboard?
         private var frontAfterPaste: pid_t?
@@ -172,7 +171,6 @@
             }
         }
         func setSecureInput(_ on: Bool) { locked { secure = on } }
-        func setLastKeyAge(_ age: Double) { locked { lastKeyAge = age } }
         func setAccessibilityTrusted(_ trusted: Bool) { locked { accessibilityTrust = trusted } }
 
         func frontApp() -> DesktopApp? { locked { front.flatMap { apps[$0] } } }
@@ -258,7 +256,7 @@
 
         var mainDisplayHeight: CGFloat { Self.screen.height }
         var reduceMotion: Bool { false }
-        func secondsSinceLastKey() -> Double { locked { lastKeyAge } }
+        func secondsSinceLastKey() -> Double { .infinity }
         var secureInput: Bool { locked { secure } }
         var accessibilityTrusted: Bool { locked { accessibilityTrust } }
 
