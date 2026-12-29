@@ -33,6 +33,8 @@ Requires macOS 26+ on Apple Silicon.
 **Homebrew:**
 
 ```bash
+brew tap kagan-sh/tap
+brew trust --tap kagan-sh/tap
 brew install --cask kagan-sh/tap/vocodr
 ```
 
@@ -40,6 +42,8 @@ brew install --cask kagan-sh/tap/vocodr
 
 - **Two-way voice in any terminal or IDE:** works with every shell-capable agent without cloud lock-in or quota burn.
 - **100% on-device, both ways:** local **Parakeet TDT v3** speech recognition paired with local **Caramel-2**, **Qwen3-TTS**, or **Kokoro** voices on Apple Silicon.
+- **Talk and Draw (`⌥⇧D`):** circle anything on screen while speaking — Vocodr crops each stroke into a numbered photo attached to your prompt so agents see exactly what you mean.
+- **Hands-free Call Mode:** lock onto one chat field, tab, or Kagan thread and talk back and forth without touching the keyboard (`⌥⇧M` to mute).
 - **Dub voice clips (`Tab`) & CLI export:** tap **Tab** while listening to paste a synthesized `.m4a` voice note into chat apps, or render `.m4a`/`.wav` files with `vocodr export`.
 - **Native macOS 26 Liquid Glass pill:** non-activating panel never steals focus, blocks password fields, restores your clipboard, and updates via Sparkle.
 
@@ -80,3 +84,5 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [docs/guide.md](docs/guide.md), and [SEC
 No account, no telemetry. Speech recognition and voice synthesis run locally on your Mac; the network is used only to download pinned models from Hugging Face and check for app updates via Sparkle.
 
 [Apache 2.0](LICENSE) · Third-party credits in [NOTICE](NOTICE).
+
+Built by [kagan-sh](https://github.com/kagan-sh) alongside **[Kagan](https://github.com/kagan-sh/kagan)** — a native Rust/GPUI agentic IDE you extend by asking.
