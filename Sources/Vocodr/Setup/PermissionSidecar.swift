@@ -9,6 +9,8 @@ final class PermissionSidecar {
         case microphone
         case paste
         case screen
+
+        var listTakesApps: Bool { self != .microphone }
     }
 
     private static let width: CGFloat = 260
@@ -130,14 +132,14 @@ private struct SidecarView: View {
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            if kind == .paste { dragHint(palette: palette) }
+            if kind.listTakesApps { dragHint(palette: palette) }
             VStack(alignment: .leading, spacing: 4) {
                 Text("1. Find **Vocodr** in the \(pane) list.")
                 Text(step)
             }
             .font(.callout)
             .foregroundStyle(palette.ink)
-            if kind == .paste && !allowed {
+            if kind.listTakesApps && !allowed {
                 Text("Already on? Switch it off, remove it with **-**, then add Vocodr again with **+**.")
                     .font(.caption)
                     .foregroundStyle(palette.inkSoft)
@@ -165,7 +167,7 @@ private struct SidecarView: View {
         .overlay(shape.strokeBorder(palette.ruleStrong, lineWidth: 1))
         .tint(palette.accent)
         .task {
-            guard kind == .paste, !reduceMotion else { return }
+            guard kind.listTakesApps, !reduceMotion else { return }
             for _ in 0..<2 {
                 withAnimation(.easeInOut(duration: 0.3)) { nudged = true }
                 try? await Task.sleep(for: .milliseconds(350))
