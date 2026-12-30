@@ -23,6 +23,8 @@ When sources disagree, the code and its tests win, then this file, then `docs/`.
 
 - A merge to `main` never publishes a release: no workflow publishes on a push or a tag. A release
   workflow runs only when started by hand (`workflow_dispatch`).
+- When GitHub gives a `ci` or `release` job no runner, `.github/workflows/rerun.yml` reruns it, three
+  times at most. A job that failed after it started is never rerun.
 
 ### What CI cannot run, and how it is covered
 
