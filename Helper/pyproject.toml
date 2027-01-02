@@ -11,7 +11,7 @@ dependencies = [
     "scipy==1.18.1",
     "soundfile==0.14.0",
     "pyloudnorm==0.2.0",
-    "mlx-audio==0.6.12",
+    "mlx-audio==0.6.13",
 ]
 
 [tool.uv]
